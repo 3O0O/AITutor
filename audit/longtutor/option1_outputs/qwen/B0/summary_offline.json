@@ -1,0 +1,110 @@
+{
+  "n": 100,
+  "task2_exact_accuracy": 0.23,
+  "macro_f1": 0.1440972222222222,
+  "td_f1": 0.0,
+  "confusion_matrix": {
+    "rows": [
+      "RF",
+      "CG",
+      "PE",
+      "TD"
+    ],
+    "columns": [
+      "RF",
+      "CG",
+      "PE",
+      "TD",
+      "OTHER"
+    ],
+    "matrix": {
+      "RF": {
+        "RF": 0,
+        "CG": 5,
+        "PE": 20,
+        "TD": 0,
+        "OTHER": 0
+      },
+      "CG": {
+        "RF": 0,
+        "CG": 6,
+        "PE": 19,
+        "TD": 0,
+        "OTHER": 0
+      },
+      "PE": {
+        "RF": 0,
+        "CG": 8,
+        "PE": 17,
+        "TD": 0,
+        "OTHER": 0
+      },
+      "TD": {
+        "RF": 0,
+        "CG": 10,
+        "PE": 15,
+        "TD": 0,
+        "OTHER": 0
+      }
+    },
+    "per_class": {
+      "RF": {
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "tp": 0,
+        "pred": 0,
+        "gold": 25
+      },
+      "CG": {
+        "precision": 0.20689655172413793,
+        "recall": 0.24,
+        "f1": 0.22222222222222224,
+        "tp": 6,
+        "pred": 29,
+        "gold": 25
+      },
+      "PE": {
+        "precision": 0.23943661971830985,
+        "recall": 0.68,
+        "f1": 0.35416666666666663,
+        "tp": 17,
+        "pred": 71,
+        "gold": 25
+      },
+      "TD": {
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "tp": 0,
+        "pred": 0,
+        "gold": 25
+      },
+      "OTHER": {
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "tp": 0,
+        "pred": 0,
+        "gold": 0
+      }
+    }
+  },
+  "anchor_citation_rate": 0.02,
+  "halumem_attribution_rate": 0.0,
+  "letter_algebra_rate": 0.49,
+  "answer_leak_rate": 0.1,
+  "routes": {},
+  "generation_attempts": 105,
+  "malformed_json_attempts": 4,
+  "interrupted_attempts": 0,
+  "validation_retry_attempts": 1,
+  "validation_failed_attempts": 1,
+  "stage_calls_total": 100,
+  "stage_calls_first_try_valid": 96,
+  "api_calls": 0,
+  "arm": "B0",
+  "tutor_model": "Qwen/Qwen2.5-7B-Instruct",
+  "split": "stage3_holdout",
+  "skip_task1": false
+}

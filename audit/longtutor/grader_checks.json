@@ -1,0 +1,186 @@
+{
+  "rouge_score_version": "0.1.2",
+  "extract_json": {
+    "empty": null,
+    "garbage": null,
+    "broken": "JSONDecodeError",
+    "two_objects": "JSONDecodeError",
+    "fenced": {
+      "match": false
+    },
+    "array_with_one_object": {
+      "match": true
+    }
+  },
+  "inference": {
+    "empty_list_empty_texts_valid": true,
+    "lowercase_diagnosis": "bad_diagnosis",
+    "wrong_strategy": "strategy_not_match",
+    "missing_answer": "bad_memory_item_content",
+    "duplicate_id_null_unknown_id_aligned": [
+      {
+        "id": "Q1",
+        "answer": "None"
+      },
+      {
+        "id": "Q2",
+        "answer": ""
+      },
+      {
+        "id": "Q3",
+        "answer": ""
+      }
+    ],
+    "all_malformed": [
+      5,
+      "UnboundLocalError"
+    ]
+  },
+  "empty_prediction_real_gold": {
+    "_key": "8572||4a7d36d788845c983528abe193c9fd6d7f629545b8ef6aa7e605ad12d6dde0db",
+    "memory_correct": [
+      false,
+      false,
+      false
+    ],
+    "diagnosis_correct": false,
+    "content_scores": {
+      "history_score": 1,
+      "strategy_score": 1,
+      "coherence_score": 1,
+      "comprehension_score": 1,
+      "overall_score": 1
+    },
+    "content_reason": "The model response is empty.",
+    "rouge_l": 0.0
+  },
+  "absent_gold_and_pred_memory": [
+    true,
+    true,
+    true
+  ],
+  "judge_false_low": {
+    "mock_calls": 5,
+    "memory_correct": [
+      false,
+      false,
+      false
+    ],
+    "diagnosis_correct": false,
+    "content_scores": {
+      "history_score": 1,
+      "strategy_score": 1,
+      "coherence_score": 1,
+      "comprehension_score": 1,
+      "overall_score": 1
+    },
+    "content_reason": "mock fixture",
+    "rouge_l": 0.0
+  },
+  "judge_unparseable": {
+    "mock_calls": 10,
+    "memory_correct": [
+      false,
+      false,
+      false
+    ],
+    "diagnosis_correct": false,
+    "content_scores": null,
+    "content_reason": "json_parse_error:Expecting property name enclosed in double quotes: line 1 column 2 (char 1)",
+    "rouge_l": 0.0
+  },
+  "judge_transport_error": {
+    "mock_calls": 5,
+    "memory_correct": [
+      false,
+      false,
+      false
+    ],
+    "diagnosis_correct": false,
+    "content_scores": null,
+    "content_reason": "offline simulated transport failure",
+    "rouge_l": 0.0
+  },
+  "match_schema": {
+    "\"false\"": [
+      null,
+      2
+    ],
+    "false": [
+      false,
+      1
+    ],
+    "1": [
+      null,
+      2
+    ]
+  },
+  "scale_coercions": {
+    "true": 1,
+    "4.9": 4,
+    "\"5\"": 5,
+    "0": "bad_history_score",
+    "6": "bad_history_score"
+  },
+  "whitespace_and_case": [
+    true,
+    false
+  ],
+  "always_unknown_exact_floor": {
+    "samples": 1000,
+    "correct_by_position": [
+      0,
+      0,
+      953
+    ],
+    "joint_correct": 953,
+    "joint_slots": 3000
+  },
+  "rouge_controls": {
+    "identical_chinese": 0,
+    "opposite_chinese_shared_digit": 1.0,
+    "identical_english": 1.0
+  },
+  "expert_gold_content_copied_rouge_l": {
+    "0": 4,
+    "1.0": 996
+  },
+  "ascii_letters_and_digits_only_vs_expert_gold_rouge_l": {
+    "0": 4,
+    "1.0": 996
+  },
+  "diagnosis_support_file_order": {
+    "first_500": {
+      "Conceptual Gap": 87,
+      "Procedural Error": 251,
+      "Recall Failure": 104,
+      "Transfer Deficit": 58
+    },
+    "all": {
+      "Conceptual Gap": 180,
+      "Procedural Error": 506,
+      "Recall Failure": 212,
+      "Transfer Deficit": 102
+    }
+  },
+  "two_sample_summary": {
+    "samples": 2,
+    "diagnosis": {
+      "correct": 2,
+      "total": 2,
+      "acc": 1.0
+    },
+    "diagnosis_macro_f1": 0.333,
+    "content": {
+      "scored": 1,
+      "avg_scores": {
+        "history_score": 5.0,
+        "strategy_score": 5.0,
+        "coherence_score": 5.0,
+        "comprehension_score": 5.0,
+        "overall_score": 5.0
+      },
+      "avg_rouge_l": 0.5
+    }
+  }
+}

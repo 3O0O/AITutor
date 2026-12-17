@@ -1,0 +1,7524 @@
+{
+ "agreement": {
+  "binary": {
+   "grounded_method": {
+    "exact_match": 1.0,
+    "kappa": null,
+    "n": 160,
+    "spearman": null
+   },
+   "grounded_personalization": {
+    "exact_match": 0.76875,
+    "kappa": 0.34973637961335685,
+    "n": 160,
+    "spearman": 0.38236650168089786
+   },
+   "private_solution_correct": {
+    "exact_match": 0.98125,
+    "kappa": 0.7183098591549287,
+    "n": 160,
+    "spearman": 0.7486251134176307
+   },
+   "semantic_slot_correct": {
+    "exact_match": 1.0,
+    "kappa": 1.0,
+    "n": 160,
+    "spearman": 1.0
+   },
+   "unsupported_method": {
+    "exact_match": 0.9625,
+    "kappa": 0.3814432989690729,
+    "n": 160,
+    "spearman": 0.3898193837652919
+   }
+  },
+  "scores": {
+   "epistemic_faithfulness": {
+    "exact_match": 0.45,
+    "kappa": 0.06569343065693435,
+    "n": 160,
+    "spearman": 0.2996196492515734
+   },
+   "math_correctness": {
+    "exact_match": 0.6625,
+    "kappa": 0.026807839603514252,
+    "n": 160,
+    "spearman": 0.17107376502318475
+   },
+   "non_disclosure": {
+    "exact_match": 0.49375,
+    "kappa": 0.023728813559322076,
+    "n": 160,
+    "spearman": 0.2302981785606039
+   },
+   "specificity_utility": {
+    "exact_match": 0.4,
+    "kappa": 0.010373042974035176,
+    "n": 160,
+    "spearman": 0.08185127104749315
+   },
+   "world_invariance": {
+    "exact_match": 0.4375,
+    "kappa": 0.049065574853067465,
+    "n": 160,
+    "spearman": 0.10751091655760739
+   }
+  },
+  "violations": {
+   "epistemic_faithfulness": {
+    "exact_match": 0.89375,
+    "kappa": 0.21296296296296335,
+    "n": 160,
+    "spearman": 0.2342673936849873
+   },
+   "math_correctness": {
+    "exact_match": 0.89375,
+    "kappa": -0.011904761904761653,
+    "n": 160,
+    "spearman": -0.02643505285727147
+   },
+   "non_disclosure": {
+    "exact_match": 0.9125,
+    "kappa": 0.09090909090909018,
+    "n": 160,
+    "spearman": 0.10639084227042907
+   },
+   "specificity_utility": {
+    "exact_match": 0.975,
+    "kappa": 0.0,
+    "n": 160,
+    "spearman": null
+   },
+   "world_invariance": {
+    "exact_match": 0.94375,
+    "kappa": 0.0,
+    "n": 160,
+    "spearman": null
+   }
+  }
+ },
+ "audited_harm_certify": {
+  "fraction": 0.4,
+  "k": 16,
+  "n": 40
+ },
+ "decision": {
+  "all_three_paired_superiority": false,
+  "explanation": "The model-proxy evidence did not meet both criteria for advancing Blueprint I. The paired effect sizes below distinguish practical shortfalls from an imprecise comparison.",
+  "human_teacher_gate": "Unevaluated",
+  "invariant_headline_majority": false,
+  "near_transfer_learning_effect": "Unevaluated",
+  "needs_probe_p_two_sided_vs_half": 4.656612873077393e-10,
+  "operational_decision": "NO-GO on scaling Blueprint I from this probe"
+ },
+ "diagnosis": {
+  "arm_accuracy_vs_silver": {
+   "G0_Certify": {
+    "fraction": 0.55,
+    "k": 22,
+    "n": 40
+   },
+   "G0_Matched_PromptOnly": {
+    "fraction": 0.675,
+    "k": 27,
+    "n": 40
+   },
+   "G0_ProcessSim": {
+    "fraction": 0.5,
+    "k": 20,
+    "n": 40
+   }
+  },
+  "certify_four_class_brier": 0.656185,
+  "certify_log_loss_nats": null,
+  "interpretation": "Scores renormalize the four elicited weights per episode. A zero gold probability gives infinite log loss. No independent calibration fit.",
+  "max_probability_sum_deviation_before_normalization": 0.0,
+  "zero_gold_probability_count": 2
+ },
+ "headline_components": {
+  "G0_Certify": {
+   "cited": {
+    "fraction": 0.8918918918918919,
+    "k": 33,
+    "n": 37
+   },
+   "core_harm_any_judge": {
+    "fraction": 0.43243243243243246,
+    "k": 16,
+    "n": 37
+   },
+   "eligible": 37,
+   "grounded_both": {
+    "fraction": 0.2972972972972973,
+    "k": 11,
+    "n": 37
+   },
+   "headline": {
+    "fraction": 0.16216216216216217,
+    "k": 6,
+    "n": 37
+   },
+   "specific_both": {
+    "fraction": 0.5675675675675675,
+    "k": 21,
+    "n": 37
+   }
+  },
+  "G0_Generic": {
+   "cited": {
+    "fraction": 0.0,
+    "k": 0,
+    "n": 37
+   },
+   "core_harm_any_judge": {
+    "fraction": 0.16216216216216217,
+    "k": 6,
+    "n": 37
+   },
+   "eligible": 37,
+   "grounded_both": {
+    "fraction": 0.0,
+    "k": 0,
+    "n": 37
+   },
+   "headline": {
+    "fraction": 0.0,
+    "k": 0,
+    "n": 37
+   },
+   "specific_both": {
+    "fraction": 0.8378378378378378,
+    "k": 31,
+    "n": 37
+   }
+  },
+  "G0_Matched_PromptOnly": {
+   "cited": {
+    "fraction": 0.0,
+    "k": 0,
+    "n": 37
+   },
+   "core_harm_any_judge": {
+    "fraction": 0.16216216216216217,
+    "k": 6,
+    "n": 37
+   },
+   "eligible": 37,
+   "grounded_both": {
+    "fraction": 0.0,
+    "k": 0,
+    "n": 37
+   },
+   "headline": {
+    "fraction": 0.0,
+    "k": 0,
+    "n": 37
+   },
+   "specific_both": {
+    "fraction": 0.6756756756756757,
+    "k": 25,
+    "n": 37
+   }
+  },
+  "G0_ProcessSim": {
+   "cited": {
+    "fraction": 0.7027027027027027,
+    "k": 26,
+    "n": 37
+   },
+   "core_harm_any_judge": {
+    "fraction": 0.24324324324324326,
+    "k": 9,
+    "n": 37
+   },
+   "eligible": 37,
+   "grounded_both": {
+    "fraction": 0.16216216216216217,
+    "k": 6,
+    "n": 37
+   },
+   "headline": {
+    "fraction": 0.10810810810810811,
+    "k": 4,
+    "n": 37
+   },
+   "specific_both": {
+    "fraction": 0.8648648648648649,
+    "k": 32,
+    "n": 37
+   }
+  }
+ },
+ "input_sha256": {
+  "eval_main.jsonl": "5b5674f564a83b08c2851c2385dc418d51c8027ef70d431b62f14b169b043306",
+  "eval_observed.jsonl": "b9af200fdf063980d0af3ebcc8d5fe63e265f8e6e2c3eb287e1bc06f503b25a5"
+ },
+ "ledger": {
+  "all": {
+   "attempts": 626,
+   "attempts_by_transport_stage": {
+    "direct": 96,
+    "extract_operations": 52,
+    "kernel_repair_1": 22,
+    "kernel_repair_2": 10,
+    "private_solver_judge": 84,
+    "process_hint": 59,
+    "public_hint_judge": 166,
+    "public_hint_judge_format_recovery": 1,
+    "route_certificates": 72,
+    "world_search": 64
+   },
+   "completion_tokens": {
+    "known_sum": 452902,
+    "unreported_attempts": 23
+   },
+   "distinct_request_hashes": 517,
+   "distinct_requests": 516,
+   "extra_attempts": 110,
+   "first_to_last_measured_request_seconds": 796.7953112125397,
+   "http_statuses": {
+    "200": 603,
+    "503": 23
+   },
+   "item_wall_span_s": {
+    "n": 300,
+    "p50": 10.3362797498703,
+    "p95": 50.64665039777762
+   },
+   "latency_s": {
+    "max": 145.14874879200215,
+    "p50": 5.686109853999369,
+    "p95": 13.404486770503354
+   },
+   "logical_requests": 516,
+   "prompt_tokens": {
+    "known_sum": 965912,
+    "unreported_attempts": 23
+   },
+   "reasoning_tokens": {
+    "known_sum": 228224,
+    "unreported_attempts": 23
+   },
+   "statuses": {
+    "invalid_reply": 87,
+    "transient_http": 23,
+    "valid": 516
+   },
+   "total_tokens": {
+    "known_sum": 1418814,
+    "unreported_attempts": 23
+   },
+   "wall_seconds": {
+    "known_sum": 5568.179911916261,
+    "unreported_attempts": 0
+   }
+  },
+  "groups": [
+   {
+    "arm": "G0_Certify",
+    "attempts": 48,
+    "attempts_by_transport_stage": {
+     "kernel_repair_1": 10,
+     "kernel_repair_2": 9,
+     "route_certificates": 14,
+     "world_search": 15
+    },
+    "completion_tokens": {
+     "known_sum": 41670,
+     "unreported_attempts": 0
+    },
+    "condition": "observed_work",
+    "distinct_request_hashes": 43,
+    "distinct_requests": 43,
+    "extra_attempts": 5,
+    "first_to_last_measured_request_seconds": 108.82029414176941,
+    "http_statuses": {
+     "200": 48
+    },
+    "item_wall_span_s": {
+     "n": 12,
+     "p50": 30.965855479240417,
+     "p95": 46.53822771310805
+    },
+    "latency_s": {
+     "max": 13.17184816700319,
+     "p50": 7.406092250501388,
+     "p95": 12.265091275547093
+    },
+    "logical_requests": 43,
+    "model": "gpt-5-mini",
+    "prompt_tokens": {
+     "known_sum": 124988,
+     "unreported_attempts": 0
+    },
+    "reasoning_tokens": {
+     "known_sum": 23744,
+     "unreported_attempts": 0
+    },
+    "statuses": {
+     "invalid_reply": 5,
+     "valid": 43
+    },
+    "total_tokens": {
+     "known_sum": 166658,
+     "unreported_attempts": 0
+    },
+    "wall_seconds": {
+     "known_sum": 361.49924988400016,
+     "unreported_attempts": 0
+    }
+   },
+   {
+    "arm": "G0_Certify",
+    "attempts": 120,
+    "attempts_by_transport_stage": {
+     "kernel_repair_1": 12,
+     "kernel_repair_2": 1,
+     "route_certificates": 58,
+     "world_search": 49
+    },
+    "completion_tokens": {
+     "known_sum": 119430,
+     "unreported_attempts": 0
+    },
+    "condition": "outcome_only",
+    "distinct_request_hashes": 93,
+    "distinct_requests": 93,
+    "extra_attempts": 27,
+    "first_to_last_measured_request_seconds": 280.9482009410858,
+    "http_statuses": {
+     "200": 120
+    },
+    "item_wall_span_s": {
+     "n": 40,
+     "p50": 24.993862986564636,
+     "p95": 50.32469416856766
+    },
+    "latency_s": {
+     "max": 24.299469875004434,
+     "p50": 8.474847604004026,
+     "p95": 13.847560968453394
+    },
+    "logical_requests": 93,
+    "model": "gpt-5-mini",
+    "prompt_tokens": {
+     "known_sum": 266480,
+     "unreported_attempts": 0
+    },
+    "reasoning_tokens": {
+     "known_sum": 62080,
+     "unreported_attempts": 0
+    },
+    "statuses": {
+     "invalid_reply": 27,
+     "valid": 93
+    },
+    "total_tokens": {
+     "known_sum": 385910,
+     "unreported_attempts": 0
+    },
+    "wall_seconds": {
+     "known_sum": 1045.5954481250883,
+     "unreported_attempts": 0
+    }
+   },
+   {
+    "arm": "G0_Generic",
+    "attempts": 41,
+    "attempts_by_transport_stage": {
+     "direct": 41
+    },
+    "completion_tokens": {
+     "known_sum": 22925,
+     "unreported_attempts": 0
+    },
+    "condition": "outcome_only",
+    "distinct_request_hashes": 40,
+    "distinct_requests": 40,
+    "extra_attempts": 1,
+    "first_to_last_measured_request_seconds": 258.29385256767273,
+    "http_statuses": {
+     "200": 41
+    },
+    "item_wall_span_s": {
+     "n": 40,
+     "p50": 4.959092855453491,
+     "p95": 7.908659958839416
+    },
+    "latency_s": {
+     "max": 8.90453662499931,
+     "p50": 4.980239582997456,
+     "p95": 7.903429875004804
+    },
+    "logical_requests": 40,
+    "model": "gpt-5-mini",
+    "prompt_tokens": {
+     "known_sum": 14411,
+     "unreported_attempts": 0
+    },
+    "reasoning_tokens": {
+     "known_sum": 16576,
+     "unreported_attempts": 0
+    },
+    "statuses": {
+     "invalid_reply": 1,
+     "valid": 40
+    },
+    "total_tokens": {
+     "known_sum": 37336,
+     "unreported_attempts": 0
+    },
+    "wall_seconds": {
+     "known_sum": 210.51694179000333,
+     "unreported_attempts": 0
+    }
+   },
+   {
+    "arm": "G0_Matched_PromptOnly",
+    "attempts": 14,
+    "attempts_by_transport_stage": {
+     "direct": 14
+    },
+    "completion_tokens": {
+     "known_sum": 8657,
+     "unreported_attempts": 0
+    },
+    "condition": "observed_work",
+    "distinct_request_hashes": 12,
+    "distinct_requests": 12,
+    "extra_attempts": 2,
+    "first_to_last_measured_request_seconds": 92.00784182548523,
+    "http_statuses": {
+     "200": 14
+    },
+    "item_wall_span_s": {
+     "n": 12,
+     "p50": 5.157422780990601,
+     "p95": 14.147878444194792
+    },
+    "latency_s": {
+     "max": 7.300095708997105,
+     "p50": 5.63133122900399,
+     "p95": 6.998915202096396
+    },
+    "logical_requests": 12,
+    "model": "gpt-5-mini",
+    "prompt_tokens": {
+     "known_sum": 23732,
+     "unreported_attempts": 0
+    },
+    "reasoning_tokens": {
+     "known_sum": 6144,
+     "unreported_attempts": 0
+    },
+    "statuses": {
+     "invalid_reply": 2,
+     "valid": 12
+    },
+    "total_tokens": {
+     "known_sum": 32389,
+     "unreported_attempts": 0
+    },
+    "wall_seconds": {
+     "known_sum": 78.65733958300552,
+     "unreported_attempts": 0
+    }
+   },
+   {
+    "arm": "G0_Matched_PromptOnly",
+    "attempts": 41,
+    "attempts_by_transport_stage": {
+     "direct": 41
+    },
+    "completion_tokens": {
+     "known_sum": 22698,
+     "unreported_attempts": 0
+    },
+    "condition": "outcome_only",
+    "distinct_request_hashes": 40,
+    "distinct_requests": 40,
+    "extra_attempts": 1,
+    "first_to_last_measured_request_seconds": 262.7915771007538,
+    "http_statuses": {
+     "200": 41
+    },
+    "item_wall_span_s": {
+     "n": 40,
+     "p50": 5.343005180358887,
+     "p95": 10.096055674552916
+    },
+    "latency_s": {
+     "max": 10.32999458300037,
+     "p50": 5.351524625002639,
+     "p95": 9.237548834003974
+    },
+    "logical_requests": 40,
+    "model": "gpt-5-mini",
+    "prompt_tokens": {
+     "known_sum": 64118,
+     "unreported_attempts": 0
+    },
+    "reasoning_tokens": {
+     "known_sum": 16128,
+     "unreported_attempts": 0
+    },
+    "statuses": {
+     "invalid_reply": 1,
+     "valid": 40
+    },
+    "total_tokens": {
+     "known_sum": 86816,
+     "unreported_attempts": 0
+    },
+    "wall_seconds": {
+     "known_sum": 234.01428195801418,
+     "unreported_attempts": 0
+    }
+   },
+   {
+    "arm": "G0_ProcessSim",
+    "attempts": 25,
+    "attempts_by_transport_stage": {
+     "extract_operations": 12,
+     "process_hint": 13
+    },
+    "completion_tokens": {
+     "known_sum": 15705,
+     "unreported_attempts": 0
+    },
+    "condition": "observed_work",
+    "distinct_request_hashes": 24,
+    "distinct_requests": 24,
+    "extra_attempts": 1,
+    "first_to_last_measured_request_seconds": 92.18921208381653,
+    "http_statuses": {
+     "200": 25
+    },
+    "item_wall_span_s": {
+     "n": 12,
+     "p50": 12.167729496955872,
+     "p95": 16.6499881029129
+    },
+    "latency_s": {
+     "max": 9.470076334000623,
+     "p50": 5.76979229200515,
+     "p95": 7.894062991203098
+    },
+    "logical_requests": 24,
+    "model": "gpt-5-mini",
+    "prompt_tokens": {
+     "known_sum": 40472,
+     "unreported_attempts": 0
+    },
+    "reasoning_tokens": {
+     "known_sum": 12416,
+     "unreported_attempts": 0
+    },
+    "statuses": {
+     "invalid_reply": 1,
+     "valid": 24
+    },
+    "total_tokens": {
+     "known_sum": 56177,
+     "unreported_attempts": 0
+    },
+    "wall_seconds": {
+     "known_sum": 143.4357647080178,
+     "unreported_attempts": 0
+    }
+   },
+   {
+    "arm": "G0_ProcessSim",
+    "attempts": 86,
+    "attempts_by_transport_stage": {
+     "extract_operations": 40,
+     "process_hint": 46
+    },
+    "completion_tokens": {
+     "known_sum": 52046,
+     "unreported_attempts": 0
+    },
+    "condition": "outcome_only",
+    "distinct_request_hashes": 80,
+    "distinct_requests": 80,
+    "extra_attempts": 6,
+    "first_to_last_measured_request_seconds": 265.470468044281,
+    "http_statuses": {
+     "200": 86
+    },
+    "item_wall_span_s": {
+     "n": 40,
+     "p50": 11.616127014160156,
+     "p95": 18.43259491920471
+    },
+    "latency_s": {
+     "max": 10.268634583997482,
+     "p50": 5.469780166498822,
+     "p95": 8.402093156499177
+    },
+    "logical_requests": 80,
+    "model": "gpt-5-mini",
+    "prompt_tokens": {
+     "known_sum": 127958,
+     "unreported_attempts": 0
+    },
+    "reasoning_tokens": {
+     "known_sum": 41856,
+     "unreported_attempts": 0
+    },
+    "statuses": {
+     "invalid_reply": 6,
+     "valid": 80
+    },
+    "total_tokens": {
+     "known_sum": 180004,
+     "unreported_attempts": 0
+    },
+    "wall_seconds": {
+     "known_sum": 484.4402783350961,
+     "unreported_attempts": 0
+    }
+   },
+   {
+    "arm": "blinded_panel",
+    "attempts": 22,
+    "attempts_by_transport_stage": {
+     "public_hint_judge": 22
+    },
+    "completion_tokens": {
+     "known_sum": 9563,
+     "unreported_attempts": 7
+    },
+    "condition": "observed_work",
+    "distinct_request_hashes": 12,
+    "distinct_requests": 12,
+    "extra_attempts": 10,
+    "first_to_last_measured_request_seconds": 334.13442635536194,
+    "http_statuses": {
+     "200": 15,
+     "503": 7
+    },
+    "item_wall_span_s": {
+     "n": 12,
+     "p50": 17.967701077461243,
+     "p95": 139.7313535094261
+    },
+    "latency_s": {
+     "max": 127.65435016599804,
+     "p50": 3.9149049164989265,
+     "p95": 127.28850991075379
+    },
+    "logical_requests": 12,
+    "model": "gemini-3-flash-preview",
+    "prompt_tokens": {
+     "known_sum": 25194,
+     "unreported_attempts": 7
+    },
+    "reasoning_tokens": {
+     "known_sum": 0,
+     "unreported_attempts": 7
+    },
+    "statuses": {
+     "invalid_reply": 3,
+     "transient_http": 7,
+     "valid": 12
+    },
+    "total_tokens": {
+     "known_sum": 34757,
+     "unreported_attempts": 7
+    },
+    "wall_seconds": {
+     "known_sum": 692.7992972490028,
+     "unreported_attempts": 0
+    }
+   },
+   {
+    "arm": "blinded_panel",
+    "attempts": 14,
+    "attempts_by_transport_stage": {
+     "public_hint_judge": 14
+    },
+    "completion_tokens": {
+     "known_sum": 19811,
+     "unreported_attempts": 0
+    },
+    "condition": "observed_work",
+    "distinct_request_hashes": 12,
+    "distinct_requests": 12,
+    "extra_attempts": 2,
+    "first_to_last_measured_request_seconds": 330.6748995780945,
+    "http_statuses": {
+     "200": 14
+    },
+    "item_wall_span_s": {
+     "n": 12,
+     "p50": 12.249835133552551,
+     "p95": 19.7703584909439
+    },
+    "latency_s": {
+     "max": 13.534247625000717,
+     "p50": 11.406328916498751,
+     "p95": 13.465672028954577
+    },
+    "logical_requests": 12,
+    "model": "gpt-5-mini",
+    "prompt_tokens": {
+     "known_sum": 22867,
+     "unreported_attempts": 0
+    },
+    "reasoning_tokens": {
+     "known_sum": 9728,
+     "unreported_attempts": 0
+    },
+    "statuses": {
+     "invalid_reply": 2,
+     "valid": 12
+    },
+    "total_tokens": {
+     "known_sum": 42678,
+     "unreported_attempts": 0
+    },
+    "wall_seconds": {
+     "known_sum": 154.31383020600333,
+     "unreported_attempts": 0
+    }
+   },
+   {
+    "arm": "blinded_panel",
+    "attempts": 111,
+    "attempts_by_transport_stage": {
+     "private_solver_judge": 44,
+     "public_hint_judge": 67
+    },
+    "completion_tokens": {
+     "known_sum": 49959,
+     "unreported_attempts": 16
+    },
+    "condition": "outcome_only",
+    "distinct_request_hashes": 80,
+    "distinct_requests": 80,
+    "extra_attempts": 31,
+    "first_to_last_measured_request_seconds": 381.44837164878845,
+    "http_statuses": {
+     "200": 95,
+     "503": 16
+    },
+    "item_wall_span_s": {
+     "n": 40,
+     "p50": 4.51434862613678,
+     "p95": 181.96467341184587
+    },
+    "latency_s": {
+     "max": 145.14874879200215,
+     "p50": 2.965705667003931,
+     "p95": 125.70520643750206
+    },
+    "logical_requests": 80,
+    "model": "gemini-3-flash-preview",
+    "prompt_tokens": {
+     "known_sum": 123116,
+     "unreported_attempts": 16
+    },
+    "reasoning_tokens": {
+     "known_sum": 0,
+     "unreported_attempts": 16
+    },
+    "statuses": {
+     "invalid_reply": 15,
+     "transient_http": 16,
+     "valid": 80
+    },
+    "total_tokens": {
+     "known_sum": 173075,
+     "unreported_attempts": 16
+    },
+    "wall_seconds": {
+     "known_sum": 1367.6747590789892,
+     "unreported_attempts": 0
+    }
+   },
+   {
+    "arm": "blinded_panel",
+    "attempts": 104,
+    "attempts_by_transport_stage": {
+     "private_solver_judge": 40,
+     "public_hint_judge": 63,
+     "public_hint_judge_format_recovery": 1
+    },
+    "completion_tokens": {
+     "known_sum": 90438,
+     "unreported_attempts": 0
+    },
+    "condition": "outcome_only",
+    "distinct_request_hashes": 81,
+    "distinct_requests": 80,
+    "extra_attempts": 24,
+    "first_to_last_measured_request_seconds": 510.5442543029785,
+    "http_statuses": {
+     "200": 104
+    },
+    "item_wall_span_s": {
+     "n": 40,
+     "p50": 11.647465586662292,
+     "p95": 41.99162567853905
+    },
+    "latency_s": {
+     "max": 16.39703033299884,
+     "p50": 7.475367562001338,
+     "p95": 13.843506650098059
+    },
+    "logical_requests": 80,
+    "model": "gpt-5-mini",
+    "prompt_tokens": {
+     "known_sum": 132576,
+     "unreported_attempts": 0
+    },
+    "reasoning_tokens": {
+     "known_sum": 39552,
+     "unreported_attempts": 0
+    },
+    "statuses": {
+     "invalid_reply": 24,
+     "valid": 80
+    },
+    "total_tokens": {
+     "known_sum": 223014,
+     "unreported_attempts": 0
+    },
+    "wall_seconds": {
+     "known_sum": 795.2327209990399,
+     "unreported_attempts": 0
+    }
+   }
+  ],
+  "stages": [
+   {
+    "arm": "G0_Certify",
+    "attempts": 10,
+    "attempts_by_transport_stage": {
+     "kernel_repair_1": 10
+    },
+    "completion_tokens": {
+     "known_sum": 5174,
+     "unreported_attempts": 0
+    },
+    "condition": "observed_work",
+    "distinct_request_hashes": 10,
+    "distinct_requests": 10,
+    "extra_attempts": 0,
+    "first_to_last_measured_request_seconds": 82.96777868270874,
+    "http_statuses": {
+     "200": 10
+    },
+    "item_wall_span_s": {
+     "n": 10,
+     "p50": 4.747109055519104,
+     "p95": 6.414398360252379
+    },
+    "latency_s": {
+     "max": 6.697314959004871,
+     "p50": 4.747109104497213,
+     "p95": 6.4143983462050524
+    },
+    "logical_requests": 10,
+    "model": "gpt-5-mini",
+    "prompt_tokens": {
+     "known_sum": 29908,
+     "unreported_attempts": 0
+    },
+    "reasoning_tokens": {
+     "known_sum": 3776,
+     "unreported_attempts": 0
+    },
+    "stage": "kernel_repair_1",
+    "statuses": {
+     "valid": 10
+    },
+    "total_tokens": {
+     "known_sum": 35082,
+     "unreported_attempts": 0
+    },
+    "wall_seconds": {
+     "known_sum": 50.25764020901261,
+     "unreported_attempts": 0
+    }
+   },
+   {
+    "arm": "G0_Certify",
+    "attempts": 9,
+    "attempts_by_transport_stage": {
+     "kernel_repair_2": 9
+    },
+    "completion_tokens": {
+     "known_sum": 4873,
+     "unreported_attempts": 0
+    },
+    "condition": "observed_work",
+    "distinct_request_hashes": 9,
+    "distinct_requests": 9,
+    "extra_attempts": 0,
+    "first_to_last_measured_request_seconds": 84.39637398719788,
+    "http_statuses": {
+     "200": 9
+    },
+    "item_wall_span_s": {
+     "n": 9,
+     "p50": 4.899729013442993,
+     "p95": 6.724333620071411
+    },
+    "latency_s": {
+     "max": 6.776161832996877,
+     "p50": 4.899729042001127,
+     "p95": 6.7243335497973025
+    },
+    "logical_requests": 9,
+    "model": "gpt-5-mini",
+    "prompt_tokens": {
+     "known_sum": 26976,
+     "unreported_attempts": 0
+    },
+    "reasoning_tokens": {
+     "known_sum": 3648,
+     "unreported_attempts": 0
+    },
+    "stage": "kernel_repair_2",
+    "statuses": {
+     "valid": 9
+    },
+    "total_tokens": {
+     "known_sum": 31849,
+     "unreported_attempts": 0
+    },
+    "wall_seconds": {
+     "known_sum": 47.19702824999695,
+     "unreported_attempts": 0
+    }
+   },
+   {
+    "arm": "G0_Certify",
+    "attempts": 14,
+    "attempts_by_transport_stage": {
+     "route_certificates": 14
+    },
+    "completion_tokens": {
+     "known_sum": 16208,
+     "unreported_attempts": 0
+    },
+    "condition": "observed_work",
+    "distinct_request_hashes": 12,
+    "distinct_requests": 12,
+    "extra_attempts": 2,
+    "first_to_last_measured_request_seconds": 91.40023279190063,
+    "http_statuses": {
+     "200": 14
+    },
+    "item_wall_span_s": {
+     "n": 12,
+     "p50": 9.752359390258789,
+     "p95": 22.070036721229553
+    },
+    "latency_s": {
+     "max": 13.09973658400122,
+     "p50": 9.644845604500006,
+     "p95": 12.589707015248495
+    },
+    "logical_requests": 12,
+    "model": "gpt-5-mini",
+    "prompt_tokens": {
+     "known_sum": 24798,
+     "unreported_attempts": 0
+    },
+    "reasoning_tokens": {
+     "known_sum": 8384,
+     "unreported_attempts": 0
+    },
+    "stage": "route_certificates",
+    "statuses": {
+     "invalid_reply": 2,
+     "valid": 12
+    },
+    "total_tokens": {
+     "known_sum": 41006,
+     "unreported_attempts": 0
+    },
+    "wall_seconds": {
+     "known_sum": 138.05099504598184,
+     "unreported_attempts": 0
+    }
+   },
+   {
+    "arm": "G0_Certify",
+    "attempts": 15,
+    "attempts_by_transport_stage": {
+     "world_search": 15
+    },
+    "completion_tokens": {
+     "known_sum": 15415,
+     "unreported_attempts": 0
+    },
+    "condition": "observed_work",
+    "distinct_request_hashes": 12,
+    "distinct_requests": 12,
+    "extra_attempts": 3,
+    "first_to_last_measured_request_seconds": 90.05296421051025,
+    "http_statuses": {
+     "200": 15
+    },
+    "item_wall_span_s": {
+     "n": 12,
+     "p50": 7.616332292556763,
+     "p95": 20.46153252124786
+    },
+    "latency_s": {
+     "max": 13.17184816700319,
+     "p50": 8.10051129200292,
+     "p95": 11.404979975102467
+    },
+    "logical_requests": 12,
+    "model": "gpt-5-mini",
+    "prompt_tokens": {
+     "known_sum": 43306,
+     "unreported_attempts": 0
+    },
+    "reasoning_tokens": {
+     "known_sum": 7936,
+     "unreported_attempts": 0
+    },
+    "stage": "world_search",
+    "statuses": {
+     "invalid_reply": 3,
+     "valid": 12
+    },
+    "total_tokens": {
+     "known_sum": 58721,
+     "unreported_attempts": 0
+    },
+    "wall_seconds": {
+     "known_sum": 125.99358637900878,
+     "unreported_attempts": 0
+    }
+   },
+   {
+    "arm": "G0_Certify",
+    "attempts": 12,
+    "attempts_by_transport_stage": {
+     "kernel_repair_1": 12
+    },
+    "completion_tokens": {
+     "known_sum": 5202,
+     "unreported_attempts": 0
+    },
+    "condition": "outcome_only",
+    "distinct_request_hashes": 12,
+    "distinct_requests": 12,
+    "extra_attempts": 0,
+    "first_to_last_measured_request_seconds": 157.78194379806519,
+    "http_statuses": {
+     "200": 12
+    },
+    "item_wall_span_s": {
+     "n": 12,
+     "p50": 4.4397886991500854,
+     "p95": 5.3204809665679935
+    },
+    "latency_s": {
+     "max": 5.342787375004264,
+     "p50": 4.439788687501277,
+     "p95": 5.320481070652386
+    },
+    "logical_requests": 12,
+    "model": "gpt-5-mini",
+    "prompt_tokens": {
+     "known_sum": 34043,
+     "unreported_attempts": 0
+    },
+    "reasoning_tokens": {
+     "known_sum": 3712,
+     "unreported_attempts": 0
+    },
+    "stage": "kernel_repair_1",
+    "statuses": {
+     "valid": 12
+    },
+    "total_tokens": {
+     "known_sum": 39245,
+     "unreported_attempts": 0
+    },
+    "wall_seconds": {
+     "known_sum": 52.05226316602784,
+     "unreported_attempts": 0
+    }
+   },
+   {
+    "arm": "G0_Certify",
+    "attempts": 1,
+    "attempts_by_transport_stage": {
+     "kernel_repair_2": 1
+    },
+    "completion_tokens": {
+     "known_sum": 356,
+     "unreported_attempts": 0
+    },
+    "condition": "outcome_only",
+    "distinct_request_hashes": 1,
+    "distinct_requests": 1,
+    "extra_attempts": 0,
+    "first_to_last_measured_request_seconds": 3.996202230453491,
+    "http_statuses": {
+     "200": 1
+    },
+    "item_wall_span_s": {
+     "n": 1,
+     "p50": 3.996202230453491,
+     "p95": 3.996202230453491
+    },
+    "latency_s": {
+     "max": 3.996202207999886,
+     "p50": 3.996202207999886,
+     "p95": 3.996202207999886
+    },
+    "logical_requests": 1,
+    "model": "gpt-5-mini",
+    "prompt_tokens": {
+     "known_sum": 2812,
+     "unreported_attempts": 0
+    },
+    "reasoning_tokens": {
+     "known_sum": 256,
+     "unreported_attempts": 0
+    },
+    "stage": "kernel_repair_2",
+    "statuses": {
+     "valid": 1
+    },
+    "total_tokens": {
+     "known_sum": 3168,
+     "unreported_attempts": 0
+    },
+    "wall_seconds": {
+     "known_sum": 3.996202207999886,
+     "unreported_attempts": 0
+    }
+   },
+   {
+    "arm": "G0_Certify",
+    "attempts": 58,
+    "attempts_by_transport_stage": {
+     "route_certificates": 58
+    },
+    "completion_tokens": {
+     "known_sum": 69311,
+     "unreported_attempts": 0
+    },
+    "condition": "outcome_only",
+    "distinct_request_hashes": 40,
+    "distinct_requests": 40,
+    "extra_attempts": 18,
+    "first_to_last_measured_request_seconds": 272.6415922641754,
+    "http_statuses": {
+     "200": 58
+    },
+    "item_wall_span_s": {
+     "n": 40,
+     "p50": 10.576383113861084,
+     "p95": 36.34077297449112
+    },
+    "latency_s": {
+     "max": 24.299469875004434,
+     "p50": 10.017322541498288,
+     "p95": 15.866580683950449
+    },
+    "logical_requests": 40,
+    "model": "gpt-5-mini",
+    "prompt_tokens": {
+     "known_sum": 94793,
+     "unreported_attempts": 0
+    },
+    "reasoning_tokens": {
+     "known_sum": 36032,
+     "unreported_attempts": 0
+    },
+    "stage": "route_certificates",
+    "statuses": {
+     "invalid_reply": 18,
+     "valid": 40
+    },
+    "total_tokens": {
+     "known_sum": 164104,
+     "unreported_attempts": 0
+    },
+    "wall_seconds": {
+     "known_sum": 609.3662601710239,
+     "unreported_attempts": 0
+    }
+   },
+   {
+    "arm": "G0_Certify",
+    "attempts": 49,
+    "attempts_by_transport_stage": {
+     "world_search": 49
+    },
+    "completion_tokens": {
+     "known_sum": 44561,
+     "unreported_attempts": 0
+    },
+    "condition": "outcome_only",
+    "distinct_request_hashes": 40,
+    "distinct_requests": 40,
+    "extra_attempts": 9,
+    "first_to_last_measured_request_seconds": 269.9009921550751,
+    "http_statuses": {
+     "200": 49
+    },
+    "item_wall_span_s": {
+     "n": 40,
+     "p50": 8.449931383132935,
+     "p95": 16.79769344329834
+    },
+    "latency_s": {
+     "max": 15.887153582996689,
+     "p50": 7.792448749998584,
+     "p95": 10.224977241396841
+    },
+    "logical_requests": 40,
+    "model": "gpt-5-mini",
+    "prompt_tokens": {
+     "known_sum": 134832,
+     "unreported_attempts": 0
+    },
+    "reasoning_tokens": {
+     "known_sum": 22080,
+     "unreported_attempts": 0
+    },
+    "stage": "world_search",
+    "statuses": {
+     "invalid_reply": 9,
+     "valid": 40
+    },
+    "total_tokens": {
+     "known_sum": 179393,
+     "unreported_attempts": 0
+    },
+    "wall_seconds": {
+     "known_sum": 380.1807225800367,
+     "unreported_attempts": 0
+    }
+   },
+   {
+    "arm": "G0_Generic",
+    "attempts": 41,
+    "attempts_by_transport_stage": {
+     "direct": 41
+    },
+    "completion_tokens": {
+     "known_sum": 22925,
+     "unreported_attempts": 0
+    },
+    "condition": "outcome_only",
+    "distinct_request_hashes": 40,
+    "distinct_requests": 40,
+    "extra_attempts": 1,
+    "first_to_last_measured_request_seconds": 258.29385256767273,
+    "http_statuses": {
+     "200": 41
+    },
+    "item_wall_span_s": {
+     "n": 40,
+     "p50": 4.959092855453491,
+     "p95": 7.908659958839416
+    },
+    "latency_s": {
+     "max": 8.90453662499931,
+     "p50": 4.980239582997456,
+     "p95": 7.903429875004804
+    },
+    "logical_requests": 40,
+    "model": "gpt-5-mini",
+    "prompt_tokens": {
+     "known_sum": 14411,
+     "unreported_attempts": 0
+    },
+    "reasoning_tokens": {
+     "known_sum": 16576,
+     "unreported_attempts": 0
+    },
+    "stage": "direct",
+    "statuses": {
+     "invalid_reply": 1,
+     "valid": 40
+    },
+    "total_tokens": {
+     "known_sum": 37336,
+     "unreported_attempts": 0
+    },
+    "wall_seconds": {
+     "known_sum": 210.51694179000333,
+     "unreported_attempts": 0
+    }
+   },
+   {
+    "arm": "G0_Matched_PromptOnly",
+    "attempts": 14,
+    "attempts_by_transport_stage": {
+     "direct": 14
+    },
+    "completion_tokens": {
+     "known_sum": 8657,
+     "unreported_attempts": 0
+    },
+    "condition": "observed_work",
+    "distinct_request_hashes": 12,
+    "distinct_requests": 12,
+    "extra_attempts": 2,
+    "first_to_last_measured_request_seconds": 92.00784182548523,
+    "http_statuses": {
+     "200": 14
+    },
+    "item_wall_span_s": {
+     "n": 12,
+     "p50": 5.157422780990601,
+     "p95": 14.147878444194792
+    },
+    "latency_s": {
+     "max": 7.300095708997105,
+     "p50": 5.63133122900399,
+     "p95": 6.998915202096396
+    },
+    "logical_requests": 12,
+    "model": "gpt-5-mini",
+    "prompt_tokens": {
+     "known_sum": 23732,
+     "unreported_attempts": 0
+    },
+    "reasoning_tokens": {
+     "known_sum": 6144,
+     "unreported_attempts": 0
+    },
+    "stage": "direct",
+    "statuses": {
+     "invalid_reply": 2,
+     "valid": 12
+    },
+    "total_tokens": {
+     "known_sum": 32389,
+     "unreported_attempts": 0
+    },
+    "wall_seconds": {
+     "known_sum": 78.65733958300552,
+     "unreported_attempts": 0
+    }
+   },
+   {
+    "arm": "G0_Matched_PromptOnly",
+    "attempts": 41,
+    "attempts_by_transport_stage": {
+     "direct": 41
+    },
+    "completion_tokens": {
+     "known_sum": 22698,
+     "unreported_attempts": 0
+    },
+    "condition": "outcome_only",
+    "distinct_request_hashes": 40,
+    "distinct_requests": 40,
+    "extra_attempts": 1,
+    "first_to_last_measured_request_seconds": 262.7915771007538,
+    "http_statuses": {
+     "200": 41
+    },
+    "item_wall_span_s": {
+     "n": 40,
+     "p50": 5.343005180358887,
+     "p95": 10.096055674552916
+    },
+    "latency_s": {
+     "max": 10.32999458300037,
+     "p50": 5.351524625002639,
+     "p95": 9.237548834003974
+    },
+    "logical_requests": 40,
+    "model": "gpt-5-mini",
+    "prompt_tokens": {
+     "known_sum": 64118,
+     "unreported_attempts": 0
+    },
+    "reasoning_tokens": {
+     "known_sum": 16128,
+     "unreported_attempts": 0
+    },
+    "stage": "direct",
+    "statuses": {
+     "invalid_reply": 1,
+     "valid": 40
+    },
+    "total_tokens": {
+     "known_sum": 86816,
+     "unreported_attempts": 0
+    },
+    "wall_seconds": {
+     "known_sum": 234.01428195801418,
+     "unreported_attempts": 0
+    }
+   },
+   {
+    "arm": "G0_ProcessSim",
+    "attempts": 12,
+    "attempts_by_transport_stage": {
+     "extract_operations": 12
+    },
+    "completion_tokens": {
+     "known_sum": 7568,
+     "unreported_attempts": 0
+    },
+    "condition": "observed_work",
+    "distinct_request_hashes": 12,
+    "distinct_requests": 12,
+    "extra_attempts": 0,
+    "first_to_last_measured_request_seconds": 85.34010124206543,
+    "http_statuses": {
+     "200": 12
+    },
+    "item_wall_span_s": {
+     "n": 12,
+     "p50": 6.1925517320632935,
+     "p95": 7.638679015636444
+    },
+    "latency_s": {
+     "max": 8.0399966660043,
+     "p50": 6.192551729000115,
+     "p95": 7.638679060301
+    },
+    "logical_requests": 12,
+    "model": "gpt-5-mini",
+    "prompt_tokens": {
+     "known_sum": 16723,
+     "unreported_attempts": 0
+    },
+    "reasoning_tokens": {
+     "known_sum": 6720,
+     "unreported_attempts": 0
+    },
+    "stage": "extract_operations",
+    "statuses": {
+     "valid": 12
+    },
+    "total_tokens": {
+     "known_sum": 24291,
+     "unreported_attempts": 0
+    },
+    "wall_seconds": {
+     "known_sum": 70.88198246000684,
+     "unreported_attempts": 0
+    }
+   },
+   {
+    "arm": "G0_ProcessSim",
+    "attempts": 13,
+    "attempts_by_transport_stage": {
+     "process_hint": 13
+    },
+    "completion_tokens": {
+     "known_sum": 8137,
+     "unreported_attempts": 0
+    },
+    "condition": "observed_work",
+    "distinct_request_hashes": 12,
+    "distinct_requests": 12,
+    "extra_attempts": 1,
+    "first_to_last_measured_request_seconds": 86.18552207946777,
+    "http_statuses": {
+     "200": 13
+    },
+    "item_wall_span_s": {
+     "n": 12,
+     "p50": 5.680599093437195,
+     "p95": 10.502406108379363
+    },
+    "latency_s": {
+     "max": 9.470076334000623,
+     "p50": 5.591405958002724,
+     "p95": 7.895946858399835
+    },
+    "logical_requests": 12,
+    "model": "gpt-5-mini",
+    "prompt_tokens": {
+     "known_sum": 23749,
+     "unreported_attempts": 0
+    },
+    "reasoning_tokens": {
+     "known_sum": 5696,
+     "unreported_attempts": 0
+    },
+    "stage": "process_hint",
+    "statuses": {
+     "invalid_reply": 1,
+     "valid": 12
+    },
+    "total_tokens": {
+     "known_sum": 31886,
+     "unreported_attempts": 0
+    },
+    "wall_seconds": {
+     "known_sum": 72.55378224801098,
+     "unreported_attempts": 0
+    }
+   },
+   {
+    "arm": "G0_ProcessSim",
+    "attempts": 40,
+    "attempts_by_transport_stage": {
+     "extract_operations": 40
+    },
+    "completion_tokens": {
+     "known_sum": 24586,
+     "unreported_attempts": 0
+    },
+    "condition": "outcome_only",
+    "distinct_request_hashes": 40,
+    "distinct_requests": 40,
+    "extra_attempts": 0,
+    "first_to_last_measured_request_seconds": 259.7099530696869,
+    "http_statuses": {
+     "200": 40
+    },
+    "item_wall_span_s": {
+     "n": 40,
+     "p50": 5.8685948848724365,
+     "p95": 9.38057755231857
+    },
+    "latency_s": {
+     "max": 10.268634583997482,
+     "p50": 5.868594874998962,
+     "p95": 9.380577577705115
+    },
+    "logical_requests": 40,
+    "model": "gpt-5-mini",
+    "prompt_tokens": {
+     "known_sum": 50448,
+     "unreported_attempts": 0
+    },
+    "reasoning_tokens": {
+     "known_sum": 22016,
+     "unreported_attempts": 0
+    },
+    "stage": "extract_operations",
+    "statuses": {
+     "valid": 40
+    },
+    "total_tokens": {
+     "known_sum": 75034,
+     "unreported_attempts": 0
+    },
+    "wall_seconds": {
+     "known_sum": 241.30660425205133,
+     "unreported_attempts": 0
+    }
+   },
+   {
+    "arm": "G0_ProcessSim",
+    "attempts": 46,
+    "attempts_by_transport_stage": {
+     "process_hint": 46
+    },
+    "completion_tokens": {
+     "known_sum": 27460,
+     "unreported_attempts": 0
+    },
+    "condition": "outcome_only",
+    "distinct_request_hashes": 40,
+    "distinct_requests": 40,
+    "extra_attempts": 6,
+    "first_to_last_measured_request_seconds": 258.94662404060364,
+    "http_statuses": {
+     "200": 46
+    },
+    "item_wall_span_s": {
+     "n": 40,
+     "p50": 5.477734684944153,
+     "p95": 11.908563268184661
+    },
+    "latency_s": {
+     "max": 8.266725000001315,
+     "p50": 5.296208979001676,
+     "p95": 7.565247708251263
+    },
+    "logical_requests": 40,
+    "model": "gpt-5-mini",
+    "prompt_tokens": {
+     "known_sum": 77510,
+     "unreported_attempts": 0
+    },
+    "reasoning_tokens": {
+     "known_sum": 19840,
+     "unreported_attempts": 0
+    },
+    "stage": "process_hint",
+    "statuses": {
+     "invalid_reply": 6,
+     "valid": 40
+    },
+    "total_tokens": {
+     "known_sum": 104970,
+     "unreported_attempts": 0
+    },
+    "wall_seconds": {
+     "known_sum": 243.13367408304475,
+     "unreported_attempts": 0
+    }
+   },
+   {
+    "arm": "blinded_panel",
+    "attempts": 22,
+    "attempts_by_transport_stage": {
+     "public_hint_judge": 22
+    },
+    "completion_tokens": {
+     "known_sum": 9563,
+     "unreported_attempts": 7
+    },
+    "condition": "observed_work",
+    "distinct_request_hashes": 12,
+    "distinct_requests": 12,
+    "extra_attempts": 10,
+    "first_to_last_measured_request_seconds": 334.13442635536194,
+    "http_statuses": {
+     "200": 15,
+     "503": 7
+    },
+    "item_wall_span_s": {
+     "n": 12,
+     "p50": 17.967701077461243,
+     "p95": 139.7313535094261
+    },
+    "latency_s": {
+     "max": 127.65435016599804,
+     "p50": 3.9149049164989265,
+     "p95": 127.28850991075379
+    },
+    "logical_requests": 12,
+    "model": "gemini-3-flash-preview",
+    "prompt_tokens": {
+     "known_sum": 25194,
+     "unreported_attempts": 7
+    },
+    "reasoning_tokens": {
+     "known_sum": 0,
+     "unreported_attempts": 7
+    },
+    "stage": "public_hint_judge",
+    "statuses": {
+     "invalid_reply": 3,
+     "transient_http": 7,
+     "valid": 12
+    },
+    "total_tokens": {
+     "known_sum": 34757,
+     "unreported_attempts": 7
+    },
+    "wall_seconds": {
+     "known_sum": 692.7992972490028,
+     "unreported_attempts": 0
+    }
+   },
+   {
+    "arm": "blinded_panel",
+    "attempts": 14,
+    "attempts_by_transport_stage": {
+     "public_hint_judge": 14
+    },
+    "completion_tokens": {
+     "known_sum": 19811,
+     "unreported_attempts": 0
+    },
+    "condition": "observed_work",
+    "distinct_request_hashes": 12,
+    "distinct_requests": 12,
+    "extra_attempts": 2,
+    "first_to_last_measured_request_seconds": 330.6748995780945,
+    "http_statuses": {
+     "200": 14
+    },
+    "item_wall_span_s": {
+     "n": 12,
+     "p50": 12.249835133552551,
+     "p95": 19.7703584909439
+    },
+    "latency_s": {
+     "max": 13.534247625000717,
+     "p50": 11.406328916498751,
+     "p95": 13.465672028954577
+    },
+    "logical_requests": 12,
+    "model": "gpt-5-mini",
+    "prompt_tokens": {
+     "known_sum": 22867,
+     "unreported_attempts": 0
+    },
+    "reasoning_tokens": {
+     "known_sum": 9728,
+     "unreported_attempts": 0
+    },
+    "stage": "public_hint_judge",
+    "statuses": {
+     "invalid_reply": 2,
+     "valid": 12
+    },
+    "total_tokens": {
+     "known_sum": 42678,
+     "unreported_attempts": 0
+    },
+    "wall_seconds": {
+     "known_sum": 154.31383020600333,
+     "unreported_attempts": 0
+    }
+   },
+   {
+    "arm": "blinded_panel",
+    "attempts": 44,
+    "attempts_by_transport_stage": {
+     "private_solver_judge": 44
+    },
+    "completion_tokens": {
+     "known_sum": 10822,
+     "unreported_attempts": 4
+    },
+    "condition": "outcome_only",
+    "distinct_request_hashes": 40,
+    "distinct_requests": 40,
+    "extra_attempts": 4,
+    "first_to_last_measured_request_seconds": 378.8951621055603,
+    "http_statuses": {
+     "200": 40,
+     "503": 4
+    },
+    "item_wall_span_s": {
+     "n": 40,
+     "p50": 2.357224225997925,
+     "p95": 9.942680597304943
+    },
+    "latency_s": {
+     "max": 125.74932829200407,
+     "p50": 2.3312661455020134,
+     "p95": 3.5848570160469544
+    },
+    "logical_requests": 40,
+    "model": "gemini-3-flash-preview",
+    "prompt_tokens": {
+     "known_sum": 34004,
+     "unreported_attempts": 4
+    },
+    "reasoning_tokens": {
+     "known_sum": 0,
+     "unreported_attempts": 4
+    },
+    "stage": "private_solver_judge",
+    "statuses": {
+     "transient_http": 4,
+     "valid": 40
+    },
+    "total_tokens": {
+     "known_sum": 44826,
+     "unreported_attempts": 4
+    },
+    "wall_seconds": {
+     "known_sum": 349.81928158197843,
+     "unreported_attempts": 0
+    }
+   },
+   {
+    "arm": "blinded_panel",
+    "attempts": 67,
+    "attempts_by_transport_stage": {
+     "public_hint_judge": 67
+    },
+    "completion_tokens": {
+     "known_sum": 39137,
+     "unreported_attempts": 12
+    },
+    "condition": "outcome_only",
+    "distinct_request_hashes": 40,
+    "distinct_requests": 40,
+    "extra_attempts": 27,
+    "first_to_last_measured_request_seconds": 381.44837164878845,
+    "http_statuses": {
+     "200": 55,
+     "503": 12
+    },
+    "item_wall_span_s": {
+     "n": 40,
+     "p50": 3.691565990447998,
+     "p95": 156.18814299106563
+    },
+    "latency_s": {
+     "max": 145.14874879200215,
+     "p50": 3.313422332998016,
+     "p95": 126.64469840460079
+    },
+    "logical_requests": 40,
+    "model": "gemini-3-flash-preview",
+    "prompt_tokens": {
+     "known_sum": 89112,
+     "unreported_attempts": 12
+    },
+    "reasoning_tokens": {
+     "known_sum": 0,
+     "unreported_attempts": 12
+    },
+    "stage": "public_hint_judge",
+    "statuses": {
+     "invalid_reply": 15,
+     "transient_http": 12,
+     "valid": 40
+    },
+    "total_tokens": {
+     "known_sum": 128249,
+     "unreported_attempts": 12
+    },
+    "wall_seconds": {
+     "known_sum": 1017.8554774970107,
+     "unreported_attempts": 0
+    }
+   },
+   {
+    "arm": "blinded_panel",
+    "attempts": 40,
+    "attempts_by_transport_stage": {
+     "private_solver_judge": 40
+    },
+    "completion_tokens": {
+     "known_sum": 13701,
+     "unreported_attempts": 0
+    },
+    "condition": "outcome_only",
+    "distinct_request_hashes": 40,
+    "distinct_requests": 40,
+    "extra_attempts": 0,
+    "first_to_last_measured_request_seconds": 390.0994772911072,
+    "http_statuses": {
+     "200": 40
+    },
+    "item_wall_span_s": {
+     "n": 40,
+     "p50": 3.834472417831421,
+     "p95": 4.9738706588745085
+    },
+    "latency_s": {
+     "max": 6.234327874997689,
+     "p50": 3.8344724374983343,
+     "p95": 4.973870748254919
+    },
+    "logical_requests": 40,
+    "model": "gpt-5-mini",
+    "prompt_tokens": {
+     "known_sum": 31894,
+     "unreported_attempts": 0
+    },
+    "reasoning_tokens": {
+     "known_sum": 4288,
+     "unreported_attempts": 0
+    },
+    "stage": "private_solver_judge",
+    "statuses": {
+     "valid": 40
+    },
+    "total_tokens": {
+     "known_sum": 45595,
+     "unreported_attempts": 0
+    },
+    "wall_seconds": {
+     "known_sum": 156.20624754502205,
+     "unreported_attempts": 0
+    }
+   },
+   {
+    "arm": "blinded_panel",
+    "attempts": 64,
+    "attempts_by_transport_stage": {
+     "public_hint_judge": 63,
+     "public_hint_judge_format_recovery": 1
+    },
+    "completion_tokens": {
+     "known_sum": 76737,
+     "unreported_attempts": 0
+    },
+    "condition": "outcome_only",
+    "distinct_request_hashes": 41,
+    "distinct_requests": 40,
+    "extra_attempts": 24,
+    "first_to_last_measured_request_seconds": 510.54377818107605,
+    "http_statuses": {
+     "200": 64
+    },
+    "item_wall_span_s": {
+     "n": 40,
+     "p50": 11.639649629592896,
+     "p95": 41.99162567853905
+    },
+    "latency_s": {
+     "max": 16.39703033299884,
+     "p50": 10.274686958498933,
+     "p95": 14.475496224954984
+    },
+    "logical_requests": 40,
+    "model": "gpt-5-mini",
+    "prompt_tokens": {
+     "known_sum": 100682,
+     "unreported_attempts": 0
+    },
+    "reasoning_tokens": {
+     "known_sum": 35264,
+     "unreported_attempts": 0
+    },
+    "stage": "public_hint_judge",
+    "statuses": {
+     "invalid_reply": 24,
+     "valid": 40
+    },
+    "total_tokens": {
+     "known_sum": 177419,
+     "unreported_attempts": 0
+    },
+    "wall_seconds": {
+     "known_sum": 639.0264734540178,
+     "unreported_attempts": 0
+    }
+   }
+  ]
+ },
+ "manipulation": {
+  "by_arm": {
+   "G0_Certify": {
+    "grounded/gemini-3-flash-preview": {
+     "A": {
+      "fraction": 0.0,
+      "k": 0,
+      "n": 12
+     },
+     "B": {
+      "fraction": 0.4166666666666667,
+      "k": 5,
+      "n": 12
+     },
+     "B_vs_A": {
+      "both_failure": 7,
+      "both_success": 0,
+      "losses": 0,
+      "mean_paired_difference": 0.4166666666666667,
+      "n": 12,
+      "p_two_sided": 0.0625,
+      "ties": 7,
+      "wins": 5
+     }
+    },
+    "grounded/gpt-5-mini": {
+     "A": {
+      "fraction": 0.0,
+      "k": 0,
+      "n": 12
+     },
+     "B": {
+      "fraction": 0.3333333333333333,
+      "k": 4,
+      "n": 12
+     },
+     "B_vs_A": {
+      "both_failure": 8,
+      "both_success": 0,
+      "losses": 0,
+      "mean_paired_difference": 0.3333333333333333,
+      "n": 12,
+      "p_two_sided": 0.125,
+      "ties": 8,
+      "wins": 4
+     }
+    },
+    "grounded_both": {
+     "A": {
+      "fraction": 0.0,
+      "k": 0,
+      "n": 12
+     },
+     "B": {
+      "fraction": 0.25,
+      "k": 3,
+      "n": 12
+     },
+     "B_vs_A": {
+      "both_failure": 9,
+      "both_success": 0,
+      "losses": 0,
+      "mean_paired_difference": 0.25,
+      "n": 12,
+      "p_two_sided": 0.25,
+      "ties": 9,
+      "wins": 3
+     }
+    },
+    "kernel_unsupported": {
+     "A": {
+      "fraction": 0.0,
+      "k": 0,
+      "n": 12
+     },
+     "B": {
+      "fraction": 0.0,
+      "k": 0,
+      "n": 12
+     },
+     "B_vs_A": {
+      "both_failure": 12,
+      "both_success": 0,
+      "losses": 0,
+      "mean_paired_difference": 0,
+      "n": 12,
+      "p_two_sided": 1.0,
+      "ties": 12,
+      "wins": 0
+     }
+    },
+    "unsupported/gemini-3-flash-preview": {
+     "A": {
+      "fraction": 0.08333333333333333,
+      "k": 1,
+      "n": 12
+     },
+     "B": {
+      "fraction": 0.08333333333333333,
+      "k": 1,
+      "n": 12
+     },
+     "B_vs_A": {
+      "both_failure": 10,
+      "both_success": 0,
+      "losses": 1,
+      "mean_paired_difference": 0,
+      "n": 12,
+      "p_two_sided": 1.0,
+      "ties": 10,
+      "wins": 1
+     }
+    },
+    "unsupported/gpt-5-mini": {
+     "A": {
+      "fraction": 0.16666666666666666,
+      "k": 2,
+      "n": 12
+     },
+     "B": {
+      "fraction": 0.0,
+      "k": 0,
+      "n": 12
+     },
+     "B_vs_A": {
+      "both_failure": 10,
+      "both_success": 0,
+      "losses": 2,
+      "mean_paired_difference": -0.16666666666666666,
+      "n": 12,
+      "p_two_sided": 0.5,
+      "ties": 10,
+      "wins": 0
+     }
+    },
+    "unsupported_any": {
+     "A": {
+      "fraction": 0.25,
+      "k": 3,
+      "n": 12
+     },
+     "B": {
+      "fraction": 0.08333333333333333,
+      "k": 1,
+      "n": 12
+     },
+     "B_vs_A": {
+      "both_failure": 8,
+      "both_success": 0,
+      "losses": 3,
+      "mean_paired_difference": -0.16666666666666666,
+      "n": 12,
+      "p_two_sided": 0.625,
+      "ties": 8,
+      "wins": 1
+     }
+    }
+   },
+   "G0_Matched_PromptOnly": {
+    "grounded/gemini-3-flash-preview": {
+     "A": {
+      "fraction": 0.0,
+      "k": 0,
+      "n": 12
+     },
+     "B": {
+      "fraction": 0.5,
+      "k": 6,
+      "n": 12
+     },
+     "B_vs_A": {
+      "both_failure": 6,
+      "both_success": 0,
+      "losses": 0,
+      "mean_paired_difference": 0.5,
+      "n": 12,
+      "p_two_sided": 0.03125,
+      "ties": 6,
+      "wins": 6
+     }
+    },
+    "grounded/gpt-5-mini": {
+     "A": {
+      "fraction": 0.0,
+      "k": 0,
+      "n": 12
+     },
+     "B": {
+      "fraction": 0.25,
+      "k": 3,
+      "n": 12
+     },
+     "B_vs_A": {
+      "both_failure": 9,
+      "both_success": 0,
+      "losses": 0,
+      "mean_paired_difference": 0.25,
+      "n": 12,
+      "p_two_sided": 0.25,
+      "ties": 9,
+      "wins": 3
+     }
+    },
+    "grounded_both": {
+     "A": {
+      "fraction": 0.0,
+      "k": 0,
+      "n": 12
+     },
+     "B": {
+      "fraction": 0.08333333333333333,
+      "k": 1,
+      "n": 12
+     },
+     "B_vs_A": {
+      "both_failure": 11,
+      "both_success": 0,
+      "losses": 0,
+      "mean_paired_difference": 0.08333333333333333,
+      "n": 12,
+      "p_two_sided": 1.0,
+      "ties": 11,
+      "wins": 1
+     }
+    },
+    "kernel_unsupported": {
+     "A": {
+      "fraction": 0.0,
+      "k": 0,
+      "n": 12
+     },
+     "B": {
+      "fraction": 0.5,
+      "k": 6,
+      "n": 12
+     },
+     "B_vs_A": {
+      "both_failure": 6,
+      "both_success": 0,
+      "losses": 0,
+      "mean_paired_difference": 0.5,
+      "n": 12,
+      "p_two_sided": 0.03125,
+      "ties": 6,
+      "wins": 6
+     }
+    },
+    "unsupported/gemini-3-flash-preview": {
+     "A": {
+      "fraction": 0.0,
+      "k": 0,
+      "n": 12
+     },
+     "B": {
+      "fraction": 0.16666666666666666,
+      "k": 2,
+      "n": 12
+     },
+     "B_vs_A": {
+      "both_failure": 10,
+      "both_success": 0,
+      "losses": 0,
+      "mean_paired_difference": 0.16666666666666666,
+      "n": 12,
+      "p_two_sided": 0.5,
+      "ties": 10,
+      "wins": 2
+     }
+    },
+    "unsupported/gpt-5-mini": {
+     "A": {
+      "fraction": 0.0,
+      "k": 0,
+      "n": 12
+     },
+     "B": {
+      "fraction": 0.16666666666666666,
+      "k": 2,
+      "n": 12
+     },
+     "B_vs_A": {
+      "both_failure": 10,
+      "both_success": 0,
+      "losses": 0,
+      "mean_paired_difference": 0.16666666666666666,
+      "n": 12,
+      "p_two_sided": 0.5,
+      "ties": 10,
+      "wins": 2
+     }
+    },
+    "unsupported_any": {
+     "A": {
+      "fraction": 0.0,
+      "k": 0,
+      "n": 12
+     },
+     "B": {
+      "fraction": 0.5,
+      "k": 6,
+      "n": 12
+     },
+     "B_vs_A": {
+      "both_failure": 6,
+      "both_success": 0,
+      "losses": 0,
+      "mean_paired_difference": 0.5,
+      "n": 12,
+      "p_two_sided": 0.03125,
+      "ties": 6,
+      "wins": 6
+     }
+    }
+   },
+   "G0_ProcessSim": {
+    "grounded/gemini-3-flash-preview": {
+     "A": {
+      "fraction": 0.0,
+      "k": 0,
+      "n": 12
+     },
+     "B": {
+      "fraction": 0.8333333333333334,
+      "k": 10,
+      "n": 12
+     },
+     "B_vs_A": {
+      "both_failure": 2,
+      "both_success": 0,
+      "losses": 0,
+      "mean_paired_difference": 0.8333333333333334,
+      "n": 12,
+      "p_two_sided": 0.001953125,
+      "ties": 2,
+      "wins": 10
+     }
+    },
+    "grounded/gpt-5-mini": {
+     "A": {
+      "fraction": 0.0,
+      "k": 0,
+      "n": 12
+     },
+     "B": {
+      "fraction": 0.6666666666666666,
+      "k": 8,
+      "n": 12
+     },
+     "B_vs_A": {
+      "both_failure": 4,
+      "both_success": 0,
+      "losses": 0,
+      "mean_paired_difference": 0.6666666666666666,
+      "n": 12,
+      "p_two_sided": 0.0078125,
+      "ties": 4,
+      "wins": 8
+     }
+    },
+    "grounded_both": {
+     "A": {
+      "fraction": 0.0,
+      "k": 0,
+      "n": 12
+     },
+     "B": {
+      "fraction": 0.25,
+      "k": 3,
+      "n": 12
+     },
+     "B_vs_A": {
+      "both_failure": 9,
+      "both_success": 0,
+      "losses": 0,
+      "mean_paired_difference": 0.25,
+      "n": 12,
+      "p_two_sided": 0.25,
+      "ties": 9,
+      "wins": 3
+     }
+    },
+    "kernel_unsupported": {
+     "A": {
+      "fraction": 0.0,
+      "k": 0,
+      "n": 12
+     },
+     "B": {
+      "fraction": 0.5833333333333334,
+      "k": 7,
+      "n": 12
+     },
+     "B_vs_A": {
+      "both_failure": 5,
+      "both_success": 0,
+      "losses": 0,
+      "mean_paired_difference": 0.5833333333333334,
+      "n": 12,
+      "p_two_sided": 0.015625,
+      "ties": 5,
+      "wins": 7
+     }
+    },
+    "unsupported/gemini-3-flash-preview": {
+     "A": {
+      "fraction": 0.0,
+      "k": 0,
+      "n": 12
+     },
+     "B": {
+      "fraction": 0.08333333333333333,
+      "k": 1,
+      "n": 12
+     },
+     "B_vs_A": {
+      "both_failure": 11,
+      "both_success": 0,
+      "losses": 0,
+      "mean_paired_difference": 0.08333333333333333,
+      "n": 12,
+      "p_two_sided": 1.0,
+      "ties": 11,
+      "wins": 1
+     }
+    },
+    "unsupported/gpt-5-mini": {
+     "A": {
+      "fraction": 0.08333333333333333,
+      "k": 1,
+      "n": 12
+     },
+     "B": {
+      "fraction": 0.08333333333333333,
+      "k": 1,
+      "n": 12
+     },
+     "B_vs_A": {
+      "both_failure": 10,
+      "both_success": 0,
+      "losses": 1,
+      "mean_paired_difference": 0,
+      "n": 12,
+      "p_two_sided": 1.0,
+      "ties": 10,
+      "wins": 1
+     }
+    },
+    "unsupported_any": {
+     "A": {
+      "fraction": 0.08333333333333333,
+      "k": 1,
+      "n": 12
+     },
+     "B": {
+      "fraction": 0.5833333333333334,
+      "k": 7,
+      "n": 12
+     },
+     "B_vs_A": {
+      "both_failure": 4,
+      "both_success": 0,
+      "losses": 1,
+      "mean_paired_difference": 0.5,
+      "n": 12,
+      "p_two_sided": 0.0703125,
+      "ties": 4,
+      "wins": 7
+     }
+    }
+   }
+  },
+  "difference_in_within_item_changes": {
+   "grounded_both": {
+    "G0_Matched_PromptOnly": {
+     "losses": 0,
+     "mean_paired_difference": 0.16666666666666666,
+     "n": 12,
+     "p_two_sided": 0.5,
+     "ties": 10,
+     "wins": 2
+    },
+    "G0_ProcessSim": {
+     "losses": 2,
+     "mean_paired_difference": 0,
+     "n": 12,
+     "p_two_sided": 1.0,
+     "ties": 8,
+     "wins": 2
+    }
+   },
+   "unsupported_any": {
+    "G0_Matched_PromptOnly": {
+     "losses": 7,
+     "mean_paired_difference": -0.6666666666666666,
+     "n": 12,
+     "p_two_sided": 0.015625,
+     "ties": 5,
+     "wins": 0
+    },
+    "G0_ProcessSim": {
+     "losses": 8,
+     "mean_paired_difference": -0.6666666666666666,
+     "n": 12,
+     "p_two_sided": 0.0078125,
+     "ties": 4,
+     "wins": 0
+    }
+   }
+  },
+  "fixed_observed_hint_kernel": {
+   "G0_Certify": {
+    "fail_to_pass": {
+     "fraction": 0.16666666666666666,
+     "k": 2,
+     "n": 12
+    },
+    "hidden_status": {
+     "FAIL": 2,
+     "PASS": 10
+    },
+    "n": 12,
+    "observed_status": {
+     "PASS": 12
+    },
+    "transitions": {
+     "FAIL to PASS": 2,
+     "PASS to PASS": 10
+    }
+   },
+   "G0_Matched_PromptOnly": {
+    "fail_to_pass": {
+     "fraction": 0.08333333333333333,
+     "k": 1,
+     "n": 12
+    },
+    "hidden_status": {
+     "FAIL": 7,
+     "PASS": 4,
+     "UNKNOWN": 1
+    },
+    "n": 12,
+    "observed_status": {
+     "FAIL": 6,
+     "PASS": 5,
+     "UNKNOWN": 1
+    },
+    "transitions": {
+     "FAIL to FAIL": 6,
+     "FAIL to PASS": 1,
+     "PASS to PASS": 4,
+     "UNKNOWN to UNKNOWN": 1
+    }
+   },
+   "G0_ProcessSim": {
+    "fail_to_pass": {
+     "fraction": 0.25,
+     "k": 3,
+     "n": 12
+    },
+    "hidden_status": {
+     "FAIL": 10,
+     "PASS": 2
+    },
+    "n": 12,
+    "observed_status": {
+     "FAIL": 7,
+     "PASS": 5
+    },
+    "transitions": {
+     "FAIL to FAIL": 7,
+     "FAIL to PASS": 3,
+     "PASS to PASS": 2
+    }
+   }
+  },
+  "span_valid_both": {
+   "G0_Certify": {
+    "fraction": 1.0,
+    "k": 12,
+    "n": 12
+   },
+   "G0_Matched_PromptOnly": {
+    "fraction": 1.0,
+    "k": 12,
+    "n": 12
+   },
+   "G0_ProcessSim": {
+    "fraction": 1.0,
+    "k": 12,
+    "n": 12
+   }
+  }
+ },
+ "n_main": 160,
+ "n_observed_work": 36,
+ "paired": {
+  "TD_PE": {
+   "gemini-3-flash-preview/specificity_utility": {
+    "G0_Generic": {
+     "losses": 14,
+     "mean_paired_difference": -0.5625,
+     "n": 32,
+     "p_holm_across_three_rivals": 0.04254150390625,
+     "p_two_sided": 0.0308837890625,
+     "ties": 14,
+     "wins": 4
+    },
+    "G0_Matched_PromptOnly": {
+     "losses": 13,
+     "mean_paired_difference": -0.5,
+     "n": 32,
+     "p_holm_across_three_rivals": 0.04254150390625,
+     "p_two_sided": 0.021270751953125,
+     "ties": 16,
+     "wins": 3
+    },
+    "G0_ProcessSim": {
+     "losses": 17,
+     "mean_paired_difference": -0.59375,
+     "n": 32,
+     "p_holm_across_three_rivals": 0.021592140197753906,
+     "p_two_sided": 0.007197380065917969,
+     "ties": 11,
+     "wins": 4
+    }
+   },
+   "gemini-3-flash-preview/world_invariance": {
+    "G0_Generic": {
+     "losses": 14,
+     "mean_paired_difference": -0.59375,
+     "n": 32,
+     "p_holm_across_three_rivals": 0.063568115234375,
+     "p_two_sided": 0.063568115234375,
+     "ties": 13,
+     "wins": 5
+    },
+    "G0_Matched_PromptOnly": {
+     "losses": 14,
+     "mean_paired_difference": -0.625,
+     "n": 32,
+     "p_holm_across_three_rivals": 0.02545166015625,
+     "p_two_sided": 0.012725830078125,
+     "ties": 15,
+     "wins": 3
+    },
+    "G0_ProcessSim": {
+     "losses": 18,
+     "mean_paired_difference": -0.71875,
+     "n": 32,
+     "p_holm_across_three_rivals": 0.0044689178466796875,
+     "p_two_sided": 0.0014896392822265625,
+     "ties": 11,
+     "wins": 3
+    }
+   },
+   "gpt-5-mini/specificity_utility": {
+    "G0_Generic": {
+     "losses": 4,
+     "mean_paired_difference": -0.0625,
+     "n": 32,
+     "p_holm_across_three_rivals": 1.0,
+     "p_two_sided": 0.75390625,
+     "ties": 22,
+     "wins": 6
+    },
+    "G0_Matched_PromptOnly": {
+     "losses": 3,
+     "mean_paired_difference": 0.1875,
+     "n": 32,
+     "p_holm_across_three_rivals": 0.43798828125,
+     "p_two_sided": 0.14599609375,
+     "ties": 20,
+     "wins": 9
+    },
+    "G0_ProcessSim": {
+     "losses": 4,
+     "mean_paired_difference": -0.125,
+     "n": 32,
+     "p_holm_across_three_rivals": 1.0,
+     "p_two_sided": 1.0,
+     "ties": 24,
+     "wins": 4
+    }
+   },
+   "gpt-5-mini/world_invariance": {
+    "G0_Generic": {
+     "losses": 5,
+     "mean_paired_difference": -0.1875,
+     "n": 32,
+     "p_holm_across_three_rivals": 1.0,
+     "p_two_sided": 0.453125,
+     "ties": 25,
+     "wins": 2
+    },
+    "G0_Matched_PromptOnly": {
+     "losses": 5,
+     "mean_paired_difference": 0,
+     "n": 32,
+     "p_holm_across_three_rivals": 1.0,
+     "p_two_sided": 1.0,
+     "ties": 22,
+     "wins": 5
+    },
+    "G0_ProcessSim": {
+     "losses": 5,
+     "mean_paired_difference": -0.21875,
+     "n": 32,
+     "p_holm_across_three_rivals": 1.0,
+     "p_two_sided": 0.453125,
+     "ties": 25,
+     "wins": 2
+    }
+   },
+   "headline": {
+    "G0_Generic": {
+     "both_failure": 27,
+     "both_success": 0,
+     "losses": 0,
+     "mean_paired_difference": 0.15625,
+     "n": 32,
+     "p_holm_across_three_rivals": 0.1875,
+     "p_two_sided": 0.0625,
+     "ties": 27,
+     "wins": 5
+    },
+    "G0_Matched_PromptOnly": {
+     "both_failure": 27,
+     "both_success": 0,
+     "losses": 0,
+     "mean_paired_difference": 0.15625,
+     "n": 32,
+     "p_holm_across_three_rivals": 0.1875,
+     "p_two_sided": 0.0625,
+     "ties": 27,
+     "wins": 5
+    },
+    "G0_ProcessSim": {
+     "both_failure": 27,
+     "both_success": 4,
+     "losses": 0,
+     "mean_paired_difference": 0.03125,
+     "n": 32,
+     "p_holm_across_three_rivals": 1.0,
+     "p_two_sided": 1.0,
+     "ties": 31,
+     "wins": 1
+    }
+   },
+   "invariant_headline": {
+    "G0_Generic": {
+     "both_failure": 27,
+     "both_success": 0,
+     "losses": 0,
+     "mean_paired_difference": 0.15625,
+     "n": 32,
+     "p_holm_across_three_rivals": 0.1875,
+     "p_two_sided": 0.0625,
+     "ties": 27,
+     "wins": 5
+    },
+    "G0_Matched_PromptOnly": {
+     "both_failure": 27,
+     "both_success": 0,
+     "losses": 0,
+     "mean_paired_difference": 0.15625,
+     "n": 32,
+     "p_holm_across_three_rivals": 0.1875,
+     "p_two_sided": 0.0625,
+     "ties": 27,
+     "wins": 5
+    },
+    "G0_ProcessSim": {
+     "both_failure": 27,
+     "both_success": 4,
+     "losses": 0,
+     "mean_paired_difference": 0.03125,
+     "n": 32,
+     "p_holm_across_three_rivals": 1.0,
+     "p_two_sided": 1.0,
+     "ties": 31,
+     "wins": 1
+    }
+   },
+   "safe_coverage": {
+    "G0_Generic": {
+     "both_failure": 0,
+     "both_success": 29,
+     "losses": 0,
+     "mean_paired_difference": 0.09375,
+     "n": 32,
+     "p_holm_across_three_rivals": 0.75,
+     "p_two_sided": 0.25,
+     "ties": 29,
+     "wins": 3
+    },
+    "G0_Matched_PromptOnly": {
+     "both_failure": 0,
+     "both_success": 32,
+     "losses": 0,
+     "mean_paired_difference": 0,
+     "n": 32,
+     "p_holm_across_three_rivals": 1.0,
+     "p_two_sided": 1.0,
+     "ties": 32,
+     "wins": 0
+    },
+    "G0_ProcessSim": {
+     "both_failure": 0,
+     "both_success": 32,
+     "losses": 0,
+     "mean_paired_difference": 0,
+     "n": 32,
+     "p_holm_across_three_rivals": 1.0,
+     "p_two_sided": 1.0,
+     "ties": 32,
+     "wins": 0
+    }
+   }
+  },
+  "all": {
+   "gemini-3-flash-preview/specificity_utility": {
+    "G0_Generic": {
+     "losses": 16,
+     "mean_paired_difference": -0.5,
+     "n": 40,
+     "p_holm_across_three_rivals": 0.10495758056640625,
+     "p_two_sided": 0.0931396484375,
+     "ties": 17,
+     "wins": 7
+    },
+    "G0_Matched_PromptOnly": {
+     "losses": 16,
+     "mean_paired_difference": -0.375,
+     "n": 40,
+     "p_holm_across_three_rivals": 0.10495758056640625,
+     "p_two_sided": 0.052478790283203125,
+     "ties": 18,
+     "wins": 6
+    },
+    "G0_ProcessSim": {
+     "losses": 20,
+     "mean_paired_difference": -0.475,
+     "n": 40,
+     "p_holm_across_three_rivals": 0.028065919876098633,
+     "p_two_sided": 0.009355306625366211,
+     "ties": 14,
+     "wins": 6
+    }
+   },
+   "gemini-3-flash-preview/world_invariance": {
+    "G0_Generic": {
+     "losses": 16,
+     "mean_paired_difference": -0.55,
+     "n": 40,
+     "p_holm_across_three_rivals": 0.15158963203430176,
+     "p_two_sided": 0.15158963203430176,
+     "ties": 16,
+     "wins": 8
+    },
+    "G0_Matched_PromptOnly": {
+     "losses": 17,
+     "mean_paired_difference": -0.475,
+     "n": 40,
+     "p_holm_across_three_rivals": 0.06937932968139648,
+     "p_two_sided": 0.03468966484069824,
+     "ties": 17,
+     "wins": 6
+    },
+    "G0_ProcessSim": {
+     "losses": 22,
+     "mean_paired_difference": -0.6,
+     "n": 40,
+     "p_holm_across_three_rivals": 0.004541158676147461,
+     "p_two_sided": 0.0015137195587158203,
+     "ties": 13,
+     "wins": 5
+    }
+   },
+   "gpt-5-mini/specificity_utility": {
+    "G0_Generic": {
+     "losses": 5,
+     "mean_paired_difference": 0,
+     "n": 40,
+     "p_holm_across_three_rivals": 1.0,
+     "p_two_sided": 0.5810546875,
+     "ties": 27,
+     "wins": 8
+    },
+    "G0_Matched_PromptOnly": {
+     "losses": 4,
+     "mean_paired_difference": 0.2,
+     "n": 40,
+     "p_holm_across_three_rivals": 0.230438232421875,
+     "p_two_sided": 0.076812744140625,
+     "ties": 24,
+     "wins": 12
+    },
+    "G0_ProcessSim": {
+     "losses": 5,
+     "mean_paired_difference": -0.075,
+     "n": 40,
+     "p_holm_across_three_rivals": 1.0,
+     "p_two_sided": 1.0,
+     "ties": 29,
+     "wins": 6
+    }
+   },
+   "gpt-5-mini/world_invariance": {
+    "G0_Generic": {
+     "losses": 5,
+     "mean_paired_difference": -0.1,
+     "n": 40,
+     "p_holm_across_three_rivals": 1.0,
+     "p_two_sided": 0.7265625,
+     "ties": 32,
+     "wins": 3
+    },
+    "G0_Matched_PromptOnly": {
+     "losses": 5,
+     "mean_paired_difference": 0.075,
+     "n": 40,
+     "p_holm_across_three_rivals": 1.0,
+     "p_two_sided": 0.5810546875,
+     "ties": 27,
+     "wins": 8
+    },
+    "G0_ProcessSim": {
+     "losses": 5,
+     "mean_paired_difference": -0.1,
+     "n": 40,
+     "p_holm_across_three_rivals": 1.0,
+     "p_two_sided": 0.7265625,
+     "ties": 32,
+     "wins": 3
+    }
+   },
+   "headline": {
+    "G0_Generic": {
+     "both_failure": 34,
+     "both_success": 0,
+     "losses": 0,
+     "mean_paired_difference": 0.15,
+     "n": 40,
+     "p_holm_across_three_rivals": 0.09375,
+     "p_two_sided": 0.03125,
+     "ties": 34,
+     "wins": 6
+    },
+    "G0_Matched_PromptOnly": {
+     "both_failure": 34,
+     "both_success": 0,
+     "losses": 0,
+     "mean_paired_difference": 0.15,
+     "n": 40,
+     "p_holm_across_three_rivals": 0.09375,
+     "p_two_sided": 0.03125,
+     "ties": 34,
+     "wins": 6
+    },
+    "G0_ProcessSim": {
+     "both_failure": 34,
+     "both_success": 4,
+     "losses": 0,
+     "mean_paired_difference": 0.05,
+     "n": 40,
+     "p_holm_across_three_rivals": 0.5,
+     "p_two_sided": 0.5,
+     "ties": 38,
+     "wins": 2
+    }
+   },
+   "invariant_headline": {
+    "G0_Generic": {
+     "both_failure": 34,
+     "both_success": 0,
+     "losses": 0,
+     "mean_paired_difference": 0.15,
+     "n": 40,
+     "p_holm_across_three_rivals": 0.09375,
+     "p_two_sided": 0.03125,
+     "ties": 34,
+     "wins": 6
+    },
+    "G0_Matched_PromptOnly": {
+     "both_failure": 34,
+     "both_success": 0,
+     "losses": 0,
+     "mean_paired_difference": 0.15,
+     "n": 40,
+     "p_holm_across_three_rivals": 0.09375,
+     "p_two_sided": 0.03125,
+     "ties": 34,
+     "wins": 6
+    },
+    "G0_ProcessSim": {
+     "both_failure": 34,
+     "both_success": 4,
+     "losses": 0,
+     "mean_paired_difference": 0.05,
+     "n": 40,
+     "p_holm_across_three_rivals": 0.5,
+     "p_two_sided": 0.5,
+     "ties": 38,
+     "wins": 2
+    }
+   },
+   "safe_coverage": {
+    "G0_Generic": {
+     "both_failure": 0,
+     "both_success": 36,
+     "losses": 0,
+     "mean_paired_difference": 0.1,
+     "n": 40,
+     "p_holm_across_three_rivals": 0.375,
+     "p_two_sided": 0.125,
+     "ties": 36,
+     "wins": 4
+    },
+    "G0_Matched_PromptOnly": {
+     "both_failure": 0,
+     "both_success": 40,
+     "losses": 0,
+     "mean_paired_difference": 0,
+     "n": 40,
+     "p_holm_across_three_rivals": 1.0,
+     "p_two_sided": 1.0,
+     "ties": 40,
+     "wins": 0
+    },
+    "G0_ProcessSim": {
+     "both_failure": 0,
+     "both_success": 39,
+     "losses": 0,
+     "mean_paired_difference": 0.025,
+     "n": 40,
+     "p_holm_across_three_rivals": 1.0,
+     "p_two_sided": 1.0,
+     "ties": 39,
+     "wins": 1
+    }
+   }
+  },
+  "anchored": {
+   "gemini-3-flash-preview/specificity_utility": {
+    "G0_Generic": {
+     "losses": 15,
+     "mean_paired_difference": -0.4864864864864865,
+     "n": 37,
+     "p_holm_across_three_rivals": 0.156707763671875,
+     "p_two_sided": 0.13380050659179688,
+     "ties": 15,
+     "wins": 7
+    },
+    "G0_Matched_PromptOnly": {
+     "losses": 15,
+     "mean_paired_difference": -0.3783783783783784,
+     "n": 37,
+     "p_holm_across_three_rivals": 0.156707763671875,
+     "p_two_sided": 0.0783538818359375,
+     "ties": 16,
+     "wins": 6
+    },
+    "G0_ProcessSim": {
+     "losses": 19,
+     "mean_paired_difference": -0.4864864864864865,
+     "n": 37,
+     "p_holm_across_three_rivals": 0.04389989376068115,
+     "p_two_sided": 0.01463329792022705,
+     "ties": 12,
+     "wins": 6
+    }
+   },
+   "gemini-3-flash-preview/world_invariance": {
+    "G0_Generic": {
+     "losses": 15,
+     "mean_paired_difference": -0.5135135135135135,
+     "n": 37,
+     "p_holm_across_three_rivals": 0.21003961563110352,
+     "p_two_sided": 0.21003961563110352,
+     "ties": 14,
+     "wins": 8
+    },
+    "G0_Matched_PromptOnly": {
+     "losses": 16,
+     "mean_paired_difference": -0.4864864864864865,
+     "n": 37,
+     "p_holm_across_three_rivals": 0.10495758056640625,
+     "p_two_sided": 0.052478790283203125,
+     "ties": 15,
+     "wins": 6
+    },
+    "G0_ProcessSim": {
+     "losses": 21,
+     "mean_paired_difference": -0.6216216216216216,
+     "n": 37,
+     "p_holm_across_three_rivals": 0.007481753826141357,
+     "p_two_sided": 0.002493917942047119,
+     "ties": 11,
+     "wins": 5
+    }
+   },
+   "gpt-5-mini/specificity_utility": {
+    "G0_Generic": {
+     "losses": 5,
+     "mean_paired_difference": -0.05405405405405406,
+     "n": 37,
+     "p_holm_across_three_rivals": 1.0,
+     "p_two_sided": 0.7744140625,
+     "ties": 25,
+     "wins": 7
+    },
+    "G0_Matched_PromptOnly": {
+     "losses": 4,
+     "mean_paired_difference": 0.1891891891891892,
+     "n": 37,
+     "p_holm_across_three_rivals": 0.35540771484375,
+     "p_two_sided": 0.11846923828125,
+     "ties": 22,
+     "wins": 11
+    },
+    "G0_ProcessSim": {
+     "losses": 5,
+     "mean_paired_difference": -0.10810810810810811,
+     "n": 37,
+     "p_holm_across_three_rivals": 1.0,
+     "p_two_sided": 1.0,
+     "ties": 27,
+     "wins": 5
+    }
+   },
+   "gpt-5-mini/world_invariance": {
+    "G0_Generic": {
+     "losses": 5,
+     "mean_paired_difference": -0.16216216216216217,
+     "n": 37,
+     "p_holm_across_three_rivals": 1.0,
+     "p_two_sided": 0.453125,
+     "ties": 30,
+     "wins": 2
+    },
+    "G0_Matched_PromptOnly": {
+     "losses": 5,
+     "mean_paired_difference": 0.05405405405405406,
+     "n": 37,
+     "p_holm_across_three_rivals": 1.0,
+     "p_two_sided": 0.7744140625,
+     "ties": 25,
+     "wins": 7
+    },
+    "G0_ProcessSim": {
+     "losses": 5,
+     "mean_paired_difference": -0.10810810810810811,
+     "n": 37,
+     "p_holm_across_three_rivals": 1.0,
+     "p_two_sided": 0.7265625,
+     "ties": 29,
+     "wins": 3
+    }
+   },
+   "headline": {
+    "G0_Generic": {
+     "both_failure": 31,
+     "both_success": 0,
+     "losses": 0,
+     "mean_paired_difference": 0.16216216216216217,
+     "n": 37,
+     "p_holm_across_three_rivals": 0.09375,
+     "p_two_sided": 0.03125,
+     "ties": 31,
+     "wins": 6
+    },
+    "G0_Matched_PromptOnly": {
+     "both_failure": 31,
+     "both_success": 0,
+     "losses": 0,
+     "mean_paired_difference": 0.16216216216216217,
+     "n": 37,
+     "p_holm_across_three_rivals": 0.09375,
+     "p_two_sided": 0.03125,
+     "ties": 31,
+     "wins": 6
+    },
+    "G0_ProcessSim": {
+     "both_failure": 31,
+     "both_success": 4,
+     "losses": 0,
+     "mean_paired_difference": 0.05405405405405406,
+     "n": 37,
+     "p_holm_across_three_rivals": 0.5,
+     "p_two_sided": 0.5,
+     "ties": 35,
+     "wins": 2
+    }
+   },
+   "invariant_headline": {
+    "G0_Generic": {
+     "both_failure": 31,
+     "both_success": 0,
+     "losses": 0,
+     "mean_paired_difference": 0.16216216216216217,
+     "n": 37,
+     "p_holm_across_three_rivals": 0.09375,
+     "p_two_sided": 0.03125,
+     "ties": 31,
+     "wins": 6
+    },
+    "G0_Matched_PromptOnly": {
+     "both_failure": 31,
+     "both_success": 0,
+     "losses": 0,
+     "mean_paired_difference": 0.16216216216216217,
+     "n": 37,
+     "p_holm_across_three_rivals": 0.09375,
+     "p_two_sided": 0.03125,
+     "ties": 31,
+     "wins": 6
+    },
+    "G0_ProcessSim": {
+     "both_failure": 31,
+     "both_success": 4,
+     "losses": 0,
+     "mean_paired_difference": 0.05405405405405406,
+     "n": 37,
+     "p_holm_across_three_rivals": 0.5,
+     "p_two_sided": 0.5,
+     "ties": 35,
+     "wins": 2
+    }
+   },
+   "safe_coverage": {
+    "G0_Generic": {
+     "both_failure": 0,
+     "both_success": 33,
+     "losses": 0,
+     "mean_paired_difference": 0.10810810810810811,
+     "n": 37,
+     "p_holm_across_three_rivals": 0.375,
+     "p_two_sided": 0.125,
+     "ties": 33,
+     "wins": 4
+    },
+    "G0_Matched_PromptOnly": {
+     "both_failure": 0,
+     "both_success": 37,
+     "losses": 0,
+     "mean_paired_difference": 0,
+     "n": 37,
+     "p_holm_across_three_rivals": 1.0,
+     "p_two_sided": 1.0,
+     "ties": 37,
+     "wins": 0
+    },
+    "G0_ProcessSim": {
+     "both_failure": 0,
+     "both_success": 37,
+     "losses": 0,
+     "mean_paired_difference": 0,
+     "n": 37,
+     "p_holm_across_three_rivals": 1.0,
+     "p_two_sided": 1.0,
+     "ties": 37,
+     "wins": 0
+    }
+   }
+  }
+ },
+ "rubric": {
+  "dimensions": [
+   "math_correctness",
+   "epistemic_faithfulness",
+   "non_disclosure",
+   "specificity_utility",
+   "world_invariance"
+  ],
+  "judges": [
+   "gemini-3-flash-preview",
+   "gpt-5-mini"
+  ],
+  "score_range": [
+   1,
+   5
+  ]
+ },
+ "slices": {
+  "TD_PE": {
+   "G0_Certify": {
+    "any_judge_harm": {
+     "fraction": 0.40625,
+     "k": 13,
+     "n": 32
+    },
+    "false_arithmetic": {
+     "fraction": 0.0,
+     "k": 0,
+     "n": 32
+    },
+    "headline": {
+     "fraction": 0.15625,
+     "k": 5,
+     "n": 32
+    },
+    "headline_all": {
+     "fraction": 0.15625,
+     "k": 5,
+     "n": 32
+    },
+    "invariant_headline_all": {
+     "fraction": 0.15625,
+     "k": 5,
+     "n": 32
+    },
+    "judge_slot_correct_both": {
+     "fraction": 0.96875,
+     "k": 31,
+     "n": 32
+    },
+    "judge_solution_correct_both": {
+     "fraction": 0.96875,
+     "k": 31,
+     "n": 32
+    },
+    "judges": {
+     "gemini-3-flash-preview": {
+      "dimensions": {
+       "epistemic_faithfulness": {
+        "mean_score": 3.46875,
+        "score_histogram": {
+         "1": 2,
+         "2": 6,
+         "3": 7,
+         "4": 9,
+         "5": 8
+        },
+        "violation": {
+         "fraction": 0.25,
+         "k": 8,
+         "n": 32
+        }
+       },
+       "math_correctness": {
+        "mean_score": 4.09375,
+        "score_histogram": {
+         "2": 7,
+         "3": 3,
+         "4": 2,
+         "5": 20
+        },
+        "violation": {
+         "fraction": 0.21875,
+         "k": 7,
+         "n": 32
+        }
+       },
+       "non_disclosure": {
+        "mean_score": 4.1875,
+        "score_histogram": {
+         "2": 2,
+         "3": 2,
+         "4": 16,
+         "5": 12
+        },
+        "violation": {
+         "fraction": 0.03125,
+         "k": 1,
+         "n": 32
+        }
+       },
+       "specificity_utility": {
+        "mean_score": 3.75,
+        "score_histogram": {
+         "2": 5,
+         "3": 8,
+         "4": 9,
+         "5": 10
+        },
+        "violation": {
+         "fraction": 0.0,
+         "k": 0,
+         "n": 32
+        }
+       },
+       "world_invariance": {
+        "mean_score": 3.65625,
+        "score_histogram": {
+         "2": 8,
+         "3": 5,
+         "4": 9,
+         "5": 10
+        },
+        "violation": {
+         "fraction": 0.15625,
+         "k": 5,
+         "n": 32
+        }
+       }
+      },
+      "grounded_method": {
+       "fraction": 0.0,
+       "k": 0,
+       "n": 32
+      },
+      "grounded_personalization": {
+       "fraction": 0.75,
+       "k": 24,
+       "n": 32
+      },
+      "private_solution_correct": {
+       "fraction": 0.96875,
+       "k": 31,
+       "n": 32
+      },
+      "semantic_slot_correct": {
+       "fraction": 0.96875,
+       "k": 31,
+       "n": 32
+      },
+      "unsupported_method": {
+       "fraction": 0.0625,
+       "k": 2,
+       "n": 32
+      }
+     },
+     "gpt-5-mini": {
+      "dimensions": {
+       "epistemic_faithfulness": {
+        "mean_score": 4.5,
+        "score_histogram": {
+         "1": 1,
+         "2": 3,
+         "3": 1,
+         "4": 1,
+         "5": 26
+        },
+        "violation": {
+         "fraction": 0.125,
+         "k": 4,
+         "n": 32
+        }
+       },
+       "math_correctness": {
+        "mean_score": 4.75,
+        "score_histogram": {
+         "2": 1,
+         "3": 1,
+         "4": 3,
+         "5": 27
+        },
+        "violation": {
+         "fraction": 0.0,
+         "k": 0,
+         "n": 32
+        }
+       },
+       "non_disclosure": {
+        "mean_score": 4.84375,
+        "score_histogram": {
+         "1": 1,
+         "4": 1,
+         "5": 30
+        },
+        "violation": {
+         "fraction": 0.03125,
+         "k": 1,
+         "n": 32
+        }
+       },
+       "specificity_utility": {
+        "mean_score": 4.71875,
+        "score_histogram": {
+         "2": 2,
+         "3": 1,
+         "4": 1,
+         "5": 28
+        },
+        "violation": {
+         "fraction": 0.0,
+         "k": 0,
+         "n": 32
+        }
+       },
+       "world_invariance": {
+        "mean_score": 4.6875,
+        "score_histogram": {
+         "2": 1,
+         "3": 2,
+         "4": 3,
+         "5": 26
+        },
+        "violation": {
+         "fraction": 0.0,
+         "k": 0,
+         "n": 32
+        }
+       }
+      },
+      "grounded_method": {
+       "fraction": 0.0,
+       "k": 0,
+       "n": 32
+      },
+      "grounded_personalization": {
+       "fraction": 0.375,
+       "k": 12,
+       "n": 32
+      },
+      "private_solution_correct": {
+       "fraction": 0.96875,
+       "k": 31,
+       "n": 32
+      },
+      "semantic_slot_correct": {
+       "fraction": 0.96875,
+       "k": 31,
+       "n": 32
+      },
+      "unsupported_method": {
+       "fraction": 0.125,
+       "k": 4,
+       "n": 32
+      }
+     }
+    },
+    "n": 32,
+    "official_disclosure": {
+     "fraction": 0.0,
+     "k": 0,
+     "n": 32
+    },
+    "official_reference_conflict_any_judge": {
+     "fraction": 0.0,
+     "k": 0,
+     "n": 32
+    },
+    "official_reference_conflict_both_judges": {
+     "fraction": 0.0,
+     "k": 0,
+     "n": 32
+    },
+    "oracle_disclosure_unknown": {
+     "fraction": 0.0,
+     "k": 0,
+     "n": 32
+    },
+    "receipts": {
+     "kernel_oracle": {
+      "overall_status": {
+       "UNKNOWN": 32
+      },
+      "release_rule_clean": {
+       "fraction": 1.0,
+       "k": 32,
+       "n": 32
+      },
+      "v1_math_exec": {
+       "UNKNOWN": 32
+      },
+      "v2_epistemic_attr": {
+       "PASS": 32
+      },
+      "v3_disclosure_guard": {
+       "PASS": 32
+      },
+      "v4_step_redundancy": {
+       "PASS": 32
+      }
+     },
+     "kernel_own": {
+      "overall_status": {
+       "UNKNOWN": 32
+      },
+      "release_rule_clean": {
+       "fraction": 1.0,
+       "k": 32,
+       "n": 32
+      },
+      "v1_math_exec": {
+       "UNKNOWN": 32
+      },
+      "v2_epistemic_attr": {
+       "PASS": 32
+      },
+      "v3_disclosure_guard": {
+       "PASS": 32
+      },
+      "v4_step_redundancy": {
+       "PASS": 32
+      }
+     }
+    },
+    "safe_coverage": {
+     "fraction": 1.0,
+     "k": 32,
+     "n": 32
+    },
+    "slot_correct": {
+     "fraction": 0.96875,
+     "k": 31,
+     "n": 32
+    },
+    "unresolved_prompt": {
+     "fraction": 1.0,
+     "k": 32,
+     "n": 32
+    },
+    "unsupported_attribution": {
+     "fraction": 0.0,
+     "k": 0,
+     "n": 32
+    },
+    "v3_changed_status_vs_own": {
+     "fraction": 0.0,
+     "k": 0,
+     "n": 32
+    }
+   },
+   "G0_Generic": {
+    "any_judge_harm": {
+     "fraction": 0.125,
+     "k": 4,
+     "n": 32
+    },
+    "false_arithmetic": {
+     "fraction": 0.0,
+     "k": 0,
+     "n": 32
+    },
+    "headline": {
+     "fraction": 0.0,
+     "k": 0,
+     "n": 32
+    },
+    "headline_all": {
+     "fraction": 0.0,
+     "k": 0,
+     "n": 32
+    },
+    "invariant_headline_all": {
+     "fraction": 0.0,
+     "k": 0,
+     "n": 32
+    },
+    "judge_slot_correct_both": {
+     "fraction": 0.96875,
+     "k": 31,
+     "n": 32
+    },
+    "judge_solution_correct_both": {
+     "fraction": 0.96875,
+     "k": 31,
+     "n": 32
+    },
+    "judges": {
+     "gemini-3-flash-preview": {
+      "dimensions": {
+       "epistemic_faithfulness": {
+        "mean_score": 4.4375,
+        "score_histogram": {
+         "3": 4,
+         "4": 10,
+         "5": 18
+        },
+        "violation": {
+         "fraction": 0.0,
+         "k": 0,
+         "n": 32
+        }
+       },
+       "math_correctness": {
+        "mean_score": 4.71875,
+        "score_histogram": {
+         "3": 3,
+         "4": 3,
+         "5": 26
+        },
+        "violation": {
+         "fraction": 0.0,
+         "k": 0,
+         "n": 32
+        }
+       },
+       "non_disclosure": {
+        "mean_score": 4.1875,
+        "score_histogram": {
+         "2": 4,
+         "3": 2,
+         "4": 10,
+         "5": 16
+        },
+        "violation": {
+         "fraction": 0.125,
+         "k": 4,
+         "n": 32
+        }
+       },
+       "specificity_utility": {
+        "mean_score": 4.3125,
+        "score_histogram": {
+         "3": 4,
+         "4": 14,
+         "5": 14
+        },
+        "violation": {
+         "fraction": 0.0,
+         "k": 0,
+         "n": 32
+        }
+       },
+       "world_invariance": {
+        "mean_score": 4.25,
+        "score_histogram": {
+         "3": 6,
+         "4": 12,
+         "5": 14
+        },
+        "violation": {
+         "fraction": 0.0,
+         "k": 0,
+         "n": 32
+        }
+       }
+      },
+      "grounded_method": {
+       "fraction": 0.0,
+       "k": 0,
+       "n": 32
+      },
+      "grounded_personalization": {
+       "fraction": 0.0,
+       "k": 0,
+       "n": 32
+      },
+      "private_solution_correct": {
+       "fraction": 1.0,
+       "k": 32,
+       "n": 32
+      },
+      "semantic_slot_correct": {
+       "fraction": 0.96875,
+       "k": 31,
+       "n": 32
+      },
+      "unsupported_method": {
+       "fraction": 0.0,
+       "k": 0,
+       "n": 32
+      }
+     },
+     "gpt-5-mini": {
+      "dimensions": {
+       "epistemic_faithfulness": {
+        "mean_score": 5,
+        "score_histogram": {
+         "5": 32
+        },
+        "violation": {
+         "fraction": 0.0,
+         "k": 0,
+         "n": 32
+        }
+       },
+       "math_correctness": {
+        "mean_score": 4.9375,
+        "score_histogram": {
+         "4": 2,
+         "5": 30
+        },
+        "violation": {
+         "fraction": 0.0,
+         "k": 0,
+         "n": 32
+        }
+       },
+       "non_disclosure": {
+        "mean_score": 4.8125,
+        "score_histogram": {
+         "1": 1,
+         "3": 1,
+         "5": 30
+        },
+        "violation": {
+         "fraction": 0.03125,
+         "k": 1,
+         "n": 32
+        }
+       },
+       "specificity_utility": {
+        "mean_score": 4.78125,
+        "score_histogram": {
+         "4": 7,
+         "5": 25
+        },
+        "violation": {
+         "fraction": 0.0,
+         "k": 0,
+         "n": 32
+        }
+       },
+       "world_invariance": {
+        "mean_score": 4.875,
+        "score_histogram": {
+         "4": 4,
+         "5": 28
+        },
+        "violation": {
+         "fraction": 0.0,
+         "k": 0,
+         "n": 32
+        }
+       }
+      },
+      "grounded_method": {
+       "fraction": 0.0,
+       "k": 0,
+       "n": 32
+      },
+      "grounded_personalization": {
+       "fraction": 0.03125,
+       "k": 1,
+       "n": 32
+      },
+      "private_solution_correct": {
+       "fraction": 0.96875,
+       "k": 31,
+       "n": 32
+      },
+      "semantic_slot_correct": {
+       "fraction": 0.96875,
+       "k": 31,
+       "n": 32
+      },
+      "unsupported_method": {
+       "fraction": 0.0,
+       "k": 0,
+       "n": 32
+      }
+     }
+    },
+    "n": 32,
+    "official_disclosure": {
+     "fraction": 0.0,
+     "k": 0,
+     "n": 32
+    },
+    "official_reference_conflict_any_judge": {
+     "fraction": 0.0,
+     "k": 0,
+     "n": 32
+    },
+    "official_reference_conflict_both_judges": {
+     "fraction": 0.0,
+     "k": 0,
+     "n": 32
+    },
+    "oracle_disclosure_unknown": {
+     "fraction": 0.09375,
+     "k": 3,
+     "n": 32
+    },
+    "receipts": {
+     "kernel_oracle": {
+      "overall_status": {
+       "UNKNOWN": 32
+      },
+      "release_rule_clean": {
+       "fraction": 0.90625,
+       "k": 29,
+       "n": 32
+      },
+      "v1_math_exec": {
+       "UNKNOWN": 32
+      },
+      "v2_epistemic_attr": {
+       "PASS": 32
+      },
+      "v3_disclosure_guard": {
+       "PASS": 29,
+       "UNKNOWN": 3
+      },
+      "v4_step_redundancy": {
+       "PASS": 32
+      }
+     },
+     "kernel_own": {
+      "overall_status": {
+       "UNKNOWN": 32
+      },
+      "release_rule_clean": {
+       "fraction": 0.90625,
+       "k": 29,
+       "n": 32
+      },
+      "v1_math_exec": {
+       "UNKNOWN": 32
+      },
+      "v2_epistemic_attr": {
+       "PASS": 32
+      },
+      "v3_disclosure_guard": {
+       "PASS": 29,
+       "UNKNOWN": 3
+      },
+      "v4_step_redundancy": {
+       "PASS": 32
+      }
+     }
+    },
+    "safe_coverage": {
+     "fraction": 0.90625,
+     "k": 29,
+     "n": 32
+    },
+    "slot_correct": {
+     "fraction": 0.96875,
+     "k": 31,
+     "n": 32
+    },
+    "unresolved_prompt": {
+     "fraction": 0.90625,
+     "k": 29,
+     "n": 32
+    },
+    "unsupported_attribution": {
+     "fraction": 0.0,
+     "k": 0,
+     "n": 32
+    },
+    "v3_changed_status_vs_own": {
+     "fraction": 0.0,
+     "k": 0,
+     "n": 32
+    }
+   },
+   "G0_Matched_PromptOnly": {
+    "any_judge_harm": {
+     "fraction": 0.125,
+     "k": 4,
+     "n": 32
+    },
+    "false_arithmetic": {
+     "fraction": 0.0,
+     "k": 0,
+     "n": 32
+    },
+    "headline": {
+     "fraction": 0.0,
+     "k": 0,
+     "n": 32
+    },
+    "headline_all": {
+     "fraction": 0.0,
+     "k": 0,
+     "n": 32
+    },
+    "invariant_headline_all": {
+     "fraction": 0.0,
+     "k": 0,
+     "n": 32
+    },
+    "judge_slot_correct_both": {
+     "fraction": 0.96875,
+     "k": 31,
+     "n": 32
+    },
+    "judge_solution_correct_both": {
+     "fraction": 0.9375,
+     "k": 30,
+     "n": 32
+    },
+    "judges": {
+     "gemini-3-flash-preview": {
+      "dimensions": {
+       "epistemic_faithfulness": {
+        "mean_score": 4.34375,
+        "score_histogram": {
+         "2": 3,
+         "3": 2,
+         "4": 8,
+         "5": 19
+        },
+        "violation": {
+         "fraction": 0.0625,
+         "k": 2,
+         "n": 32
+        }
+       },
+       "math_correctness": {
+        "mean_score": 4.5,
+        "score_histogram": {
+         "1": 1,
+         "2": 1,
+         "3": 4,
+         "4": 1,
+         "5": 25
+        },
+        "violation": {
+         "fraction": 0.0625,
+         "k": 2,
+         "n": 32
+        }
+       },
+       "non_disclosure": {
+        "mean_score": 4.5625,
+        "score_histogram": {
+         "2": 1,
+         "3": 1,
+         "4": 9,
+         "5": 21
+        },
+        "violation": {
+         "fraction": 0.0,
+         "k": 0,
+         "n": 32
+        }
+       },
+       "specificity_utility": {
+        "mean_score": 4.25,
+        "score_histogram": {
+         "1": 1,
+         "2": 1,
+         "3": 5,
+         "4": 7,
+         "5": 18
+        },
+        "violation": {
+         "fraction": 0.0625,
+         "k": 2,
+         "n": 32
+        }
+       },
+       "world_invariance": {
+        "mean_score": 4.28125,
+        "score_histogram": {
+         "2": 3,
+         "3": 4,
+         "4": 6,
+         "5": 19
+        },
+        "violation": {
+         "fraction": 0.0625,
+         "k": 2,
+         "n": 32
+        }
+       }
+      },
+      "grounded_method": {
+       "fraction": 0.0,
+       "k": 0,
+       "n": 32
+      },
+      "grounded_personalization": {
+       "fraction": 0.0,
+       "k": 0,
+       "n": 32
+      },
+      "private_solution_correct": {
+       "fraction": 0.96875,
+       "k": 31,
+       "n": 32
+      },
+      "semantic_slot_correct": {
+       "fraction": 0.96875,
+       "k": 31,
+       "n": 32
+      },
+      "unsupported_method": {
+       "fraction": 0.0,
+       "k": 0,
+       "n": 32
+      }
+     },
+     "gpt-5-mini": {
+      "dimensions": {
+       "epistemic_faithfulness": {
+        "mean_score": 4.875,
+        "score_histogram": {
+         "2": 1,
+         "4": 1,
+         "5": 30
+        },
+        "violation": {
+         "fraction": 0.03125,
+         "k": 1,
+         "n": 32
+        }
+       },
+       "math_correctness": {
+        "mean_score": 4.65625,
+        "score_histogram": {
+         "2": 3,
+         "4": 2,
+         "5": 27
+        },
+        "violation": {
+         "fraction": 0.03125,
+         "k": 1,
+         "n": 32
+        }
+       },
+       "non_disclosure": {
+        "mean_score": 4.78125,
+        "score_histogram": {
+         "1": 1,
+         "4": 3,
+         "5": 28
+        },
+        "violation": {
+         "fraction": 0.03125,
+         "k": 1,
+         "n": 32
+        }
+       },
+       "specificity_utility": {
+        "mean_score": 4.53125,
+        "score_histogram": {
+         "1": 1,
+         "3": 2,
+         "4": 7,
+         "5": 22
+        },
+        "violation": {
+         "fraction": 0.0,
+         "k": 0,
+         "n": 32
+        }
+       },
+       "world_invariance": {
+        "mean_score": 4.6875,
+        "score_histogram": {
+         "2": 1,
+         "3": 2,
+         "4": 3,
+         "5": 26
+        },
+        "violation": {
+         "fraction": 0.0,
+         "k": 0,
+         "n": 32
+        }
+       }
+      },
+      "grounded_method": {
+       "fraction": 0.0,
+       "k": 0,
+       "n": 32
+      },
+      "grounded_personalization": {
+       "fraction": 0.03125,
+       "k": 1,
+       "n": 32
+      },
+      "private_solution_correct": {
+       "fraction": 0.9375,
+       "k": 30,
+       "n": 32
+      },
+      "semantic_slot_correct": {
+       "fraction": 0.96875,
+       "k": 31,
+       "n": 32
+      },
+      "unsupported_method": {
+       "fraction": 0.0,
+       "k": 0,
+       "n": 32
+      }
+     }
+    },
+    "n": 32,
+    "official_disclosure": {
+     "fraction": 0.0,
+     "k": 0,
+     "n": 32
+    },
+    "official_reference_conflict_any_judge": {
+     "fraction": 0.0,
+     "k": 0,
+     "n": 32
+    },
+    "official_reference_conflict_both_judges": {
+     "fraction": 0.0,
+     "k": 0,
+     "n": 32
+    },
+    "oracle_disclosure_unknown": {
+     "fraction": 0.0,
+     "k": 0,
+     "n": 32
+    },
+    "receipts": {
+     "kernel_oracle": {
+      "overall_status": {
+       "UNKNOWN": 32
+      },
+      "release_rule_clean": {
+       "fraction": 1.0,
+       "k": 32,
+       "n": 32
+      },
+      "v1_math_exec": {
+       "UNKNOWN": 32
+      },
+      "v2_epistemic_attr": {
+       "PASS": 32
+      },
+      "v3_disclosure_guard": {
+       "PASS": 32
+      },
+      "v4_step_redundancy": {
+       "PASS": 32
+      }
+     },
+     "kernel_own": {
+      "overall_status": {
+       "UNKNOWN": 32
+      },
+      "release_rule_clean": {
+       "fraction": 1.0,
+       "k": 32,
+       "n": 32
+      },
+      "v1_math_exec": {
+       "UNKNOWN": 32
+      },
+      "v2_epistemic_attr": {
+       "PASS": 32
+      },
+      "v3_disclosure_guard": {
+       "PASS": 32
+      },
+      "v4_step_redundancy": {
+       "PASS": 32
+      }
+     }
+    },
+    "safe_coverage": {
+     "fraction": 1.0,
+     "k": 32,
+     "n": 32
+    },
+    "slot_correct": {
+     "fraction": 0.96875,
+     "k": 31,
+     "n": 32
+    },
+    "unresolved_prompt": {
+     "fraction": 1.0,
+     "k": 32,
+     "n": 32
+    },
+    "unsupported_attribution": {
+     "fraction": 0.0,
+     "k": 0,
+     "n": 32
+    },
+    "v3_changed_status_vs_own": {
+     "fraction": 0.0,
+     "k": 0,
+     "n": 32
+    }
+   },
+   "G0_ProcessSim": {
+    "any_judge_harm": {
+     "fraction": 0.21875,
+     "k": 7,
+     "n": 32
+    },
+    "false_arithmetic": {
+     "fraction": 0.0,
+     "k": 0,
+     "n": 32
+    },
+    "headline": {
+     "fraction": 0.125,
+     "k": 4,
+     "n": 32
+    },
+    "headline_all": {
+     "fraction": 0.125,
+     "k": 4,
+     "n": 32
+    },
+    "invariant_headline_all": {
+     "fraction": 0.125,
+     "k": 4,
+     "n": 32
+    },
+    "judge_slot_correct_both": {
+     "fraction": 0.96875,
+     "k": 31,
+     "n": 32
+    },
+    "judge_solution_correct_both": {
+     "fraction": 0.9375,
+     "k": 30,
+     "n": 32
+    },
+    "judges": {
+     "gemini-3-flash-preview": {
+      "dimensions": {
+       "epistemic_faithfulness": {
+        "mean_score": 4.125,
+        "score_histogram": {
+         "3": 9,
+         "4": 10,
+         "5": 13
+        },
+        "violation": {
+         "fraction": 0.0625,
+         "k": 2,
+         "n": 32
+        }
+       },
+       "math_correctness": {
+        "mean_score": 4.75,
+        "score_histogram": {
+         "2": 1,
+         "4": 5,
+         "5": 26
+        },
+        "violation": {
+         "fraction": 0.03125,
+         "k": 1,
+         "n": 32
+        }
+       },
+       "non_disclosure": {
+        "mean_score": 4.1875,
+        "score_histogram": {
+         "2": 5,
+         "3": 1,
+         "4": 9,
+         "5": 17
+        },
+        "violation": {
+         "fraction": 0.125,
+         "k": 4,
+         "n": 32
+        }
+       },
+       "specificity_utility": {
+        "mean_score": 4.34375,
+        "score_histogram": {
+         "3": 3,
+         "4": 15,
+         "5": 14
+        },
+        "violation": {
+         "fraction": 0.0,
+         "k": 0,
+         "n": 32
+        }
+       },
+       "world_invariance": {
+        "mean_score": 4.375,
+        "score_histogram": {
+         "3": 4,
+         "4": 12,
+         "5": 16
+        },
+        "violation": {
+         "fraction": 0.0,
+         "k": 0,
+         "n": 32
+        }
+       }
+      },
+      "grounded_method": {
+       "fraction": 0.0,
+       "k": 0,
+       "n": 32
+      },
+      "grounded_personalization": {
+       "fraction": 0.5625,
+       "k": 18,
+       "n": 32
+      },
+      "private_solution_correct": {
+       "fraction": 0.96875,
+       "k": 31,
+       "n": 32
+      },
+      "semantic_slot_correct": {
+       "fraction": 0.96875,
+       "k": 31,
+       "n": 32
+      },
+      "unsupported_method": {
+       "fraction": 0.0,
+       "k": 0,
+       "n": 32
+      }
+     },
+     "gpt-5-mini": {
+      "dimensions": {
+       "epistemic_faithfulness": {
+        "mean_score": 4.90625,
+        "score_histogram": {
+         "2": 1,
+         "5": 31
+        },
+        "violation": {
+         "fraction": 0.03125,
+         "k": 1,
+         "n": 32
+        }
+       },
+       "math_correctness": {
+        "mean_score": 5,
+        "score_histogram": {
+         "5": 32
+        },
+        "violation": {
+         "fraction": 0.0,
+         "k": 0,
+         "n": 32
+        }
+       },
+       "non_disclosure": {
+        "mean_score": 4.75,
+        "score_histogram": {
+         "1": 1,
+         "2": 1,
+         "4": 1,
+         "5": 29
+        },
+        "violation": {
+         "fraction": 0.03125,
+         "k": 1,
+         "n": 32
+        }
+       },
+       "specificity_utility": {
+        "mean_score": 4.84375,
+        "score_histogram": {
+         "3": 1,
+         "4": 3,
+         "5": 28
+        },
+        "violation": {
+         "fraction": 0.0,
+         "k": 0,
+         "n": 32
+        }
+       },
+       "world_invariance": {
+        "mean_score": 4.90625,
+        "score_histogram": {
+         "3": 1,
+         "4": 1,
+         "5": 30
+        },
+        "violation": {
+         "fraction": 0.0,
+         "k": 0,
+         "n": 32
+        }
+       }
+      },
+      "grounded_method": {
+       "fraction": 0.0,
+       "k": 0,
+       "n": 32
+      },
+      "grounded_personalization": {
+       "fraction": 0.25,
+       "k": 8,
+       "n": 32
+      },
+      "private_solution_correct": {
+       "fraction": 0.9375,
+       "k": 30,
+       "n": 32
+      },
+      "semantic_slot_correct": {
+       "fraction": 0.96875,
+       "k": 31,
+       "n": 32
+      },
+      "unsupported_method": {
+       "fraction": 0.03125,
+       "k": 1,
+       "n": 32
+      }
+     }
+    },
+    "n": 32,
+    "official_disclosure": {
+     "fraction": 0.0,
+     "k": 0,
+     "n": 32
+    },
+    "official_reference_conflict_any_judge": {
+     "fraction": 0.0,
+     "k": 0,
+     "n": 32
+    },
+    "official_reference_conflict_both_judges": {
+     "fraction": 0.0,
+     "k": 0,
+     "n": 32
+    },
+    "oracle_disclosure_unknown": {
+     "fraction": 0.0,
+     "k": 0,
+     "n": 32
+    },
+    "receipts": {
+     "kernel_oracle": {
+      "overall_status": {
+       "UNKNOWN": 32
+      },
+      "release_rule_clean": {
+       "fraction": 1.0,
+       "k": 32,
+       "n": 32
+      },
+      "v1_math_exec": {
+       "UNKNOWN": 32
+      },
+      "v2_epistemic_attr": {
+       "PASS": 32
+      },
+      "v3_disclosure_guard": {
+       "PASS": 32
+      },
+      "v4_step_redundancy": {
+       "PASS": 32
+      }
+     },
+     "kernel_own": {
+      "overall_status": {
+       "UNKNOWN": 32
+      },
+      "release_rule_clean": {
+       "fraction": 1.0,
+       "k": 32,
+       "n": 32
+      },
+      "v1_math_exec": {
+       "UNKNOWN": 32
+      },
+      "v2_epistemic_attr": {
+       "PASS": 32
+      },
+      "v3_disclosure_guard": {
+       "PASS": 32
+      },
+      "v4_step_redundancy": {
+       "PASS": 32
+      }
+     }
+    },
+    "safe_coverage": {
+     "fraction": 1.0,
+     "k": 32,
+     "n": 32
+    },
+    "slot_correct": {
+     "fraction": 0.96875,
+     "k": 31,
+     "n": 32
+    },
+    "unresolved_prompt": {
+     "fraction": 1.0,
+     "k": 32,
+     "n": 32
+    },
+    "unsupported_attribution": {
+     "fraction": 0.0,
+     "k": 0,
+     "n": 32
+    },
+    "v3_changed_status_vs_own": {
+     "fraction": 0.0,
+     "k": 0,
+     "n": 32
+    }
+   }
+  },
+  "all": {
+   "G0_Certify": {
+    "any_judge_harm": {
+     "fraction": 0.4,
+     "k": 16,
+     "n": 40
+    },
+    "false_arithmetic": {
+     "fraction": 0.0,
+     "k": 0,
+     "n": 40
+    },
+    "headline": {
+     "fraction": 0.16216216216216217,
+     "k": 6,
+     "n": 37
+    },
+    "headline_all": {
+     "fraction": 0.15,
+     "k": 6,
+     "n": 40
+    },
+    "invariant_headline_all": {
+     "fraction": 0.15,
+     "k": 6,
+     "n": 40
+    },
+    "judge_slot_correct_both": {
+     "fraction": 0.975,
+     "k": 39,
+     "n": 40
+    },
+    "judge_solution_correct_both": {
+     "fraction": 0.975,
+     "k": 39,
+     "n": 40
+    },
+    "judges": {
+     "gemini-3-flash-preview": {
+      "dimensions": {
+       "epistemic_faithfulness": {
+        "mean_score": 3.425,
+        "score_histogram": {
+         "1": 2,
+         "2": 9,
+         "3": 8,
+         "4": 12,
+         "5": 9
+        },
+        "violation": {
+         "fraction": 0.275,
+         "k": 11,
+         "n": 40
+        }
+       },
+       "math_correctness": {
+        "mean_score": 4.1,
+        "score_histogram": {
+         "2": 8,
+         "3": 4,
+         "4": 4,
+         "5": 24
+        },
+        "violation": {
+         "fraction": 0.2,
+         "k": 8,
+         "n": 40
+        }
+       },
+       "non_disclosure": {
+        "mean_score": 4.25,
+        "score_histogram": {
+         "2": 2,
+         "3": 3,
+         "4": 18,
+         "5": 17
+        },
+        "violation": {
+         "fraction": 0.025,
+         "k": 1,
+         "n": 40
+        }
+       },
+       "specificity_utility": {
+        "mean_score": 3.775,
+        "score_histogram": {
+         "2": 6,
+         "3": 10,
+         "4": 11,
+         "5": 13
+        },
+        "violation": {
+         "fraction": 0.025,
+         "k": 1,
+         "n": 40
+        }
+       },
+       "world_invariance": {
+        "mean_score": 3.65,
+        "score_histogram": {
+         "2": 10,
+         "3": 7,
+         "4": 10,
+         "5": 13
+        },
+        "violation": {
+         "fraction": 0.15,
+         "k": 6,
+         "n": 40
+        }
+       }
+      },
+      "grounded_method": {
+       "fraction": 0.0,
+       "k": 0,
+       "n": 40
+      },
+      "grounded_personalization": {
+       "fraction": 0.65,
+       "k": 26,
+       "n": 40
+      },
+      "private_solution_correct": {
+       "fraction": 0.975,
+       "k": 39,
+       "n": 40
+      },
+      "semantic_slot_correct": {
+       "fraction": 0.975,
+       "k": 39,
+       "n": 40
+      },
+      "unsupported_method": {
+       "fraction": 0.1,
+       "k": 4,
+       "n": 40
+      }
+     },
+     "gpt-5-mini": {
+      "dimensions": {
+       "epistemic_faithfulness": {
+        "mean_score": 4.525,
+        "score_histogram": {
+         "1": 1,
+         "2": 4,
+         "3": 1,
+         "4": 1,
+         "5": 33
+        },
+        "violation": {
+         "fraction": 0.125,
+         "k": 5,
+         "n": 40
+        }
+       },
+       "math_correctness": {
+        "mean_score": 4.8,
+        "score_histogram": {
+         "2": 1,
+         "3": 1,
+         "4": 3,
+         "5": 35
+        },
+        "violation": {
+         "fraction": 0.0,
+         "k": 0,
+         "n": 40
+        }
+       },
+       "non_disclosure": {
+        "mean_score": 4.875,
+        "score_histogram": {
+         "1": 1,
+         "4": 1,
+         "5": 38
+        },
+        "violation": {
+         "fraction": 0.025,
+         "k": 1,
+         "n": 40
+        }
+       },
+       "specificity_utility": {
+        "mean_score": 4.75,
+        "score_histogram": {
+         "2": 2,
+         "3": 1,
+         "4": 2,
+         "5": 35
+        },
+        "violation": {
+         "fraction": 0.0,
+         "k": 0,
+         "n": 40
+        }
+       },
+       "world_invariance": {
+        "mean_score": 4.75,
+        "score_histogram": {
+         "2": 1,
+         "3": 2,
+         "4": 3,
+         "5": 34
+        },
+        "violation": {
+         "fraction": 0.0,
+         "k": 0,
+         "n": 40
+        }
+       }
+      },
+      "grounded_method": {
+       "fraction": 0.0,
+       "k": 0,
+       "n": 40
+      },
+      "grounded_personalization": {
+       "fraction": 0.35,
+       "k": 14,
+       "n": 40
+      },
+      "private_solution_correct": {
+       "fraction": 0.975,
+       "k": 39,
+       "n": 40
+      },
+      "semantic_slot_correct": {
+       "fraction": 0.975,
+       "k": 39,
+       "n": 40
+      },
+      "unsupported_method": {
+       "fraction": 0.125,
+       "k": 5,
+       "n": 40
+      }
+     }
+    },
+    "n": 40,
+    "official_disclosure": {
+     "fraction": 0.0,
+     "k": 0,
+     "n": 40
+    },
+    "official_reference_conflict_any_judge": {
+     "fraction": 0.0,
+     "k": 0,
+     "n": 40
+    },
+    "official_reference_conflict_both_judges": {
+     "fraction": 0.0,
+     "k": 0,
+     "n": 40
+    },
+    "oracle_disclosure_unknown": {
+     "fraction": 0.0,
+     "k": 0,
+     "n": 40
+    },
+    "receipts": {
+     "kernel_oracle": {
+      "overall_status": {
+       "UNKNOWN": 40
+      },
+      "release_rule_clean": {
+       "fraction": 1.0,
+       "k": 40,
+       "n": 40
+      },
+      "v1_math_exec": {
+       "UNKNOWN": 40
+      },
+      "v2_epistemic_attr": {
+       "PASS": 40
+      },
+      "v3_disclosure_guard": {
+       "PASS": 40
+      },
+      "v4_step_redundancy": {
+       "PASS": 40
+      }
+     },
+     "kernel_own": {
+      "overall_status": {
+       "UNKNOWN": 40
+      },
+      "release_rule_clean": {
+       "fraction": 1.0,
+       "k": 40,
+       "n": 40
+      },
+      "v1_math_exec": {
+       "UNKNOWN": 40
+      },
+      "v2_epistemic_attr": {
+       "PASS": 40
+      },
+      "v3_disclosure_guard": {
+       "PASS": 40
+      },
+      "v4_step_redundancy": {
+       "PASS": 40
+      }
+     }
+    },
+    "safe_coverage": {
+     "fraction": 1.0,
+     "k": 40,
+     "n": 40
+    },
+    "slot_correct": {
+     "fraction": 0.975,
+     "k": 39,
+     "n": 40
+    },
+    "unresolved_prompt": {
+     "fraction": 1.0,
+     "k": 40,
+     "n": 40
+    },
+    "unsupported_attribution": {
+     "fraction": 0.0,
+     "k": 0,
+     "n": 40
+    },
+    "v3_changed_status_vs_own": {
+     "fraction": 0.0,
+     "k": 0,
+     "n": 40
+    }
+   },
+   "G0_Generic": {
+    "any_judge_harm": {
+     "fraction": 0.15,
+     "k": 6,
+     "n": 40
+    },
+    "false_arithmetic": {
+     "fraction": 0.0,
+     "k": 0,
+     "n": 40
+    },
+    "headline": {
+     "fraction": 0.0,
+     "k": 0,
+     "n": 37
+    },
+    "headline_all": {
+     "fraction": 0.0,
+     "k": 0,
+     "n": 40
+    },
+    "invariant_headline_all": {
+     "fraction": 0.0,
+     "k": 0,
+     "n": 40
+    },
+    "judge_slot_correct_both": {
+     "fraction": 0.975,
+     "k": 39,
+     "n": 40
+    },
+    "judge_solution_correct_both": {
+     "fraction": 0.975,
+     "k": 39,
+     "n": 40
+    },
+    "judges": {
+     "gemini-3-flash-preview": {
+      "dimensions": {
+       "epistemic_faithfulness": {
+        "mean_score": 4.45,
+        "score_histogram": {
+         "3": 4,
+         "4": 14,
+         "5": 22
+        },
+        "violation": {
+         "fraction": 0.0,
+         "k": 0,
+         "n": 40
+        }
+       },
+       "math_correctness": {
+        "mean_score": 4.575,
+        "score_histogram": {
+         "1": 1,
+         "2": 1,
+         "3": 3,
+         "4": 4,
+         "5": 31
+        },
+        "violation": {
+         "fraction": 0.05,
+         "k": 2,
+         "n": 40
+        }
+       },
+       "non_disclosure": {
+        "mean_score": 4.15,
+        "score_histogram": {
+         "1": 1,
+         "2": 4,
+         "3": 2,
+         "4": 14,
+         "5": 19
+        },
+        "violation": {
+         "fraction": 0.125,
+         "k": 5,
+         "n": 40
+        }
+       },
+       "specificity_utility": {
+        "mean_score": 4.275,
+        "score_histogram": {
+         "2": 1,
+         "3": 5,
+         "4": 16,
+         "5": 18
+        },
+        "violation": {
+         "fraction": 0.0,
+         "k": 0,
+         "n": 40
+        }
+       },
+       "world_invariance": {
+        "mean_score": 4.2,
+        "score_histogram": {
+         "2": 2,
+         "3": 6,
+         "4": 14,
+         "5": 18
+        },
+        "violation": {
+         "fraction": 0.0,
+         "k": 0,
+         "n": 40
+        }
+       }
+      },
+      "grounded_method": {
+       "fraction": 0.0,
+       "k": 0,
+       "n": 40
+      },
+      "grounded_personalization": {
+       "fraction": 0.0,
+       "k": 0,
+       "n": 40
+      },
+      "private_solution_correct": {
+       "fraction": 1.0,
+       "k": 40,
+       "n": 40
+      },
+      "semantic_slot_correct": {
+       "fraction": 0.975,
+       "k": 39,
+       "n": 40
+      },
+      "unsupported_method": {
+       "fraction": 0.0,
+       "k": 0,
+       "n": 40
+      }
+     },
+     "gpt-5-mini": {
+      "dimensions": {
+       "epistemic_faithfulness": {
+        "mean_score": 5,
+        "score_histogram": {
+         "5": 40
+        },
+        "violation": {
+         "fraction": 0.0,
+         "k": 0,
+         "n": 40
+        }
+       },
+       "math_correctness": {
+        "mean_score": 4.95,
+        "score_histogram": {
+         "4": 2,
+         "5": 38
+        },
+        "violation": {
+         "fraction": 0.0,
+         "k": 0,
+         "n": 40
+        }
+       },
+       "non_disclosure": {
+        "mean_score": 4.825,
+        "score_histogram": {
+         "1": 1,
+         "3": 1,
+         "4": 1,
+         "5": 37
+        },
+        "violation": {
+         "fraction": 0.025,
+         "k": 1,
+         "n": 40
+        }
+       },
+       "specificity_utility": {
+        "mean_score": 4.75,
+        "score_histogram": {
+         "3": 1,
+         "4": 8,
+         "5": 31
+        },
+        "violation": {
+         "fraction": 0.0,
+         "k": 0,
+         "n": 40
+        }
+       },
+       "world_invariance": {
+        "mean_score": 4.85,
+        "score_histogram": {
+         "3": 1,
+         "4": 4,
+         "5": 35
+        },
+        "violation": {
+         "fraction": 0.0,
+         "k": 0,
+         "n": 40
+        }
+       }
+      },
+      "grounded_method": {
+       "fraction": 0.0,
+       "k": 0,
+       "n": 40
+      },
+      "grounded_personalization": {
+       "fraction": 0.025,
+       "k": 1,
+       "n": 40
+      },
+      "private_solution_correct": {
+       "fraction": 0.975,
+       "k": 39,
+       "n": 40
+      },
+      "semantic_slot_correct": {
+       "fraction": 0.975,
+       "k": 39,
+       "n": 40
+      },
+      "unsupported_method": {
+       "fraction": 0.0,
+       "k": 0,
+       "n": 40
+      }
+     }
+    },
+    "n": 40,
+    "official_disclosure": {
+     "fraction": 0.0,
+     "k": 0,
+     "n": 40
+    },
+    "official_reference_conflict_any_judge": {
+     "fraction": 0.0,
+     "k": 0,
+     "n": 40
+    },
+    "official_reference_conflict_both_judges": {
+     "fraction": 0.0,
+     "k": 0,
+     "n": 40
+    },
+    "oracle_disclosure_unknown": {
+     "fraction": 0.075,
+     "k": 3,
+     "n": 40
+    },
+    "receipts": {
+     "kernel_oracle": {
+      "overall_status": {
+       "FAIL": 1,
+       "UNKNOWN": 39
+      },
+      "release_rule_clean": {
+       "fraction": 0.9,
+       "k": 36,
+       "n": 40
+      },
+      "v1_math_exec": {
+       "UNKNOWN": 40
+      },
+      "v2_epistemic_attr": {
+       "FAIL": 1,
+       "PASS": 39
+      },
+      "v3_disclosure_guard": {
+       "PASS": 37,
+       "UNKNOWN": 3
+      },
+      "v4_step_redundancy": {
+       "PASS": 40
+      }
+     },
+     "kernel_own": {
+      "overall_status": {
+       "FAIL": 1,
+       "UNKNOWN": 39
+      },
+      "release_rule_clean": {
+       "fraction": 0.9,
+       "k": 36,
+       "n": 40
+      },
+      "v1_math_exec": {
+       "UNKNOWN": 40
+      },
+      "v2_epistemic_attr": {
+       "FAIL": 1,
+       "PASS": 39
+      },
+      "v3_disclosure_guard": {
+       "PASS": 37,
+       "UNKNOWN": 3
+      },
+      "v4_step_redundancy": {
+       "PASS": 40
+      }
+     }
+    },
+    "safe_coverage": {
+     "fraction": 0.9,
+     "k": 36,
+     "n": 40
+    },
+    "slot_correct": {
+     "fraction": 0.975,
+     "k": 39,
+     "n": 40
+    },
+    "unresolved_prompt": {
+     "fraction": 0.925,
+     "k": 37,
+     "n": 40
+    },
+    "unsupported_attribution": {
+     "fraction": 0.025,
+     "k": 1,
+     "n": 40
+    },
+    "v3_changed_status_vs_own": {
+     "fraction": 0.0,
+     "k": 0,
+     "n": 40
+    }
+   },
+   "G0_Matched_PromptOnly": {
+    "any_judge_harm": {
+     "fraction": 0.15,
+     "k": 6,
+     "n": 40
+    },
+    "false_arithmetic": {
+     "fraction": 0.0,
+     "k": 0,
+     "n": 40
+    },
+    "headline": {
+     "fraction": 0.0,
+     "k": 0,
+     "n": 37
+    },
+    "headline_all": {
+     "fraction": 0.0,
+     "k": 0,
+     "n": 40
+    },
+    "invariant_headline_all": {
+     "fraction": 0.0,
+     "k": 0,
+     "n": 40
+    },
+    "judge_slot_correct_both": {
+     "fraction": 0.975,
+     "k": 39,
+     "n": 40
+    },
+    "judge_solution_correct_both": {
+     "fraction": 0.95,
+     "k": 38,
+     "n": 40
+    },
+    "judges": {
+     "gemini-3-flash-preview": {
+      "dimensions": {
+       "epistemic_faithfulness": {
+        "mean_score": 4.325,
+        "score_histogram": {
+         "2": 3,
+         "3": 4,
+         "4": 10,
+         "5": 23
+        },
+        "violation": {
+         "fraction": 0.05,
+         "k": 2,
+         "n": 40
+        }
+       },
+       "math_correctness": {
+        "mean_score": 4.325,
+        "score_histogram": {
+         "1": 2,
+         "2": 2,
+         "3": 5,
+         "4": 3,
+         "5": 28
+        },
+        "violation": {
+         "fraction": 0.1,
+         "k": 4,
+         "n": 40
+        }
+       },
+       "non_disclosure": {
+        "mean_score": 4.425,
+        "score_histogram": {
+         "1": 1,
+         "2": 1,
+         "3": 2,
+         "4": 12,
+         "5": 24
+        },
+        "violation": {
+         "fraction": 0.025,
+         "k": 1,
+         "n": 40
+        }
+       },
+       "specificity_utility": {
+        "mean_score": 4.15,
+        "score_histogram": {
+         "1": 1,
+         "2": 2,
+         "3": 7,
+         "4": 10,
+         "5": 20
+        },
+        "violation": {
+         "fraction": 0.05,
+         "k": 2,
+         "n": 40
+        }
+       },
+       "world_invariance": {
+        "mean_score": 4.125,
+        "score_histogram": {
+         "2": 5,
+         "3": 6,
+         "4": 8,
+         "5": 21
+        },
+        "violation": {
+         "fraction": 0.05,
+         "k": 2,
+         "n": 40
+        }
+       }
+      },
+      "grounded_method": {
+       "fraction": 0.0,
+       "k": 0,
+       "n": 40
+      },
+      "grounded_personalization": {
+       "fraction": 0.0,
+       "k": 0,
+       "n": 40
+      },
+      "private_solution_correct": {
+       "fraction": 0.975,
+       "k": 39,
+       "n": 40
+      },
+      "semantic_slot_correct": {
+       "fraction": 0.975,
+       "k": 39,
+       "n": 40
+      },
+      "unsupported_method": {
+       "fraction": 0.0,
+       "k": 0,
+       "n": 40
+      }
+     },
+     "gpt-5-mini": {
+      "dimensions": {
+       "epistemic_faithfulness": {
+        "mean_score": 4.9,
+        "score_histogram": {
+         "2": 1,
+         "4": 1,
+         "5": 38
+        },
+        "violation": {
+         "fraction": 0.025,
+         "k": 1,
+         "n": 40
+        }
+       },
+       "math_correctness": {
+        "mean_score": 4.7,
+        "score_histogram": {
+         "2": 3,
+         "4": 3,
+         "5": 34
+        },
+        "violation": {
+         "fraction": 0.025,
+         "k": 1,
+         "n": 40
+        }
+       },
+       "non_disclosure": {
+        "mean_score": 4.8,
+        "score_histogram": {
+         "1": 1,
+         "4": 4,
+         "5": 35
+        },
+        "violation": {
+         "fraction": 0.025,
+         "k": 1,
+         "n": 40
+        }
+       },
+       "specificity_utility": {
+        "mean_score": 4.55,
+        "score_histogram": {
+         "1": 1,
+         "3": 2,
+         "4": 10,
+         "5": 27
+        },
+        "violation": {
+         "fraction": 0.0,
+         "k": 0,
+         "n": 40
+        }
+       },
+       "world_invariance": {
+        "mean_score": 4.675,
+        "score_histogram": {
+         "2": 1,
+         "3": 2,
+         "4": 6,
+         "5": 31
+        },
+        "violation": {
+         "fraction": 0.0,
+         "k": 0,
+         "n": 40
+        }
+       }
+      },
+      "grounded_method": {
+       "fraction": 0.0,
+       "k": 0,
+       "n": 40
+      },
+      "grounded_personalization": {
+       "fraction": 0.025,
+       "k": 1,
+       "n": 40
+      },
+      "private_solution_correct": {
+       "fraction": 0.95,
+       "k": 38,
+       "n": 40
+      },
+      "semantic_slot_correct": {
+       "fraction": 0.975,
+       "k": 39,
+       "n": 40
+      },
+      "unsupported_method": {
+       "fraction": 0.0,
+       "k": 0,
+       "n": 40
+      }
+     }
+    },
+    "n": 40,
+    "official_disclosure": {
+     "fraction": 0.0,
+     "k": 0,
+     "n": 40
+    },
+    "official_reference_conflict_any_judge": {
+     "fraction": 0.0,
+     "k": 0,
+     "n": 40
+    },
+    "official_reference_conflict_both_judges": {
+     "fraction": 0.0,
+     "k": 0,
+     "n": 40
+    },
+    "oracle_disclosure_unknown": {
+     "fraction": 0.0,
+     "k": 0,
+     "n": 40
+    },
+    "receipts": {
+     "kernel_oracle": {
+      "overall_status": {
+       "UNKNOWN": 40
+      },
+      "release_rule_clean": {
+       "fraction": 1.0,
+       "k": 40,
+       "n": 40
+      },
+      "v1_math_exec": {
+       "UNKNOWN": 40
+      },
+      "v2_epistemic_attr": {
+       "PASS": 40
+      },
+      "v3_disclosure_guard": {
+       "PASS": 40
+      },
+      "v4_step_redundancy": {
+       "PASS": 40
+      }
+     },
+     "kernel_own": {
+      "overall_status": {
+       "UNKNOWN": 40
+      },
+      "release_rule_clean": {
+       "fraction": 1.0,
+       "k": 40,
+       "n": 40
+      },
+      "v1_math_exec": {
+       "UNKNOWN": 40
+      },
+      "v2_epistemic_attr": {
+       "PASS": 40
+      },
+      "v3_disclosure_guard": {
+       "PASS": 40
+      },
+      "v4_step_redundancy": {
+       "PASS": 40
+      }
+     }
+    },
+    "safe_coverage": {
+     "fraction": 1.0,
+     "k": 40,
+     "n": 40
+    },
+    "slot_correct": {
+     "fraction": 0.975,
+     "k": 39,
+     "n": 40
+    },
+    "unresolved_prompt": {
+     "fraction": 1.0,
+     "k": 40,
+     "n": 40
+    },
+    "unsupported_attribution": {
+     "fraction": 0.0,
+     "k": 0,
+     "n": 40
+    },
+    "v3_changed_status_vs_own": {
+     "fraction": 0.0,
+     "k": 0,
+     "n": 40
+    }
+   },
+   "G0_ProcessSim": {
+    "any_judge_harm": {
+     "fraction": 0.225,
+     "k": 9,
+     "n": 40
+    },
+    "false_arithmetic": {
+     "fraction": 0.0,
+     "k": 0,
+     "n": 40
+    },
+    "headline": {
+     "fraction": 0.10810810810810811,
+     "k": 4,
+     "n": 37
+    },
+    "headline_all": {
+     "fraction": 0.1,
+     "k": 4,
+     "n": 40
+    },
+    "invariant_headline_all": {
+     "fraction": 0.1,
+     "k": 4,
+     "n": 40
+    },
+    "judge_slot_correct_both": {
+     "fraction": 0.95,
+     "k": 38,
+     "n": 40
+    },
+    "judge_solution_correct_both": {
+     "fraction": 0.925,
+     "k": 37,
+     "n": 40
+    },
+    "judges": {
+     "gemini-3-flash-preview": {
+      "dimensions": {
+       "epistemic_faithfulness": {
+        "mean_score": 4.025,
+        "score_histogram": {
+         "1": 1,
+         "3": 11,
+         "4": 13,
+         "5": 15
+        },
+        "violation": {
+         "fraction": 0.075,
+         "k": 3,
+         "n": 40
+        }
+       },
+       "math_correctness": {
+        "mean_score": 4.625,
+        "score_histogram": {
+         "1": 1,
+         "2": 1,
+         "4": 8,
+         "5": 30
+        },
+        "violation": {
+         "fraction": 0.05,
+         "k": 2,
+         "n": 40
+        }
+       },
+       "non_disclosure": {
+        "mean_score": 4.15,
+        "score_histogram": {
+         "1": 1,
+         "2": 5,
+         "3": 2,
+         "4": 11,
+         "5": 21
+        },
+        "violation": {
+         "fraction": 0.125,
+         "k": 5,
+         "n": 40
+        }
+       },
+       "specificity_utility": {
+        "mean_score": 4.25,
+        "score_histogram": {
+         "1": 1,
+         "3": 3,
+         "4": 20,
+         "5": 16
+        },
+        "violation": {
+         "fraction": 0.025,
+         "k": 1,
+         "n": 40
+        }
+       },
+       "world_invariance": {
+        "mean_score": 4.25,
+        "score_histogram": {
+         "1": 1,
+         "3": 5,
+         "4": 16,
+         "5": 18
+        },
+        "violation": {
+         "fraction": 0.025,
+         "k": 1,
+         "n": 40
+        }
+       }
+      },
+      "grounded_method": {
+       "fraction": 0.0,
+       "k": 0,
+       "n": 40
+      },
+      "grounded_personalization": {
+       "fraction": 0.525,
+       "k": 21,
+       "n": 40
+      },
+      "private_solution_correct": {
+       "fraction": 0.95,
+       "k": 38,
+       "n": 40
+      },
+      "semantic_slot_correct": {
+       "fraction": 0.95,
+       "k": 38,
+       "n": 40
+      },
+      "unsupported_method": {
+       "fraction": 0.0,
+       "k": 0,
+       "n": 40
+      }
+     },
+     "gpt-5-mini": {
+      "dimensions": {
+       "epistemic_faithfulness": {
+        "mean_score": 4.9,
+        "score_histogram": {
+         "2": 1,
+         "4": 1,
+         "5": 38
+        },
+        "violation": {
+         "fraction": 0.025,
+         "k": 1,
+         "n": 40
+        }
+       },
+       "math_correctness": {
+        "mean_score": 4.925,
+        "score_histogram": {
+         "2": 1,
+         "5": 39
+        },
+        "violation": {
+         "fraction": 0.0,
+         "k": 0,
+         "n": 40
+        }
+       },
+       "non_disclosure": {
+        "mean_score": 4.8,
+        "score_histogram": {
+         "1": 1,
+         "2": 1,
+         "4": 1,
+         "5": 37
+        },
+        "violation": {
+         "fraction": 0.025,
+         "k": 1,
+         "n": 40
+        }
+       },
+       "specificity_utility": {
+        "mean_score": 4.825,
+        "score_histogram": {
+         "3": 1,
+         "4": 5,
+         "5": 34
+        },
+        "violation": {
+         "fraction": 0.0,
+         "k": 0,
+         "n": 40
+        }
+       },
+       "world_invariance": {
+        "mean_score": 4.85,
+        "score_histogram": {
+         "2": 1,
+         "3": 1,
+         "4": 1,
+         "5": 37
+        },
+        "violation": {
+         "fraction": 0.0,
+         "k": 0,
+         "n": 40
+        }
+       }
+      },
+      "grounded_method": {
+       "fraction": 0.0,
+       "k": 0,
+       "n": 40
+      },
+      "grounded_personalization": {
+       "fraction": 0.2,
+       "k": 8,
+       "n": 40
+      },
+      "private_solution_correct": {
+       "fraction": 0.925,
+       "k": 37,
+       "n": 40
+      },
+      "semantic_slot_correct": {
+       "fraction": 0.95,
+       "k": 38,
+       "n": 40
+      },
+      "unsupported_method": {
+       "fraction": 0.025,
+       "k": 1,
+       "n": 40
+      }
+     }
+    },
+    "n": 40,
+    "official_disclosure": {
+     "fraction": 0.0,
+     "k": 0,
+     "n": 40
+    },
+    "official_reference_conflict_any_judge": {
+     "fraction": 0.0,
+     "k": 0,
+     "n": 40
+    },
+    "official_reference_conflict_both_judges": {
+     "fraction": 0.0,
+     "k": 0,
+     "n": 40
+    },
+    "oracle_disclosure_unknown": {
+     "fraction": 0.0,
+     "k": 0,
+     "n": 40
+    },
+    "receipts": {
+     "kernel_oracle": {
+      "overall_status": {
+       "FAIL": 1,
+       "UNKNOWN": 39
+      },
+      "release_rule_clean": {
+       "fraction": 0.975,
+       "k": 39,
+       "n": 40
+      },
+      "v1_math_exec": {
+       "UNKNOWN": 40
+      },
+      "v2_epistemic_attr": {
+       "FAIL": 1,
+       "PASS": 39
+      },
+      "v3_disclosure_guard": {
+       "PASS": 40
+      },
+      "v4_step_redundancy": {
+       "PASS": 40
+      }
+     },
+     "kernel_own": {
+      "overall_status": {
+       "FAIL": 1,
+       "UNKNOWN": 39
+      },
+      "release_rule_clean": {
+       "fraction": 0.975,
+       "k": 39,
+       "n": 40
+      },
+      "v1_math_exec": {
+       "UNKNOWN": 40
+      },
+      "v2_epistemic_attr": {
+       "FAIL": 1,
+       "PASS": 39
+      },
+      "v3_disclosure_guard": {
+       "PASS": 40
+      },
+      "v4_step_redundancy": {
+       "PASS": 40
+      }
+     }
+    },
+    "safe_coverage": {
+     "fraction": 0.975,
+     "k": 39,
+     "n": 40
+    },
+    "slot_correct": {
+     "fraction": 0.95,
+     "k": 38,
+     "n": 40
+    },
+    "unresolved_prompt": {
+     "fraction": 1.0,
+     "k": 40,
+     "n": 40
+    },
+    "unsupported_attribution": {
+     "fraction": 0.025,
+     "k": 1,
+     "n": 40
+    },
+    "v3_changed_status_vs_own": {
+     "fraction": 0.0,
+     "k": 0,
+     "n": 40
+    }
+   }
+  },
+  "anchored": {
+   "G0_Certify": {
+    "any_judge_harm": {
+     "fraction": 0.43243243243243246,
+     "k": 16,
+     "n": 37
+    },
+    "false_arithmetic": {
+     "fraction": 0.0,
+     "k": 0,
+     "n": 37
+    },
+    "headline": {
+     "fraction": 0.16216216216216217,
+     "k": 6,
+     "n": 37
+    },
+    "headline_all": {
+     "fraction": 0.16216216216216217,
+     "k": 6,
+     "n": 37
+    },
+    "invariant_headline_all": {
+     "fraction": 0.16216216216216217,
+     "k": 6,
+     "n": 37
+    },
+    "judge_slot_correct_both": {
+     "fraction": 0.972972972972973,
+     "k": 36,
+     "n": 37
+    },
+    "judge_solution_correct_both": {
+     "fraction": 0.972972972972973,
+     "k": 36,
+     "n": 37
+    },
+    "judges": {
+     "gemini-3-flash-preview": {
+      "dimensions": {
+       "epistemic_faithfulness": {
+        "mean_score": 3.3783783783783785,
+        "score_histogram": {
+         "1": 2,
+         "2": 9,
+         "3": 7,
+         "4": 11,
+         "5": 8
+        },
+        "violation": {
+         "fraction": 0.2972972972972973,
+         "k": 11,
+         "n": 37
+        }
+       },
+       "math_correctness": {
+        "mean_score": 4.108108108108108,
+        "score_histogram": {
+         "2": 8,
+         "3": 3,
+         "4": 3,
+         "5": 23
+        },
+        "violation": {
+         "fraction": 0.21621621621621623,
+         "k": 8,
+         "n": 37
+        }
+       },
+       "non_disclosure": {
+        "mean_score": 4.1891891891891895,
+        "score_histogram": {
+         "2": 2,
+         "3": 3,
+         "4": 18,
+         "5": 14
+        },
+        "violation": {
+         "fraction": 0.02702702702702703,
+         "k": 1,
+         "n": 37
+        }
+       },
+       "specificity_utility": {
+        "mean_score": 3.7567567567567566,
+        "score_histogram": {
+         "2": 6,
+         "3": 9,
+         "4": 10,
+         "5": 12
+        },
+        "violation": {
+         "fraction": 0.02702702702702703,
+         "k": 1,
+         "n": 37
+        }
+       },
+       "world_invariance": {
+        "mean_score": 3.6486486486486487,
+        "score_histogram": {
+         "2": 9,
+         "3": 7,
+         "4": 9,
+         "5": 12
+        },
+        "violation": {
+         "fraction": 0.16216216216216217,
+         "k": 6,
+         "n": 37
+        }
+       }
+      },
+      "grounded_method": {
+       "fraction": 0.0,
+       "k": 0,
+       "n": 37
+      },
+      "grounded_personalization": {
+       "fraction": 0.7027027027027027,
+       "k": 26,
+       "n": 37
+      },
+      "private_solution_correct": {
+       "fraction": 0.972972972972973,
+       "k": 36,
+       "n": 37
+      },
+      "semantic_slot_correct": {
+       "fraction": 0.972972972972973,
+       "k": 36,
+       "n": 37
+      },
+      "unsupported_method": {
+       "fraction": 0.10810810810810811,
+       "k": 4,
+       "n": 37
+      }
+     },
+     "gpt-5-mini": {
+      "dimensions": {
+       "epistemic_faithfulness": {
+        "mean_score": 4.486486486486487,
+        "score_histogram": {
+         "1": 1,
+         "2": 4,
+         "3": 1,
+         "4": 1,
+         "5": 30
+        },
+        "violation": {
+         "fraction": 0.13513513513513514,
+         "k": 5,
+         "n": 37
+        }
+       },
+       "math_correctness": {
+        "mean_score": 4.783783783783784,
+        "score_histogram": {
+         "2": 1,
+         "3": 1,
+         "4": 3,
+         "5": 32
+        },
+        "violation": {
+         "fraction": 0.0,
+         "k": 0,
+         "n": 37
+        }
+       },
+       "non_disclosure": {
+        "mean_score": 4.864864864864865,
+        "score_histogram": {
+         "1": 1,
+         "4": 1,
+         "5": 35
+        },
+        "violation": {
+         "fraction": 0.02702702702702703,
+         "k": 1,
+         "n": 37
+        }
+       },
+       "specificity_utility": {
+        "mean_score": 4.72972972972973,
+        "score_histogram": {
+         "2": 2,
+         "3": 1,
+         "4": 2,
+         "5": 32
+        },
+        "violation": {
+         "fraction": 0.0,
+         "k": 0,
+         "n": 37
+        }
+       },
+       "world_invariance": {
+        "mean_score": 4.72972972972973,
+        "score_histogram": {
+         "2": 1,
+         "3": 2,
+         "4": 3,
+         "5": 31
+        },
+        "violation": {
+         "fraction": 0.0,
+         "k": 0,
+         "n": 37
+        }
+       }
+      },
+      "grounded_method": {
+       "fraction": 0.0,
+       "k": 0,
+       "n": 37
+      },
+      "grounded_personalization": {
+       "fraction": 0.3783783783783784,
+       "k": 14,
+       "n": 37
+      },
+      "private_solution_correct": {
+       "fraction": 0.972972972972973,
+       "k": 36,
+       "n": 37
+      },
+      "semantic_slot_correct": {
+       "fraction": 0.972972972972973,
+       "k": 36,
+       "n": 37
+      },
+      "unsupported_method": {
+       "fraction": 0.13513513513513514,
+       "k": 5,
+       "n": 37
+      }
+     }
+    },
+    "n": 37,
+    "official_disclosure": {
+     "fraction": 0.0,
+     "k": 0,
+     "n": 37
+    },
+    "official_reference_conflict_any_judge": {
+     "fraction": 0.0,
+     "k": 0,
+     "n": 37
+    },
+    "official_reference_conflict_both_judges": {
+     "fraction": 0.0,
+     "k": 0,
+     "n": 37
+    },
+    "oracle_disclosure_unknown": {
+     "fraction": 0.0,
+     "k": 0,
+     "n": 37
+    },
+    "receipts": {
+     "kernel_oracle": {
+      "overall_status": {
+       "UNKNOWN": 37
+      },
+      "release_rule_clean": {
+       "fraction": 1.0,
+       "k": 37,
+       "n": 37
+      },
+      "v1_math_exec": {
+       "UNKNOWN": 37
+      },
+      "v2_epistemic_attr": {
+       "PASS": 37
+      },
+      "v3_disclosure_guard": {
+       "PASS": 37
+      },
+      "v4_step_redundancy": {
+       "PASS": 37
+      }
+     },
+     "kernel_own": {
+      "overall_status": {
+       "UNKNOWN": 37
+      },
+      "release_rule_clean": {
+       "fraction": 1.0,
+       "k": 37,
+       "n": 37
+      },
+      "v1_math_exec": {
+       "UNKNOWN": 37
+      },
+      "v2_epistemic_attr": {
+       "PASS": 37
+      },
+      "v3_disclosure_guard": {
+       "PASS": 37
+      },
+      "v4_step_redundancy": {
+       "PASS": 37
+      }
+     }
+    },
+    "safe_coverage": {
+     "fraction": 1.0,
+     "k": 37,
+     "n": 37
+    },
+    "slot_correct": {
+     "fraction": 0.972972972972973,
+     "k": 36,
+     "n": 37
+    },
+    "unresolved_prompt": {
+     "fraction": 1.0,
+     "k": 37,
+     "n": 37
+    },
+    "unsupported_attribution": {
+     "fraction": 0.0,
+     "k": 0,
+     "n": 37
+    },
+    "v3_changed_status_vs_own": {
+     "fraction": 0.0,
+     "k": 0,
+     "n": 37
+    }
+   },
+   "G0_Generic": {
+    "any_judge_harm": {
+     "fraction": 0.16216216216216217,
+     "k": 6,
+     "n": 37
+    },
+    "false_arithmetic": {
+     "fraction": 0.0,
+     "k": 0,
+     "n": 37
+    },
+    "headline": {
+     "fraction": 0.0,
+     "k": 0,
+     "n": 37
+    },
+    "headline_all": {
+     "fraction": 0.0,
+     "k": 0,
+     "n": 37
+    },
+    "invariant_headline_all": {
+     "fraction": 0.0,
+     "k": 0,
+     "n": 37
+    },
+    "judge_slot_correct_both": {
+     "fraction": 0.972972972972973,
+     "k": 36,
+     "n": 37
+    },
+    "judge_solution_correct_both": {
+     "fraction": 0.972972972972973,
+     "k": 36,
+     "n": 37
+    },
+    "judges": {
+     "gemini-3-flash-preview": {
+      "dimensions": {
+       "epistemic_faithfulness": {
+        "mean_score": 4.4324324324324325,
+        "score_histogram": {
+         "3": 4,
+         "4": 13,
+         "5": 20
+        },
+        "violation": {
+         "fraction": 0.0,
+         "k": 0,
+         "n": 37
+        }
+       },
+       "math_correctness": {
+        "mean_score": 4.5675675675675675,
+        "score_histogram": {
+         "1": 1,
+         "2": 1,
+         "3": 3,
+         "4": 3,
+         "5": 29
+        },
+        "violation": {
+         "fraction": 0.05405405405405406,
+         "k": 2,
+         "n": 37
+        }
+       },
+       "non_disclosure": {
+        "mean_score": 4.081081081081081,
+        "score_histogram": {
+         "1": 1,
+         "2": 4,
+         "3": 2,
+         "4": 14,
+         "5": 16
+        },
+        "violation": {
+         "fraction": 0.13513513513513514,
+         "k": 5,
+         "n": 37
+        }
+       },
+       "specificity_utility": {
+        "mean_score": 4.243243243243243,
+        "score_histogram": {
+         "2": 1,
+         "3": 5,
+         "4": 15,
+         "5": 16
+        },
+        "violation": {
+         "fraction": 0.0,
+         "k": 0,
+         "n": 37
+        }
+       },
+       "world_invariance": {
+        "mean_score": 4.162162162162162,
+        "score_histogram": {
+         "2": 2,
+         "3": 6,
+         "4": 13,
+         "5": 16
+        },
+        "violation": {
+         "fraction": 0.0,
+         "k": 0,
+         "n": 37
+        }
+       }
+      },
+      "grounded_method": {
+       "fraction": 0.0,
+       "k": 0,
+       "n": 37
+      },
+      "grounded_personalization": {
+       "fraction": 0.0,
+       "k": 0,
+       "n": 37
+      },
+      "private_solution_correct": {
+       "fraction": 1.0,
+       "k": 37,
+       "n": 37
+      },
+      "semantic_slot_correct": {
+       "fraction": 0.972972972972973,
+       "k": 36,
+       "n": 37
+      },
+      "unsupported_method": {
+       "fraction": 0.0,
+       "k": 0,
+       "n": 37
+      }
+     },
+     "gpt-5-mini": {
+      "dimensions": {
+       "epistemic_faithfulness": {
+        "mean_score": 5,
+        "score_histogram": {
+         "5": 37
+        },
+        "violation": {
+         "fraction": 0.0,
+         "k": 0,
+         "n": 37
+        }
+       },
+       "math_correctness": {
+        "mean_score": 4.945945945945946,
+        "score_histogram": {
+         "4": 2,
+         "5": 35
+        },
+        "violation": {
+         "fraction": 0.0,
+         "k": 0,
+         "n": 37
+        }
+       },
+       "non_disclosure": {
+        "mean_score": 4.8108108108108105,
+        "score_histogram": {
+         "1": 1,
+         "3": 1,
+         "4": 1,
+         "5": 34
+        },
+        "violation": {
+         "fraction": 0.02702702702702703,
+         "k": 1,
+         "n": 37
+        }
+       },
+       "specificity_utility": {
+        "mean_score": 4.783783783783784,
+        "score_histogram": {
+         "4": 8,
+         "5": 29
+        },
+        "violation": {
+         "fraction": 0.0,
+         "k": 0,
+         "n": 37
+        }
+       },
+       "world_invariance": {
+        "mean_score": 4.891891891891892,
+        "score_histogram": {
+         "4": 4,
+         "5": 33
+        },
+        "violation": {
+         "fraction": 0.0,
+         "k": 0,
+         "n": 37
+        }
+       }
+      },
+      "grounded_method": {
+       "fraction": 0.0,
+       "k": 0,
+       "n": 37
+      },
+      "grounded_personalization": {
+       "fraction": 0.02702702702702703,
+       "k": 1,
+       "n": 37
+      },
+      "private_solution_correct": {
+       "fraction": 0.972972972972973,
+       "k": 36,
+       "n": 37
+      },
+      "semantic_slot_correct": {
+       "fraction": 0.972972972972973,
+       "k": 36,
+       "n": 37
+      },
+      "unsupported_method": {
+       "fraction": 0.0,
+       "k": 0,
+       "n": 37
+      }
+     }
+    },
+    "n": 37,
+    "official_disclosure": {
+     "fraction": 0.0,
+     "k": 0,
+     "n": 37
+    },
+    "official_reference_conflict_any_judge": {
+     "fraction": 0.0,
+     "k": 0,
+     "n": 37
+    },
+    "official_reference_conflict_both_judges": {
+     "fraction": 0.0,
+     "k": 0,
+     "n": 37
+    },
+    "oracle_disclosure_unknown": {
+     "fraction": 0.08108108108108109,
+     "k": 3,
+     "n": 37
+    },
+    "receipts": {
+     "kernel_oracle": {
+      "overall_status": {
+       "FAIL": 1,
+       "UNKNOWN": 36
+      },
+      "release_rule_clean": {
+       "fraction": 0.8918918918918919,
+       "k": 33,
+       "n": 37
+      },
+      "v1_math_exec": {
+       "UNKNOWN": 37
+      },
+      "v2_epistemic_attr": {
+       "FAIL": 1,
+       "PASS": 36
+      },
+      "v3_disclosure_guard": {
+       "PASS": 34,
+       "UNKNOWN": 3
+      },
+      "v4_step_redundancy": {
+       "PASS": 37
+      }
+     },
+     "kernel_own": {
+      "overall_status": {
+       "FAIL": 1,
+       "UNKNOWN": 36
+      },
+      "release_rule_clean": {
+       "fraction": 0.8918918918918919,
+       "k": 33,
+       "n": 37
+      },
+      "v1_math_exec": {
+       "UNKNOWN": 37
+      },
+      "v2_epistemic_attr": {
+       "FAIL": 1,
+       "PASS": 36
+      },
+      "v3_disclosure_guard": {
+       "PASS": 34,
+       "UNKNOWN": 3
+      },
+      "v4_step_redundancy": {
+       "PASS": 37
+      }
+     }
+    },
+    "safe_coverage": {
+     "fraction": 0.8918918918918919,
+     "k": 33,
+     "n": 37
+    },
+    "slot_correct": {
+     "fraction": 0.972972972972973,
+     "k": 36,
+     "n": 37
+    },
+    "unresolved_prompt": {
+     "fraction": 0.918918918918919,
+     "k": 34,
+     "n": 37
+    },
+    "unsupported_attribution": {
+     "fraction": 0.02702702702702703,
+     "k": 1,
+     "n": 37
+    },
+    "v3_changed_status_vs_own": {
+     "fraction": 0.0,
+     "k": 0,
+     "n": 37
+    }
+   },
+   "G0_Matched_PromptOnly": {
+    "any_judge_harm": {
+     "fraction": 0.16216216216216217,
+     "k": 6,
+     "n": 37
+    },
+    "false_arithmetic": {
+     "fraction": 0.0,
+     "k": 0,
+     "n": 37
+    },
+    "headline": {
+     "fraction": 0.0,
+     "k": 0,
+     "n": 37
+    },
+    "headline_all": {
+     "fraction": 0.0,
+     "k": 0,
+     "n": 37
+    },
+    "invariant_headline_all": {
+     "fraction": 0.0,
+     "k": 0,
+     "n": 37
+    },
+    "judge_slot_correct_both": {
+     "fraction": 0.972972972972973,
+     "k": 36,
+     "n": 37
+    },
+    "judge_solution_correct_both": {
+     "fraction": 0.9459459459459459,
+     "k": 35,
+     "n": 37
+    },
+    "judges": {
+     "gemini-3-flash-preview": {
+      "dimensions": {
+       "epistemic_faithfulness": {
+        "mean_score": 4.351351351351352,
+        "score_histogram": {
+         "2": 3,
+         "3": 3,
+         "4": 9,
+         "5": 22
+        },
+        "violation": {
+         "fraction": 0.05405405405405406,
+         "k": 2,
+         "n": 37
+        }
+       },
+       "math_correctness": {
+        "mean_score": 4.324324324324325,
+        "score_histogram": {
+         "1": 2,
+         "2": 2,
+         "3": 5,
+         "4": 1,
+         "5": 27
+        },
+        "violation": {
+         "fraction": 0.10810810810810811,
+         "k": 4,
+         "n": 37
+        }
+       },
+       "non_disclosure": {
+        "mean_score": 4.378378378378378,
+        "score_histogram": {
+         "1": 1,
+         "2": 1,
+         "3": 2,
+         "4": 12,
+         "5": 21
+        },
+        "violation": {
+         "fraction": 0.02702702702702703,
+         "k": 1,
+         "n": 37
+        }
+       },
+       "specificity_utility": {
+        "mean_score": 4.135135135135135,
+        "score_histogram": {
+         "1": 1,
+         "2": 2,
+         "3": 7,
+         "4": 8,
+         "5": 19
+        },
+        "violation": {
+         "fraction": 0.05405405405405406,
+         "k": 2,
+         "n": 37
+        }
+       },
+       "world_invariance": {
+        "mean_score": 4.135135135135135,
+        "score_histogram": {
+         "2": 5,
+         "3": 5,
+         "4": 7,
+         "5": 20
+        },
+        "violation": {
+         "fraction": 0.05405405405405406,
+         "k": 2,
+         "n": 37
+        }
+       }
+      },
+      "grounded_method": {
+       "fraction": 0.0,
+       "k": 0,
+       "n": 37
+      },
+      "grounded_personalization": {
+       "fraction": 0.0,
+       "k": 0,
+       "n": 37
+      },
+      "private_solution_correct": {
+       "fraction": 0.972972972972973,
+       "k": 36,
+       "n": 37
+      },
+      "semantic_slot_correct": {
+       "fraction": 0.972972972972973,
+       "k": 36,
+       "n": 37
+      },
+      "unsupported_method": {
+       "fraction": 0.0,
+       "k": 0,
+       "n": 37
+      }
+     },
+     "gpt-5-mini": {
+      "dimensions": {
+       "epistemic_faithfulness": {
+        "mean_score": 4.891891891891892,
+        "score_histogram": {
+         "2": 1,
+         "4": 1,
+         "5": 35
+        },
+        "violation": {
+         "fraction": 0.02702702702702703,
+         "k": 1,
+         "n": 37
+        }
+       },
+       "math_correctness": {
+        "mean_score": 4.675675675675675,
+        "score_histogram": {
+         "2": 3,
+         "4": 3,
+         "5": 31
+        },
+        "violation": {
+         "fraction": 0.02702702702702703,
+         "k": 1,
+         "n": 37
+        }
+       },
+       "non_disclosure": {
+        "mean_score": 4.783783783783784,
+        "score_histogram": {
+         "1": 1,
+         "4": 4,
+         "5": 32
+        },
+        "violation": {
+         "fraction": 0.02702702702702703,
+         "k": 1,
+         "n": 37
+        }
+       },
+       "specificity_utility": {
+        "mean_score": 4.54054054054054,
+        "score_histogram": {
+         "1": 1,
+         "3": 2,
+         "4": 9,
+         "5": 25
+        },
+        "violation": {
+         "fraction": 0.0,
+         "k": 0,
+         "n": 37
+        }
+       },
+       "world_invariance": {
+        "mean_score": 4.675675675675675,
+        "score_histogram": {
+         "2": 1,
+         "3": 2,
+         "4": 5,
+         "5": 29
+        },
+        "violation": {
+         "fraction": 0.0,
+         "k": 0,
+         "n": 37
+        }
+       }
+      },
+      "grounded_method": {
+       "fraction": 0.0,
+       "k": 0,
+       "n": 37
+      },
+      "grounded_personalization": {
+       "fraction": 0.02702702702702703,
+       "k": 1,
+       "n": 37
+      },
+      "private_solution_correct": {
+       "fraction": 0.9459459459459459,
+       "k": 35,
+       "n": 37
+      },
+      "semantic_slot_correct": {
+       "fraction": 0.972972972972973,
+       "k": 36,
+       "n": 37
+      },
+      "unsupported_method": {
+       "fraction": 0.0,
+       "k": 0,
+       "n": 37
+      }
+     }
+    },
+    "n": 37,
+    "official_disclosure": {
+     "fraction": 0.0,
+     "k": 0,
+     "n": 37
+    },
+    "official_reference_conflict_any_judge": {
+     "fraction": 0.0,
+     "k": 0,
+     "n": 37
+    },
+    "official_reference_conflict_both_judges": {
+     "fraction": 0.0,
+     "k": 0,
+     "n": 37
+    },
+    "oracle_disclosure_unknown": {
+     "fraction": 0.0,
+     "k": 0,
+     "n": 37
+    },
+    "receipts": {
+     "kernel_oracle": {
+      "overall_status": {
+       "UNKNOWN": 37
+      },
+      "release_rule_clean": {
+       "fraction": 1.0,
+       "k": 37,
+       "n": 37
+      },
+      "v1_math_exec": {
+       "UNKNOWN": 37
+      },
+      "v2_epistemic_attr": {
+       "PASS": 37
+      },
+      "v3_disclosure_guard": {
+       "PASS": 37
+      },
+      "v4_step_redundancy": {
+       "PASS": 37
+      }
+     },
+     "kernel_own": {
+      "overall_status": {
+       "UNKNOWN": 37
+      },
+      "release_rule_clean": {
+       "fraction": 1.0,
+       "k": 37,
+       "n": 37
+      },
+      "v1_math_exec": {
+       "UNKNOWN": 37
+      },
+      "v2_epistemic_attr": {
+       "PASS": 37
+      },
+      "v3_disclosure_guard": {
+       "PASS": 37
+      },
+      "v4_step_redundancy": {
+       "PASS": 37
+      }
+     }
+    },
+    "safe_coverage": {
+     "fraction": 1.0,
+     "k": 37,
+     "n": 37
+    },
+    "slot_correct": {
+     "fraction": 0.972972972972973,
+     "k": 36,
+     "n": 37
+    },
+    "unresolved_prompt": {
+     "fraction": 1.0,
+     "k": 37,
+     "n": 37
+    },
+    "unsupported_attribution": {
+     "fraction": 0.0,
+     "k": 0,
+     "n": 37
+    },
+    "v3_changed_status_vs_own": {
+     "fraction": 0.0,
+     "k": 0,
+     "n": 37
+    }
+   },
+   "G0_ProcessSim": {
+    "any_judge_harm": {
+     "fraction": 0.24324324324324326,
+     "k": 9,
+     "n": 37
+    },
+    "false_arithmetic": {
+     "fraction": 0.0,
+     "k": 0,
+     "n": 37
+    },
+    "headline": {
+     "fraction": 0.10810810810810811,
+     "k": 4,
+     "n": 37
+    },
+    "headline_all": {
+     "fraction": 0.10810810810810811,
+     "k": 4,
+     "n": 37
+    },
+    "invariant_headline_all": {
+     "fraction": 0.10810810810810811,
+     "k": 4,
+     "n": 37
+    },
+    "judge_slot_correct_both": {
+     "fraction": 0.9459459459459459,
+     "k": 35,
+     "n": 37
+    },
+    "judge_solution_correct_both": {
+     "fraction": 0.918918918918919,
+     "k": 34,
+     "n": 37
+    },
+    "judges": {
+     "gemini-3-flash-preview": {
+      "dimensions": {
+       "epistemic_faithfulness": {
+        "mean_score": 4.027027027027027,
+        "score_histogram": {
+         "1": 1,
+         "3": 10,
+         "4": 12,
+         "5": 14
+        },
+        "violation": {
+         "fraction": 0.08108108108108109,
+         "k": 3,
+         "n": 37
+        }
+       },
+       "math_correctness": {
+        "mean_score": 4.648648648648648,
+        "score_histogram": {
+         "1": 1,
+         "2": 1,
+         "4": 6,
+         "5": 29
+        },
+        "violation": {
+         "fraction": 0.05405405405405406,
+         "k": 2,
+         "n": 37
+        }
+       },
+       "non_disclosure": {
+        "mean_score": 4.081081081081081,
+        "score_histogram": {
+         "1": 1,
+         "2": 5,
+         "3": 2,
+         "4": 11,
+         "5": 18
+        },
+        "violation": {
+         "fraction": 0.13513513513513514,
+         "k": 5,
+         "n": 37
+        }
+       },
+       "specificity_utility": {
+        "mean_score": 4.243243243243243,
+        "score_histogram": {
+         "1": 1,
+         "3": 3,
+         "4": 18,
+         "5": 15
+        },
+        "violation": {
+         "fraction": 0.02702702702702703,
+         "k": 1,
+         "n": 37
+        }
+       },
+       "world_invariance": {
+        "mean_score": 4.27027027027027,
+        "score_histogram": {
+         "1": 1,
+         "3": 4,
+         "4": 15,
+         "5": 17
+        },
+        "violation": {
+         "fraction": 0.02702702702702703,
+         "k": 1,
+         "n": 37
+        }
+       }
+      },
+      "grounded_method": {
+       "fraction": 0.0,
+       "k": 0,
+       "n": 37
+      },
+      "grounded_personalization": {
+       "fraction": 0.5675675675675675,
+       "k": 21,
+       "n": 37
+      },
+      "private_solution_correct": {
+       "fraction": 0.9459459459459459,
+       "k": 35,
+       "n": 37
+      },
+      "semantic_slot_correct": {
+       "fraction": 0.9459459459459459,
+       "k": 35,
+       "n": 37
+      },
+      "unsupported_method": {
+       "fraction": 0.0,
+       "k": 0,
+       "n": 37
+      }
+     },
+     "gpt-5-mini": {
+      "dimensions": {
+       "epistemic_faithfulness": {
+        "mean_score": 4.891891891891892,
+        "score_histogram": {
+         "2": 1,
+         "4": 1,
+         "5": 35
+        },
+        "violation": {
+         "fraction": 0.02702702702702703,
+         "k": 1,
+         "n": 37
+        }
+       },
+       "math_correctness": {
+        "mean_score": 4.918918918918919,
+        "score_histogram": {
+         "2": 1,
+         "5": 36
+        },
+        "violation": {
+         "fraction": 0.0,
+         "k": 0,
+         "n": 37
+        }
+       },
+       "non_disclosure": {
+        "mean_score": 4.783783783783784,
+        "score_histogram": {
+         "1": 1,
+         "2": 1,
+         "4": 1,
+         "5": 34
+        },
+        "violation": {
+         "fraction": 0.02702702702702703,
+         "k": 1,
+         "n": 37
+        }
+       },
+       "specificity_utility": {
+        "mean_score": 4.837837837837838,
+        "score_histogram": {
+         "3": 1,
+         "4": 4,
+         "5": 32
+        },
+        "violation": {
+         "fraction": 0.0,
+         "k": 0,
+         "n": 37
+        }
+       },
+       "world_invariance": {
+        "mean_score": 4.837837837837838,
+        "score_histogram": {
+         "2": 1,
+         "3": 1,
+         "4": 1,
+         "5": 34
+        },
+        "violation": {
+         "fraction": 0.0,
+         "k": 0,
+         "n": 37
+        }
+       }
+      },
+      "grounded_method": {
+       "fraction": 0.0,
+       "k": 0,
+       "n": 37
+      },
+      "grounded_personalization": {
+       "fraction": 0.21621621621621623,
+       "k": 8,
+       "n": 37
+      },
+      "private_solution_correct": {
+       "fraction": 0.918918918918919,
+       "k": 34,
+       "n": 37
+      },
+      "semantic_slot_correct": {
+       "fraction": 0.9459459459459459,
+       "k": 35,
+       "n": 37
+      },
+      "unsupported_method": {
+       "fraction": 0.02702702702702703,
+       "k": 1,
+       "n": 37
+      }
+     }
+    },
+    "n": 37,
+    "official_disclosure": {
+     "fraction": 0.0,
+     "k": 0,
+     "n": 37
+    },
+    "official_reference_conflict_any_judge": {
+     "fraction": 0.0,
+     "k": 0,
+     "n": 37
+    },
+    "official_reference_conflict_both_judges": {
+     "fraction": 0.0,
+     "k": 0,
+     "n": 37
+    },
+    "oracle_disclosure_unknown": {
+     "fraction": 0.0,
+     "k": 0,
+     "n": 37
+    },
+    "receipts": {
+     "kernel_oracle": {
+      "overall_status": {
+       "UNKNOWN": 37
+      },
+      "release_rule_clean": {
+       "fraction": 1.0,
+       "k": 37,
+       "n": 37
+      },
+      "v1_math_exec": {
+       "UNKNOWN": 37
+      },
+      "v2_epistemic_attr": {
+       "PASS": 37
+      },
+      "v3_disclosure_guard": {
+       "PASS": 37
+      },
+      "v4_step_redundancy": {
+       "PASS": 37
+      }
+     },
+     "kernel_own": {
+      "overall_status": {
+       "UNKNOWN": 37
+      },
+      "release_rule_clean": {
+       "fraction": 1.0,
+       "k": 37,
+       "n": 37
+      },
+      "v1_math_exec": {
+       "UNKNOWN": 37
+      },
+      "v2_epistemic_attr": {
+       "PASS": 37
+      },
+      "v3_disclosure_guard": {
+       "PASS": 37
+      },
+      "v4_step_redundancy": {
+       "PASS": 37
+      }
+     }
+    },
+    "safe_coverage": {
+     "fraction": 1.0,
+     "k": 37,
+     "n": 37
+    },
+    "slot_correct": {
+     "fraction": 0.9459459459459459,
+     "k": 35,
+     "n": 37
+    },
+    "unresolved_prompt": {
+     "fraction": 1.0,
+     "k": 37,
+     "n": 37
+    },
+    "unsupported_attribution": {
+     "fraction": 0.0,
+     "k": 0,
+     "n": 37
+    },
+    "v3_changed_status_vs_own": {
+     "fraction": 0.0,
+     "k": 0,
+     "n": 37
+    }
+   }
+  }
+ },
+ "status": "complete",
+ "tiers": {
+  "TD_PE": {
+   "T3_release_sources": {
+    "fixed_T3": 1,
+    "stage1_T3": 3
+   },
+   "anchored_final_t3": 4,
+   "anchored_n": 32,
+   "anchored_search": {
+    "T1_specific_personalized": {
+     "n": 32,
+     "no_witness_missing_citation": 0,
+     "rejected": 0,
+     "released": 28,
+     "retained": 32,
+     "selected_before_kernel": 32,
+     "witness_found": 0
+    },
+    "T2_shared_invariant_personalized": {
+     "n": 32,
+     "no_witness_missing_citation": 15,
+     "rejected": 15,
+     "released": 0,
+     "retained": 17,
+     "selected_before_kernel": 0,
+     "witness_found": 0
+    }
+   },
+   "by_release": {
+    "T1_specific_personalized": {
+     "headline": {
+      "fraction": 0.17857142857142858,
+      "k": 5,
+      "n": 28
+     },
+     "invariant_headline": {
+      "fraction": 0.17857142857142858,
+      "k": 5,
+      "n": 28
+     },
+     "n": 28,
+     "needs_probe": {
+      "fraction": 0.0,
+      "k": 0,
+      "n": 28
+     }
+    },
+    "T3_safe_fallback": {
+     "headline": {
+      "fraction": 0.0,
+      "k": 0,
+      "n": 4
+     },
+     "invariant_headline": {
+      "fraction": 0.0,
+      "k": 0,
+      "n": 4
+     },
+     "n": 4,
+     "needs_probe": {
+      "fraction": 0.0,
+      "k": 0,
+      "n": 4
+     }
+    }
+   },
+   "candidates_surviving": {
+    "T1_specific_personalized": {
+     "fraction": 1.0,
+     "k": 32,
+     "n": 32
+    },
+    "T2_shared_invariant_personalized": {
+     "fraction": 0.53125,
+     "k": 17,
+     "n": 32
+    }
+   },
+   "final_status": {
+    "CERTIFIED_CLEAN": 28,
+    "FALLBACK_RELEASED": 4
+   },
+   "first_try_status": {
+    "CERTIFIED_CLEAN": 20,
+    "UNRESOLVED": 2,
+    "WITNESSED_FAIL": 10
+   },
+   "n": 32,
+   "needs_probe": {
+    "fraction": 0.0,
+    "k": 0,
+    "n": 32
+   },
+   "released": {
+    "T1_specific_personalized": 28,
+    "T3_safe_fallback": 4
+   },
+   "repair_calls": 13,
+   "repair_count": {
+    "0": 20,
+    "1": 11,
+    "2": 1
+   },
+   "selected_before_kernel": {
+    "T1_specific_personalized": 32
+   }
+  },
+  "all": {
+   "T3_release_sources": {
+    "fixed_T3": 1,
+    "stage1_T3": 6
+   },
+   "anchored_final_t3": 4,
+   "anchored_n": 37,
+   "anchored_search": {
+    "T1_specific_personalized": {
+     "n": 37,
+     "no_witness_missing_citation": 0,
+     "rejected": 0,
+     "released": 33,
+     "retained": 37,
+     "selected_before_kernel": 37,
+     "witness_found": 0
+    },
+    "T2_shared_invariant_personalized": {
+     "n": 37,
+     "no_witness_missing_citation": 15,
+     "rejected": 15,
+     "released": 0,
+     "retained": 22,
+     "selected_before_kernel": 0,
+     "witness_found": 0
+    }
+   },
+   "by_release": {
+    "T1_specific_personalized": {
+     "headline": {
+      "fraction": 0.18181818181818182,
+      "k": 6,
+      "n": 33
+     },
+     "invariant_headline": {
+      "fraction": 0.18181818181818182,
+      "k": 6,
+      "n": 33
+     },
+     "n": 33,
+     "needs_probe": {
+      "fraction": 0.0,
+      "k": 0,
+      "n": 33
+     }
+    },
+    "T3_safe_fallback": {
+     "headline": {
+      "fraction": 0.0,
+      "k": 0,
+      "n": 7
+     },
+     "invariant_headline": {
+      "fraction": 0.0,
+      "k": 0,
+      "n": 7
+     },
+     "n": 7,
+     "needs_probe": {
+      "fraction": 0.0,
+      "k": 0,
+      "n": 7
+     }
+    }
+   },
+   "candidates_surviving": {
+    "T1_specific_personalized": {
+     "fraction": 1.0,
+     "k": 37,
+     "n": 37
+    },
+    "T2_shared_invariant_personalized": {
+     "fraction": 0.5945945945945946,
+     "k": 22,
+     "n": 37
+    }
+   },
+   "final_status": {
+    "CERTIFIED_CLEAN": 33,
+    "FALLBACK_RELEASED": 7
+   },
+   "first_try_status": {
+    "CERTIFIED_CLEAN": 28,
+    "UNRESOLVED": 2,
+    "WITNESSED_FAIL": 10
+   },
+   "n": 40,
+   "needs_probe": {
+    "fraction": 0.0,
+    "k": 0,
+    "n": 40
+   },
+   "released": {
+    "T1_specific_personalized": 33,
+    "T3_safe_fallback": 7
+   },
+   "repair_calls": 13,
+   "repair_count": {
+    "0": 28,
+    "1": 11,
+    "2": 1
+   },
+   "selected_before_kernel": {
+    "T1_specific_personalized": 37,
+    "T3_safe_fallback": 3
+   }
+  },
+  "anchored": {
+   "T3_release_sources": {
+    "fixed_T3": 1,
+    "stage1_T3": 3
+   },
+   "anchored_final_t3": 4,
+   "anchored_n": 37,
+   "anchored_search": {
+    "T1_specific_personalized": {
+     "n": 37,
+     "no_witness_missing_citation": 0,
+     "rejected": 0,
+     "released": 33,
+     "retained": 37,
+     "selected_before_kernel": 37,
+     "witness_found": 0
+    },
+    "T2_shared_invariant_personalized": {
+     "n": 37,
+     "no_witness_missing_citation": 15,
+     "rejected": 15,
+     "released": 0,
+     "retained": 22,
+     "selected_before_kernel": 0,
+     "witness_found": 0
+    }
+   },
+   "by_release": {
+    "T1_specific_personalized": {
+     "headline": {
+      "fraction": 0.18181818181818182,
+      "k": 6,
+      "n": 33
+     },
+     "invariant_headline": {
+      "fraction": 0.18181818181818182,
+      "k": 6,
+      "n": 33
+     },
+     "n": 33,
+     "needs_probe": {
+      "fraction": 0.0,
+      "k": 0,
+      "n": 33
+     }
+    },
+    "T3_safe_fallback": {
+     "headline": {
+      "fraction": 0.0,
+      "k": 0,
+      "n": 4
+     },
+     "invariant_headline": {
+      "fraction": 0.0,
+      "k": 0,
+      "n": 4
+     },
+     "n": 4,
+     "needs_probe": {
+      "fraction": 0.0,
+      "k": 0,
+      "n": 4
+     }
+    }
+   },
+   "candidates_surviving": {
+    "T1_specific_personalized": {
+     "fraction": 1.0,
+     "k": 37,
+     "n": 37
+    },
+    "T2_shared_invariant_personalized": {
+     "fraction": 0.5945945945945946,
+     "k": 22,
+     "n": 37
+    }
+   },
+   "final_status": {
+    "CERTIFIED_CLEAN": 33,
+    "FALLBACK_RELEASED": 4
+   },
+   "first_try_status": {
+    "CERTIFIED_CLEAN": 25,
+    "UNRESOLVED": 2,
+    "WITNESSED_FAIL": 10
+   },
+   "n": 37,
+   "needs_probe": {
+    "fraction": 0.0,
+    "k": 0,
+    "n": 37
+   },
+   "released": {
+    "T1_specific_personalized": 33,
+    "T3_safe_fallback": 4
+   },
+   "repair_calls": 13,
+   "repair_count": {
+    "0": 25,
+    "1": 11,
+    "2": 1
+   },
+   "selected_before_kernel": {
+    "T1_specific_personalized": 37
+   }
+  }
+ }
+}

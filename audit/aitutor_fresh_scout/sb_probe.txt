@@ -1,0 +1,20 @@
+gre_quant
+sessions/all concepts 1139 5544 eligible (>=2)/concepts/graded/flag/any/all graded/all flagged/no prior student msg flagged 1139 5544 5011 1718 829 824 30 1091
+format Counter({'MCQ': 3190, 'SPR': 2342, 'open': 12}) diff Counter({2: 3627, 1: 1088, 3: 829})
+all 1139 {'diff': 0.3276, 'length': 0.2757, 'sol': 0.3806, 'time': 0.3342, 'n': 0.333, 'rank': 0.2669} first,rand,oracle 0.3494 0.3117 0.7278
+complete 824 {'diff': 0.3705, 'length': 0.3167, 'sol': 0.4326, 'time': 0.3635, 'n': 0.3647, 'rank': 0.3155} first,rand,oracle 0.375 0.3466 0.7536
+nochat 168 {'diff': 0.4115, 'length': 0.3155, 'sol': 0.4048, 'time': 0.3969, 'n': 0.3941, 'rank': 0.3214} first,rand,oracle 0.3988 0.3879 0.7798
+sametype 152 {'diff': 0.3039, 'length': 0.1974, 'sol': 0.3421, 'time': 0.3245, 'n': 0.3113, 'rank': 0.2171} first,rand,oracle 0.3289 0.2816 0.625
+samediff 194 {'diff': 0.3132, 'length': 0.2732, 'sol': 0.366, 'time': 0.3155, 'n': 0.3381, 'rank': 0.2938} first,rand,oracle 0.3505 0.3132 0.6907
+[individual examples omitted]
+[individual examples omitted]
+gre_verbal
+sessions/all concepts 1000 3756 eligible (>=2)/concepts/graded/flag/any/all graded/all flagged/no prior student msg flagged 1000 3756 3498 920 596 788 28 724
+format Counter({'MCQ': 3680, 'open': 70, 'SE': 3, 'SPR': 3}) diff Counter({2: 2810, 1: 581, 3: 365})
+all 1000 {'diff': 0.2685, 'length': 0.1855, 'sol': 0.2885, 'time': 0.3017, 'n': 0.2936, 'rank': 0.187} first,rand,oracle 0.295 0.249 0.596
+complete 788 {'diff': 0.2802, 'length': 0.1973, 'sol': 0.2862, 'time': 0.305, 'n': 0.306, 'rank': 0.203} first,rand,oracle 0.2982 0.2609 0.6041
+nochat 352 {'diff': 0.329, 'length': 0.2159, 'sol': 0.3253, 'time': 0.3942, 'n': 0.3932, 'rank': 0.2188} first,rand,oracle 0.3892 0.3217 0.7017
+sametype 927 {'diff': 0.2661, 'length': 0.1882, 'sol': 0.2832, 'time': 0.3001, 'n': 0.2958, 'rank': 0.1855} first,rand,oracle 0.2945 0.2493 0.5944
+samediff 406 {'diff': 0.2573, 'length': 0.181, 'sol': 0.3042, 'time': 0.3023, 'n': 0.2867, 'rank': 0.1921} first,rand,oracle 0.298 0.2573 0.6084
+[individual examples omitted]
+[individual examples omitted]

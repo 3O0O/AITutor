@@ -1,0 +1,38 @@
+{
+ "allocated_seconds": 2027,
+ "h100_hours": 0.5630555555555555,
+ "hash_of_input_manifest": "87fe9158162da4a10b40153fd49be7d215e661d822c8852496bd362cef1942e4",
+ "lt": {
+  "cases": {
+   "100/B0/ok": 8,
+   "100/clean/ok": 16,
+   "100/strong/ok": 8,
+   "199/B0/ok": 8,
+   "199/clean/ok": 16,
+   "199/strong/ok": 8
+  },
+  "endings": {
+   "eos": 64
+  },
+  "judge_joins": 48,
+  "mean": 2.9635416666666665
+ },
+ "edu": {
+  "profile_turns": {
+   "E_25": 16,
+   "E_100": 16,
+   "TR_25": 16,
+   "TR_100": 16
+  },
+  "draws": 672,
+  "groups": {
+   "cold": 96,
+   "TR_sealed": 96,
+   "TR_25": 96,
+   "TR_100": 96,
+   "E_sealed": 96,
+   "E_25": 96,
+   "E_100": 96
+  }
+ }
+}

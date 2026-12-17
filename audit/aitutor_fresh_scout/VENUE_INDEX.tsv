@@ -1,0 +1,178 @@
+会议或索引	题名（书目级，含相邻研究）	论文或议程入口
+2025.acl-long	Can Vision-Language Models Evaluate Handwritten Math?	https://aclanthology.org/2025.acl-long.720/
+2025.acl-long	DDxTutor: Clinical Reasoning Tutoring System with Differential Diagnosis-Based Structured Reasoning	https://aclanthology.org/2025.acl-long.1495/
+2025.acl-long	EducationQ: Evaluating LLMs’ Teaching Capabilities Through Multi-Agent Dialogue Framework	https://aclanthology.org/2025.acl-long.1576/
+2025.acl-long	From Objectives to Questions: A Planning-based Framework for Educational Mathematical Question Generation	https://aclanthology.org/2025.acl-long.628/
+2025.acl-long	GPT-4 as a Homework Tutor Can Improve Student Engagement and Learning Outcomes	https://aclanthology.org/2025.acl-long.1502/
+2025.acl-long	Knowledge Tracing in Programming Education Integrating Students’ Questions	https://aclanthology.org/2025.acl-long.1343/
+2025.bea-1	Comparing Behavioral Patterns of LLM and Human Tutors: A Population-level Analysis with the CIMA Dataset	https://aclanthology.org/2025.bea-1.64/
+2025.bea-1	Direct Repair Optimization: Training Small Language Models For Educational Program Repair Improves Feedback	https://aclanthology.org/2025.bea-1.41/
+2025.bea-1	Exploring LLMs for Predicting Tutor Strategy and Student Outcomes in Dialogues	https://aclanthology.org/2025.bea-1.55/
+2025.bea-1	Exploring task formulation strategies to evaluate the coherence of classroom discussions with GPT-4o	https://aclanthology.org/2025.bea-1.52/
+2025.bea-1	Findings of the BEA 2025 Shared Task on Pedagogical Ability Assessment of AI-powered Tutors	https://aclanthology.org/2025.bea-1.77/
+2025.bea-1	Improving In-context Learning Example Retrieval for Classroom Discussion Assessment with Re-ranking and Label Ratio Regulation	https://aclanthology.org/2025.bea-1.54/
+2025.bea-1	Intent Matters: Enhancing AI Tutoring with Fine-Grained Pedagogical Intent Annotation	https://aclanthology.org/2025.bea-1.63/
+2025.bea-1	Phaedrus at BEA 2025 Shared Task: Assessment of Mathematical Tutoring Dialogues through Tutor Identity Classification and Actionability Evaluation	https://aclanthology.org/2025.bea-1.85/
+2025.emnlp-main	CIKT: A Collaborative and Iterative Knowledge Tracing Framework with Large Language Models	https://aclanthology.org/2025.emnlp-main.975/
+2025.emnlp-main	From Problem-Solving to Teaching Problem-Solving: Aligning LLMs with Pedagogy using Reinforcement Learning	https://aclanthology.org/2025.emnlp-main.15/
+2025.emnlp-main	PIIvot: A Lightweight NLP Anonymization Framework for Question-Anchored Tutoring Dialogues	https://aclanthology.org/2025.emnlp-main.1397/
+2025.emnlp-main	VEHME: A Vision-Language Model For Evaluating Handwritten Mathematics Expressions	https://aclanthology.org/2025.emnlp-main.1619/
+2025.findings-acl	Towards the Pedagogical Steering of Large Language Models for Tutoring: A Case Study with Modeling Productive Failure	https://aclanthology.org/2025.findings-acl.1348/
+2025.findings-emnlp	Not All Options Are Created Equal: Textual Option Weighting for Token-Efficient LLM-Based Knowledge Tracing	https://aclanthology.org/2025.findings-emnlp.874/
+2025.findings-emnlp	On the Effectiveness of Prompt-Moderated LLMs for Math Tutoring at the Tertiary Level	https://aclanthology.org/2025.findings-emnlp.605/
+2026.acl-long	Beyond Pedagogical Principles: Multi-Horizon Preference Optimization for Efficient Socratic Tutoring	https://aclanthology.org/2026.acl-long.518/
+2026.acl-long	EDUMATH: Generating Standards-aligned Educational Math Word Problems	https://aclanthology.org/2026.acl-long.1973/
+2026.acl-long	From Knowing to Teaching: Scaffolding Pedagogical Decisions for LLM Agent	https://aclanthology.org/2026.acl-long.1328/
+2026.acl-long	LearnerCoMPASS: Intelligent Tutoring System with Dynamic Cognitive Diagnosis and Multi-Model Path Planning	https://aclanthology.org/2026.acl-long.408/
+2026.acl-long	MMTutorBench: The First Multimodal Benchmark for AI Math Tutoring	https://aclanthology.org/2026.acl-long.1068/
+2026.acl-long	MalruleLib: Large-Scale Executable Misconception Reasoning with Step Traces for Modeling Student Thinking in Mathematics	https://aclanthology.org/2026.acl-long.690/
+2026.acl-long	MicroC-KT: Modeling Community Effect via Learning Micro-Environment for Evidence-Grounded Explainable Knowledge Tracing	https://aclanthology.org/2026.acl-long.1182/
+2026.acl-long	Planning-Guided Tutoring with Assessment-Driven Memory for Pedagogical LLM Tutors	https://aclanthology.org/2026.acl-long.325/
+2026.acl-long	SHAPE: Unifying Safety, Helpfulness and Pedagogy for Educational LLMs	https://aclanthology.org/2026.acl-long.529/
+2026.acl-long	Tailoring Diagnostic Modeling to Individual Learners: Personalized Distractor Generation via MCTS-Guided Reasoning Reconstruction	https://aclanthology.org/2026.acl-long.983/
+2026.bea-1	Evaluating LLM-Generated Formative Feedback for Undergraduate Mathematics Through the Lens of Feedback Theory	https://aclanthology.org/2026.bea-1.55/
+2026.bea-1	Interpretable Difficulty-Aware Knowledge Tracing in Tutor-Student Dialogues	https://aclanthology.org/2026.bea-1.43/
+2026.bea-1	Measuring Optimal Challenge: Trajectory-Based Difficulty Alignment in Open-Ended Language Tutoring	https://aclanthology.org/2026.bea-1.46/
+2026.bea-1	Predicting Item Difficulty and Generating Reading Comprehension Items via an Annotated Repository	https://aclanthology.org/2026.bea-1.53/
+2026.bea-1	Retrieval-Augmented Tutoring for Algorithm Tracing and Problem-Solving in AI Education	https://aclanthology.org/2026.bea-1.57/
+2026.bea-1	The Aftermath of DrawEduMath: Vision Language Models Underperform with Struggling Students and Misdiagnose Errors	https://aclanthology.org/2026.bea-1.5/
+2026.bea-1	The Effects of Structured LLM-Generated Feedback on Programming Assignment Performance	https://aclanthology.org/2026.bea-1.42/
+2026.bea-1	Towards Just-in-Time Adaptive Feedback: Enhancing Student Learning via Knowledge-Grounded LLM	https://aclanthology.org/2026.bea-1.8/
+2026.bea-1	Towards Pedagogically Aligned LLM Tutors for Math Mistake Remediation	https://aclanthology.org/2026.bea-1.10/
+2026.bea-1	Using Interaction Log Data to Evaluate and Improve Feedback Accuracy in an Intelligent Language Tutoring System	https://aclanthology.org/2026.bea-1.14/
+2026.emnlp-main	From Content Generation to Learning Support: Pedagogy-Guided Generative Video Tutors for STEM Learning	https://aclanthology.org/2026.emnlp-main.1096/
+2026.emnlp-main	From Test-taking to Cognitive Scaffolding: A Pedagogical Diagnostic Benchmark for LLMs on English Standardized Tests	https://aclanthology.org/2026.emnlp-main.149/
+2026.emnlp-main	HG-Bench: A Benchmark for Multi-Page Handwritten Answer-Region Grounding in Automated Homework Assessment	https://aclanthology.org/2026.emnlp-main.2417/
+2026.emnlp-main	MisconceptionBench: Evaluating LLMs on Science Misconceptions and Student Response Distributions	https://aclanthology.org/2026.emnlp-main.712/
+2026.emnlp-main	REAT: A Reflective Experience-Augmented Tutoring Framework for Multi-turn Mathematical Instruction	https://aclanthology.org/2026.emnlp-main.605/
+2026.emnlp-main	VIRA-Bench: Diagnosing Pedagogical Contingency Understanding in Online Tutoring Videos	https://aclanthology.org/2026.emnlp-main.1245/
+2026.emnlp-main	When VLMs ’Fix’ Students: Identifying and Penalizing Over-Correction in the Evaluation of Multi-line Handwritten Math OCR	https://aclanthology.org/2026.emnlp-main.476/
+2026.findings-acl	Automated Knowledge Component Generation and Interpretable Knowledge Tracing in Coding Problems	https://aclanthology.org/2026.findings-acl.1670/
+2026.findings-acl	Behavior-Aware Item Modeling via Dynamic Procedural Solution Representations for Knowledge Tracing	https://aclanthology.org/2026.findings-acl.1125/
+2026.findings-acl	CogNet-KG: Empowering Tutoring Dialogues with a Cognitively-Structured Knowledge Graph for STEM Learning	https://aclanthology.org/2026.findings-acl.639/
+2026.findings-acl	Cognitive-Uncertainty Guided Knowledge Distillation for Accurate Classification of Student Misconceptions	https://aclanthology.org/2026.findings-acl.1498/
+2026.findings-acl	LLM-KT: Enhancing Large Language Models with Knowledge Tracing via Multi-Level Plug-and-Play Alignment	https://aclanthology.org/2026.findings-acl.1781/
+2026.findings-acl	RAG-KT: Cross-platform Explainable Knowledge Tracing with Multi-view Fusion Retrieval Generation	https://aclanthology.org/2026.findings-acl.257/
+2026.findings-emnlp	A Dataset for Modeling Iterative Problem-Solving	https://aclanthology.org/2026.findings-emnlp.2179/
+2026.findings-emnlp	Can LLMs Model Incorrect Student Reasoning? A Case Study on Distractor Generation for Multiple-Choice Questions	https://aclanthology.org/2026.findings-emnlp.2382/
+2026.findings-emnlp	SGA: Plug & Play Geometric Verification for Educational Video Synthesis	https://aclanthology.org/2026.findings-emnlp.454/
+2026.findings-emnlp	SMRC: Aligning Large Language Models with Student Reasoning for Mathematical Error Correction	https://aclanthology.org/2026.findings-emnlp.412/
+2026.findings-emnlp	SafeTutors: Benchmarking Pedagogical Safety in AI Tutoring Systems	https://aclanthology.org/2026.findings-emnlp.1917/
+aied25	A Generalized Apprenticeship Learning Framework for Capturing Evolving Student Pedagogical Strategies	https://doi.org/10.1007/978-3-031-98420-4_28
+aied25	A Study of the Influence of the Attention Mechanism on Knowledge Tracing	https://doi.org/10.1007/978-3-031-98462-4_58
+aied25	AI-Powered Math Tutoring: Platform for Personalized and Adaptive Education	https://doi.org/10.1007/978-3-031-98465-5_58
+aied25	Automated Detection of Attention and Retention in Educational Videos Using Eye-Tracking, Dynamic Areas of Interest and Feature Fusion	https://doi.org/10.1007/978-3-031-98417-4_10
+aied25	Balancing Emotional and Motivational Self-Regulatory Processes During Complex Learning with Intelligent Tutoring Systems	https://doi.org/10.1007/978-3-031-98417-4_15
+aied25	Beyond Final Answers: Evaluating Large Language Models for Math Tutoring	https://doi.org/10.1007/978-3-031-98414-3_23
+aied25	Can LLMs Generate Accurate Bayesian Networks to Enhance Knowledge Tracing ?	https://doi.org/10.1007/978-3-031-98420-4_23
+aied25	Can Large Language Models Match Tutoring System Adaptivity? A Benchmarking Study	https://doi.org/10.1007/978-3-031-98417-4_29
+aied25	CogGen: A Learner-Centered Generative AI Architecture for Intelligent Tutoring with Programming Videos	https://doi.org/10.1007/978-3-031-98462-4_2
+aied25	Cold Start Problem: An Experimental Study of Knowledge Tracing Models with New Students	https://doi.org/10.1007/978-3-031-98459-4_30
+aied25	Effectiveness of Forgetting and Question Difficulty in Deep Knowledge Tracing	https://doi.org/10.1007/978-3-031-98414-3_9
+aied25	Efficacy of a Computer Tutor that Models Expert Human Tutors	https://doi.org/10.1007/978-3-031-98462-4_38
+aied25	Engagement and Learning Benefits of Goal Setting with Rewards in Human-AI Tutoring	https://doi.org/10.1007/978-3-031-98459-4_4
+aied25	Enhanced Interpretable Knowledge Tracing for Students’ Performance Prediction with Human-understandable Feature Space	https://doi.org/10.1007/978-3-031-98462-4_53
+aied25	Enhanced Knowledge Tracing: Leveraging Multi-time Series Features from Interaction Process via an Attention-Based Framework	https://doi.org/10.1007/978-3-031-98465-5_32
+aied25	Enhancing the Learning Experience: Using Vision-Language Models to Generate Questions for Educational Videos	https://doi.org/10.1007/978-3-031-98417-4_22
+aied25	From Formulas to Figures: How Visual Elements Impact User Interactions in Educational Videos	https://doi.org/10.1007/978-3-031-98420-4_32
+aied25	From Noisy Classroom Transcripts to Actionable Feedback: Fine-Tuning GPT-4o to Detect Teachers’ Opportunities to Respond	https://doi.org/10.1007/978-3-031-98417-4_11
+aied25	Generating Planning Feedback for Open-Ended Programming Exercises with LLMs	https://doi.org/10.1007/978-3-031-98417-4_3
+aied25	HCGKT: Hierarchical Contrastive Graph Knowledge Tracing with Multi-level Feature Learning	https://doi.org/10.1007/978-3-031-98420-4_20
+aied25	Human Tutoring Improves the Impact of AI Tutor Use on Learning Outcomes	https://doi.org/10.1007/978-3-031-98459-4_28
+aied25	Involving Parents in Tutoring Systems to Increase Content Confidence: A Design Probe Study	https://doi.org/10.1007/978-3-031-98465-5_14
+aied25	Large Language Models Generating Feedback for Students of Introductory Programming Courses	https://doi.org/10.1007/978-3-031-98417-4_30
+aied25	Large Language Models for Zero-Shot Exercise Recommendation in Adaptive Learning	https://doi.org/10.1007/978-3-031-98462-4_18
+aied25	Learning Code-Edit Embeddings to Model Student Debugging Behavior	https://doi.org/10.1007/978-3-031-98465-5_12
+aied25	Leveraging Large Language Models to Enhance the Inner Loops of Intelligent Tutoring Systems	https://doi.org/10.1007/978-3-031-98420-4_16
+aied25	Predicting User Actions in Algebra Intelligent Tutoring Systems with Markov Models	https://doi.org/10.1007/978-3-031-98462-4_25
+aied25	Utilizing Log-Based and Neurophysiological Measures to Understand Engagement and Learning with Intelligent Tutoring Systems	https://doi.org/10.1007/978-3-031-98462-4_3
+aied25	What Makes Teamwork Work? A Multimodal Case Study on Emotions and Diagnostic Expertise in an Intelligent Tutoring System	https://doi.org/10.1007/978-3-031-98462-4_6
+aied25	“I Would Share It, But...” Exploring Ways to Optimize the Privacy-Personalization Trade-Off in Intelligent Tutoring Systems	https://doi.org/10.1007/978-3-031-98462-4_9
+aied26	A Comparative Study of AI-Driven and Human Tutoring Models for Coding Instruction in Initial Teacher Education	https://doi.org/10.1007/978-3-032-24998-2_6
+aied26	An Explainable AI Assistant for Introductory Programming Education: Improving Feedback Reliability with Instructor-AI Collaboration	https://doi.org/10.1007/978-3-032-29744-0_13
+aied26	Automated Grading of Handwritten Mathematics Using Vision-Capable LLMs	https://doi.org/10.1007/978-3-032-29755-6_51
+aied26	Beyond Next-Response Prediction: Evaluating Knowledge State Transition Consistency in Deep Learning Based Knowledge Tracing Models	https://doi.org/10.1007/978-3-032-29744-0_34
+aied26	Beyond One-Size-Fits-All: Personalizing Computational Proxies of the Zone of Proximal Development Through Help-Seeking Behaviors	https://doi.org/10.1007/978-3-032-29770-9_21
+aied26	CLAIRE: A Controllable LLM Tutoring Framework for Reading Comprehension	https://doi.org/10.1007/978-3-032-29755-6_4
+aied26	Can MLLMs Read Students’ Minds? Unpacking Multimodal Error Analysis in Handwritten Math	https://doi.org/10.1007/978-3-032-29744-0_8
+aied26	Chat-Based Support Alone May Not Be Enough: Comparing Conversational and Embedded LLM Feedback for Mathematical Proof Learning	https://doi.org/10.1007/978-3-032-29763-1_41
+aied26	Circuit Complexity of Hierarchical Knowledge Tracing	https://doi.org/10.1007/978-3-032-29760-0_8
+aied26	Cold-Start Syntax Error Prediction in Programming Education: Comparing Sequential Knowledge Tracing and Large Language Models	https://doi.org/10.1007/978-3-032-29755-6_13
+aied26	Enhancing Intelligent Tutoring Systems with Instruction-Tuned LLMs: Automated Assessment of Student Code Comprehension	https://doi.org/10.1007/978-3-032-29744-0_3
+aied26	Evaluating a Data-Driven Redesign Process for Intelligent Tutoring Systems	https://doi.org/10.1007/978-3-032-29760-0_12
+aied26	FoundationalASSIST: Dataset for Foundational Knowledge Tracing & Pedagogical Grounding of Large Language Models	https://doi.org/10.1007/978-3-032-29755-6_36
+aied26	From BOPPPS Stages to Cognitive-Adaptive Prompts: Controlling Instructional Drift in LLM-Based Tutoring Dialogues	https://doi.org/10.1007/978-3-032-29755-6_42
+aied26	Learner-Stage-Aware AI Tutor Improves Learning Processes: Initial Evidence from a Field Experiment	https://doi.org/10.1007/978-3-032-29763-1_39
+aied26	MAML-KT: Addressing Cold Start Problem in Knowledge Tracing for New Students via Few-Shot Model-Agnostic Meta Learning	https://doi.org/10.1007/978-3-032-29760-0_16
+aied26	MPKT: A Knowledge Tracing Model for Music Performance Learning	https://doi.org/10.1007/978-3-032-29755-6_50
+aied26	MisEdu-RAG: A Misconception-Aware Dual-Hypergraph RAG for Novice Math Teachers	https://doi.org/10.1007/978-3-032-29755-6_10
+aied26	MusicTutor: Facilitating Goal-Oriented Singing Practice via Multi-agent Tutoring Framework	https://doi.org/10.1007/978-3-032-29755-6_25
+aied26	Offline Reinforcement Learning for Adaptive Feedback in Online Programming Education	https://doi.org/10.1007/978-3-032-29755-6_6
+aied26	Personalization over Privacy? Implications of the Privacy-Personalization Trade-Off on Future Use of Intelligent Tutoring Systems	https://doi.org/10.1007/978-3-032-29773-0_24
+aied26	Personalized Quiz Question Generation Using Knowledge Tracing and LLM	https://doi.org/10.1007/978-3-032-24998-2_21
+aied26	Re-imagine Knowledge Tracing with Student Agency in a Generative AI Language Tutor	https://doi.org/10.1007/978-3-032-29760-0_35
+aied26	Reflective Dialogue or Prompt Refinement? Effects of Tutor Scaffolding on Students’ Independent LLM Use for Programming	https://doi.org/10.1007/978-3-032-29763-1_37
+aied26	Representation Learning to Study Temporal Dynamics in Tutorial Scaffolding	https://doi.org/10.1007/978-3-032-29760-0_5
+aied26	Scaffolding-First Constraint Design for LLM Tutors in Data-Science Problem Solving	https://doi.org/10.1007/978-3-032-29760-0_4
+aied26	Seeing the Big Picture: Evaluating Multimodal LLMs’ Ability to Interpret and Grade Handwritten Student Work	https://doi.org/10.1007/978-3-032-29763-1_33
+aied26	Unpacking Vibe Coding: Help-Seeking Processes in Student-AI Interactions While Programming	https://doi.org/10.1007/978-3-032-29763-1_35
+aied26	Visual Attention Transitions and Self-regulated Help Seeking in Programming Comprehension	https://doi.org/10.1007/978-3-032-29770-9_8
+aied26	Who Do Learners Ask for Help? Modeling Social Role Diversity in Agentic AI for Educational Help-Seeking	https://doi.org/10.1007/978-3-032-29770-9_38
+aied26official	The Missing Dimension: Evaluating AI Tutors Through Student Engagement with Feedback	https://www.aied-conference.org/2026/program/main-track
+edm25	Automated Identification of Logical Errors in Programs: Advancing Scalable Analysis of Student Misconceptions	https://educationaldatamining.org/edm2025/proceedings/2025.EDM.long-papers.85/index.html
+edm25	Concept Drift Detection for Knowledge Tracing	https://educationaldatamining.org/edm2025/proceedings/2025.EDM.doctoral-consortium-papers.255/index.html
+edm25	Evolutionary Features for Mitigating Cold Starts in Logistic Knowledge Tracing	https://educationaldatamining.org/edm2025/proceedings/2025.EDM.short-papers.177/index.html
+edm25	Extracting Causal Relations in Deep Knowledge Tracing	https://educationaldatamining.org/edm2025/proceedings/2025.EDM.poster-demo-papers.266/index.html
+edm25	Fairness of Bayesian Knowledge Tracing for Math Learners of Different Reading Ability	https://educationaldatamining.org/edm2025/proceedings/2025.EDM.long-papers.158/index.html
+edm25	Fully Latent Principal Stratification with Misspecified Measurement Models in Intelligent Tutoring Systems	https://educationaldatamining.org/edm2025/proceedings/2025.EDM.long-papers.216/index.html
+edm25	Humanizing Automated Programming Feedback: Fine-Tuning Generative Models with Student-Written Feedback	https://educationaldatamining.org/edm2025/proceedings/2025.EDM.short-papers.35/index.html
+edm25	On the Practicality of Differential Privacy for Knowledge Tracing	https://educationaldatamining.org/edm2025/proceedings/2025.EDM.poster-demo-papers.289/index.html
+edm25	Practical Evaluation of Deep Knowledge Tracing Models for use in Learning Platforms	https://educationaldatamining.org/edm2025/proceedings/2025.EDM.industry-papers.46/index.html
+edm25	Towards Actionable Pedagogical Feedback: A Multi-Perspective Analysis of Mathematics Teaching and Tutoring Dialogue	https://educationaldatamining.org/edm2025/proceedings/2025.EDM.long-papers.201/index.html
+edm25	Using Large Multimodal Models to Extract Knowledge Components for Knowledge Tracing from Multimedia Question Information	https://educationaldatamining.org/edm2025/proceedings/2025.EDM.long-papers.170/index.html
+edm25	Who to Help? A Time-Slice Analysis of K-12 Teachers' Decisions in Classes with AI-Supported Tutoring	https://educationaldatamining.org/edm2025/proceedings/2025.EDM.poster-demo-papers.276/index.html
+edm25	srcML-DKT: Enhancing Deep Knowledge Tracing with Robust Code Representations from srcML	https://educationaldatamining.org/edm2025/proceedings/2025.EDM.short-papers.83/index.html
+edm26	A Causal Framework for Estimating Heterogeneous Effects of On-Demand Tutoring	https://educationaldatamining.org/edm2026/proceedings/2026.EDM.full-papers.85/index.html
+edm26	A Psychometric Framework for Context-Conditional Evaluation of LLM Tutoring in Programming Education	https://educationaldatamining.org/edm2026/proceedings/2026.EDM.full-papers.41/index.html
+edm26	Fair When Sparse, Accurate When Rich: RL-Gated Conversational Fusion for Temporally Equitable Knowledge Tracing	https://educationaldatamining.org/edm2026/proceedings/2026.EDM.short-papers.134/index.html
+edm26	Faster, Cheaper, More Accurate: Specialised Knowledge Tracing Models Outperform LLMs	https://educationaldatamining.org/edm2026/proceedings/2026.EDM.poster-demo-papers.379/index.html
+edm26	Federated Code-Aware Knowledge Tracing for Privacy-Preserving Student Performance Forecasting	https://educationaldatamining.org/edm2026/proceedings/2026.EDM.short-papers.233/index.html
+edm26	Improving Hybrid Human-AI Tutoring by Differentiating Human Tutor Roles Based on Student Needs	https://educationaldatamining.org/edm2026/proceedings/2026.EDM.full-papers.266/index.html
+edm26	Multi-Feature Knowledge Tracing with Time-Series Interpretability for Mathematics Teacher Micro-Credentials	https://educationaldatamining.org/edm2026/proceedings/2026.EDM.poster-demo-papers.378/index.html
+edm26	Pattern-based Knowledge Component Extraction from Student Code Using Representation Learning	https://educationaldatamining.org/edm2026/proceedings/2026.EDM.full-papers.251/index.html
+edm26	Positive or Negative? Exploring Graph-based Augmentation for Contrastive Learning in Knowledge Tracing	https://educationaldatamining.org/edm2026/proceedings/2026.EDM.poster-demo-papers.448/index.html
+edm26	Separating Math Errors from Language Barriers: The AI Whisperer Effect in Cross-Lingual Knowledge Tracing	https://educationaldatamining.org/edm2026/proceedings/2026.EDM.poster-demo-papers.382/index.html
+edm26	The “Easy Trap”: Why LLMs Underestimate Misconception-Driven Difficulty	https://educationaldatamining.org/edm2026/proceedings/2026.EDM.poster-demo-papers.425/index.html
+edm26	Time as a geometric property of the latent space: An empirical study of Time-and-Order RoPE in Knowledge Tracing	https://educationaldatamining.org/edm2026/proceedings/2026.EDM.full-papers.156/index.html
+edm26	UNVaMP: Neural Knowledge Tracing with Variational Regularization of Latent Knowledge Dynamics	https://educationaldatamining.org/edm2026/proceedings/2026.EDM.full-papers.72/index.html
+edm26	Utility-Preserving De-Identification for Math Tutoring: Investigating Numeric Ambiguity in the MathEd-PII Benchmark Dataset	https://educationaldatamining.org/edm2026/proceedings/2026.EDM.full-papers.183/index.html
+edm26	Would a Short Explanation Immediately Help? Examining Causal Effects of Students' Help-Seeking in Math	https://educationaldatamining.org/edm2026/proceedings/2026.EDM.poster-demo-papers.433/index.html
+iclr2026	From EduVisBench to EduVisAgent: A Benchmark and Multi-Agent Framework for Reasoning-Driven Pedagogical Visualization	https://iclr.cc/virtual/2026/poster/10010594
+icml2025	EduLLM: Leveraging Large Language Models and Framelet-Based Signed Hypergraph Neural Networks for Student Performance Prediction	https://icml.cc/virtual/2025/poster/46399
+icml2026	CSG: Cognitive Structure Generation for Intelligent Education	https://icml.cc/virtual/2026/poster/64236
+icml2026	ClinTutor-R1: Advancing Scalable and Robust One-to-Many Alignment in Clinical Socratic Education	https://icml.cc/virtual/2026/poster/66715
+icml2026	Code2Video: A Code-centric Paradigm for Educational Video Creation	https://icml.cc/virtual/2026/poster/65050
+icml2026	Efficient Adaptive Testing via Gradient Path Matching Subset Selection for AI Education	https://icml.cc/virtual/2026/poster/63356
+icml2026	Seeing Symbols, Missing Structure: A Real-World Handwritten Mathematical Expression Recognition Benchmark for Large Models	https://icml.cc/virtual/2026/poster/64364
+las25	How Adding Metacognitive Requirements in Support of AI Feedback in Practice Exams Transforms Student Learning Behaviors	https://learningatscale.hosting.acm.org/las2025/index.php/program/
+las25	Learning from Teachers: AI-Driven Feedback for a High School Python Serious Game	https://learningatscale.hosting.acm.org/las2025/index.php/program/
+las25	Scaling Effective AI-Generated Explanations for Middle School Mathematics in Online Learning Platforms	https://learningatscale.hosting.acm.org/las2025/index.php/program/
+las25	Scaling the Doer Effect: A Replication Analysis Using AI-Generated Questions	https://learningatscale.hosting.acm.org/las2025/index.php/program/
+las26-0	A Large Scale Randomized Control Trial Showing LLM Generated Feedback Helps Low-Knowledge Middle School Math Students with Short-Term Learning	https://learningatscale.hosting.acm.org/las2026/program/
+las26-0	A Large-Scale Analysis of Student Behavior with Pedagogically Constrained LLM Tutors	https://learningatscale.hosting.acm.org/las2026/program/
+las26-0	Augmenting Knowledge Tracing With Self-Regulated Learning Indicators for Reliable Skill-Mastery Estimation	https://learningatscale.hosting.acm.org/las2026/program/
+las26-0	From Tutor Moves to Tutoring States: Modeling the Timing and Sequencing of Pedagogical Strategies for Student Engagement	https://learningatscale.hosting.acm.org/las2026/program/
+las26-0	Misconception Diagnosis From Student-Tutor Dialogue: Generate, Retrieve, Rerank	https://learningatscale.hosting.acm.org/las2026/program/
+las26-0	Not All Students Engage Alike: Multi-Institution Patterns in GenAI Tutor Use	https://learningatscale.hosting.acm.org/las2026/program/
+las26-1	Design Before Code: Graph-Centrality–Guided Scaffolding for Programming Education at Scale	https://learningatscale.hosting.acm.org/las2026/program/
+las26-1	HawkesIRT: Interpretable Knowledge Tracing via Temporal-Item Effects and Item Response Theory	https://learningatscale.hosting.acm.org/las2026/program/
+las26-1	Personalized Worked Example Generation from Student Code Submissions using Pattern-based Knowledge Components	https://learningatscale.hosting.acm.org/las2026/program/
+las26-1	Profiling Writing Skills at Scale: A Hybrid Stylometry-LLM Pipeline for Formative Feedback	https://learningatscale.hosting.acm.org/las2026/program/
+las26-1	Sentiment Gaps Between AI and Human Tutors: A Work-in-Progress Investigation	https://learningatscale.hosting.acm.org/las2026/program/
+neurips2025	CleverBirds: A Multiple-Choice Benchmark for Fine-grained Human Knowledge Tracing	https://neurips.cc/virtual/2025/poster/121851
+neurips2025	Personalized Exercise Recommendation with Semantically-Grounded Knowledge Tracing	https://neurips.cc/virtual/2025/poster/118813
+neurips2025	Uni-MuMER: Unified Multi-Task Fine-Tuning of Vision-Language Model for Handwritten Mathematical Expression Recognition	https://neurips.cc/virtual/2025/poster/116052
+neurips2026	An Information-Theoretic Evaluation Framework for Benchmark and Model Diagnosis in Knowledge Tracing	https://neurips.cc/virtual/2026/poster/149407
+neurips2026	GeoDial: A Multimodal Dialog Tutoring Dataset for Geometry Problem-Solving with Visual Tutor Turns	https://neurips.cc/virtual/2026/poster/139470
+neurips2026	K12-KGraph: A Curriculum-Aligned Knowledge Graph for Benchmarking and Training Educational LLMs	https://neurips.cc/virtual/2026/poster/139669
+neurips2026	L2-Bench: An Evaluation Benchmark for Measuring LLM Capabilities in Second Language Education	https://neurips.cc/virtual/2026/poster/139497

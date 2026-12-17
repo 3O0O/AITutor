@@ -1,0 +1,194 @@
+{
+  "all": {
+    "n": 100,
+    "official": {
+      "count": 100,
+      "has_image_marker": false,
+      "task1": {
+        "IE": {
+          "exact_correct": 8,
+          "semantic_correct": 97,
+          "total": 100,
+          "exact_accuracy": 0.08,
+          "semantic_accuracy": 0.97
+        },
+        "MR": {
+          "exact_correct": 1,
+          "semantic_correct": 45,
+          "total": 100,
+          "exact_accuracy": 0.01,
+          "semantic_accuracy": 0.45
+        },
+        "HC": {
+          "exact_correct": 55,
+          "semantic_correct": 73,
+          "total": 100,
+          "exact_accuracy": 0.55,
+          "semantic_accuracy": 0.73
+        }
+      },
+      "task2": {
+        "accuracy": 0.29,
+        "macro_f1": 0.188,
+        "class_counts": {
+          "RF": {
+            "gold": 25,
+            "pred": 0
+          },
+          "CG": {
+            "gold": 25,
+            "pred": 15
+          },
+          "PE": {
+            "gold": 25,
+            "pred": 85
+          },
+          "TD": {
+            "gold": 25,
+            "pred": 0
+          },
+          "OTHER": {
+            "gold": 0,
+            "pred": 0
+          }
+        }
+      },
+      "task3": {
+        "history_score": 1.03,
+        "strategy_score": 1.86,
+        "coherence_score": 2.65,
+        "comprehension_score": 2.12,
+        "overall_score": 1.73,
+        "paper_four_dimension_mean": 1.915
+      }
+    }
+  },
+  "clean": {
+    "n": 98,
+    "official": {
+      "count": 98,
+      "has_image_marker": false,
+      "task1": {
+        "IE": {
+          "exact_correct": 8,
+          "semantic_correct": 95,
+          "total": 98,
+          "exact_accuracy": 0.082,
+          "semantic_accuracy": 0.969
+        },
+        "MR": {
+          "exact_correct": 1,
+          "semantic_correct": 45,
+          "total": 98,
+          "exact_accuracy": 0.01,
+          "semantic_accuracy": 0.459
+        },
+        "HC": {
+          "exact_correct": 55,
+          "semantic_correct": 72,
+          "total": 98,
+          "exact_accuracy": 0.561,
+          "semantic_accuracy": 0.735
+        }
+      },
+      "task2": {
+        "accuracy": 0.296,
+        "macro_f1": 0.192,
+        "class_counts": {
+          "RF": {
+            "gold": 25,
+            "pred": 0
+          },
+          "CG": {
+            "gold": 24,
+            "pred": 15
+          },
+          "PE": {
+            "gold": 25,
+            "pred": 83
+          },
+          "TD": {
+            "gold": 24,
+            "pred": 0
+          },
+          "OTHER": {
+            "gold": 0,
+            "pred": 0
+          }
+        }
+      },
+      "task3": {
+        "history_score": 1.030612244897959,
+        "strategy_score": 1.8673469387755102,
+        "coherence_score": 2.642857142857143,
+        "comprehension_score": 2.122448979591837,
+        "overall_score": 1.7244897959183674,
+        "paper_four_dimension_mean": 1.9158163265306123
+      }
+    }
+  },
+  "unseen_qid": {
+    "n": 100,
+    "official": {
+      "count": 100,
+      "has_image_marker": false,
+      "task1": {
+        "IE": {
+          "exact_correct": 8,
+          "semantic_correct": 97,
+          "total": 100,
+          "exact_accuracy": 0.08,
+          "semantic_accuracy": 0.97
+        },
+        "MR": {
+          "exact_correct": 1,
+          "semantic_correct": 45,
+          "total": 100,
+          "exact_accuracy": 0.01,
+          "semantic_accuracy": 0.45
+        },
+        "HC": {
+          "exact_correct": 55,
+          "semantic_correct": 73,
+          "total": 100,
+          "exact_accuracy": 0.55,
+          "semantic_accuracy": 0.73
+        }
+      },
+      "task2": {
+        "accuracy": 0.29,
+        "macro_f1": 0.188,
+        "class_counts": {
+          "RF": {
+            "gold": 25,
+            "pred": 0
+          },
+          "CG": {
+            "gold": 25,
+            "pred": 15
+          },
+          "PE": {
+            "gold": 25,
+            "pred": 85
+          },
+          "TD": {
+            "gold": 25,
+            "pred": 0
+          },
+          "OTHER": {
+            "gold": 0,
+            "pred": 0
+          }
+        }
+      },
+      "task3": {
+        "history_score": 1.03,
+        "strategy_score": 1.86,
+        "coherence_score": 2.65,
+        "comprehension_score": 2.12,
+        "overall_score": 1.73,
+        "paper_four_dimension_mean": 1.915
+      }
+    }
+  }
+}

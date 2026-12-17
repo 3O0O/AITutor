@@ -1,0 +1,121 @@
+{
+  "status": "STOP",
+  "authorization_for_confirmation": false,
+  "wave2_confirmation_executed": false,
+  "expected": 7680,
+  "scored": 7680,
+  "excluded": [
+    116521,
+    116541
+  ],
+  "teach": 116517,
+  "rooms": 512,
+  "choices": {
+    "L": {
+      "cell": "n800/1x16/G4",
+      "comparison": "A-A",
+      "display": "A",
+      "margin": {
+        "exact": "0",
+        "points": 0.0
+      },
+      "score": {
+        "A": {
+          "ci95": [
+            5.614125457875458,
+            22.314560439560438
+          ],
+          "exact": "47459/349440",
+          "points": 13.581444597069597
+        },
+        "B": {
+          "ci95": [
+            0.27239687395937395,
+            15.423710404179154
+          ],
+          "exact": "19207/256256",
+          "points": 7.495239135864136
+        },
+        "C": {
+          "ci95": [
+            -0.8565848214285714,
+            15.52383814102564
+          ],
+          "exact": "33027/465920",
+          "points": 7.088555975274725
+        },
+        "R": {
+          "ci95": [
+            4.105354281135531,
+            20.927627060439562
+          ],
+          "exact": "170873/1397760",
+          "points": 12.224773923992673
+        }
+      },
+      "top": [
+        "A"
+      ]
+    },
+    "P": {
+      "cell": "closed/2x8/D",
+      "comparison": "A-A",
+      "display": "A",
+      "margin": {
+        "exact": "0",
+        "points": 0.0
+      },
+      "score": {
+        "A": {
+          "ci95": [
+            -1.7578125,
+            3.02734375
+          ],
+          "exact": "7/1024",
+          "points": 0.68359375
+        },
+        "B": {
+          "ci95": [
+            -3.90625,
+            1.7578125
+          ],
+          "exact": "-11/1024",
+          "points": -1.07421875
+        },
+        "C": {
+          "ci95": [
+            -3.515625,
+            2.05078125
+          ],
+          "exact": "-7/1024",
+          "points": -0.68359375
+        },
+        "R": {
+          "ci95": [
+            0.0,
+            0.0
+          ],
+          "exact": "0",
+          "points": 0.0
+        }
+      },
+      "top": [
+        "A"
+      ]
+    }
+  },
+  "gates": {
+    "different": false,
+    "malformed": true,
+    "margin_L": false,
+    "margin_P": false,
+    "pool": true,
+    "unique": true,
+    "valid": false
+  },
+  "valid": 0,
+  "N0_H": "351/1024",
+  "N0_M": "11/1024",
+  "source": "stats/scored/report_gate.json",
+  "tables": "stats/scored/discovery.json"
+}

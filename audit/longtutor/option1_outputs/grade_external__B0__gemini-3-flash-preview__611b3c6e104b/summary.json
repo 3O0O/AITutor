@@ -1,0 +1,67 @@
+{
+  "skip_task1": false,
+  "all": {
+    "n": 100,
+    "official": {
+      "count": 100,
+      "has_image_marker": false,
+      "task1": {
+        "IE": {
+          "exact_correct": 21,
+          "semantic_correct": 72,
+          "total": 100,
+          "exact_accuracy": 0.21,
+          "semantic_accuracy": 0.72
+        },
+        "MR": {
+          "exact_correct": 1,
+          "semantic_correct": 15,
+          "total": 100,
+          "exact_accuracy": 0.01,
+          "semantic_accuracy": 0.15
+        },
+        "HC": {
+          "exact_correct": 1,
+          "semantic_correct": 33,
+          "total": 100,
+          "exact_accuracy": 0.01,
+          "semantic_accuracy": 0.33
+        }
+      },
+      "task2": {
+        "accuracy": 0.23,
+        "macro_f1": 0.144,
+        "class_counts": {
+          "RF": {
+            "gold": 25,
+            "pred": 0
+          },
+          "CG": {
+            "gold": 25,
+            "pred": 29
+          },
+          "PE": {
+            "gold": 25,
+            "pred": 71
+          },
+          "TD": {
+            "gold": 25,
+            "pred": 0
+          },
+          "OTHER": {
+            "gold": 0,
+            "pred": 0
+          }
+        }
+      },
+      "task3": {
+        "history_score": 1.06,
+        "strategy_score": 1.7,
+        "coherence_score": 2.5,
+        "comprehension_score": 2.18,
+        "overall_score": 1.6,
+        "paper_four_dimension_mean": 1.86
+      }
+    }
+  }
+}

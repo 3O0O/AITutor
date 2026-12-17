@@ -1,0 +1,16 @@
+{
+  "font_review_bp": 9.0,
+  "venue": "acl_double",
+  "claim": "M2-soft compresses 199-turn history (11x), routes high-purity RF/CG via frozen CART, diagnoses TD/PE via operational breakpoint diff, isolates private verification from public provenance-guarded scaffolding, and enforces zero-oracle repair.",
+  "kind": "diagram",
+  "width_in": 6.29921,
+  "source": "fig1_m2_method.svg",
+  "figure": "fig1_m2_method.pdf",
+  "edges": "edges.csv",
+  "sha256": {
+    "fig1_m2_method.svg": "26721d426253018763d7bdb59633faba4981c7fe7c9e2a00c485292381deb389",
+    "fig1_m2_method.pdf": "df7646da0c62ed4a9829c73981cf9821146c1ee83a7f1f8302f7d29eb0e3ab3e",
+    "edges.csv": "df5f01f928bbfe1cb888fc449500e6b41f629aecba690b5c4c01bb7008c31861",
+    "build_fig1_ccfa.py": "1431ce7a023b881a2260babe3d244e25e59b41c90dccabaf4512dd3f94601a50"
+  }
+}

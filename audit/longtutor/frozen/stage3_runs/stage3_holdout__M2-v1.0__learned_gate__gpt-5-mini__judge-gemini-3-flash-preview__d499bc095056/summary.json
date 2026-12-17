@@ -1,0 +1,154 @@
+{
+  "skip_task1": true,
+  "task1_skipped": true,
+  "all": {
+    "n": 100,
+    "memory_acc": null,
+    "official": {
+      "count": 100,
+      "has_image_marker": false,
+      "task1": null,
+      "task2": {
+        "accuracy": 0.61,
+        "macro_f1": 0.635,
+        "class_counts": {
+          "RF": {
+            "gold": 25,
+            "pred": 16
+          },
+          "CG": {
+            "gold": 25,
+            "pred": 16
+          },
+          "PE": {
+            "gold": 25,
+            "pred": 43
+          },
+          "TD": {
+            "gold": 25,
+            "pred": 25
+          },
+          "OTHER": {
+            "gold": 0,
+            "pred": 0
+          }
+        }
+      },
+      "task3": {
+        "history_score": 3.36,
+        "strategy_score": 3.65,
+        "coherence_score": 3.87,
+        "comprehension_score": 3.64,
+        "overall_score": 3.51,
+        "paper_four_dimension_mean": 3.63
+      }
+    },
+    "routing": {
+      "NEURAL_TD_PE_COMPARE": 68,
+      "CG_BYPASS": 16,
+      "RF_BYPASS": 16
+    },
+    "selected_anchor": 79,
+    "exact_citation_consistency": 100
+  },
+  "clean": {
+    "n": 98,
+    "memory_acc": null,
+    "official": {
+      "count": 98,
+      "has_image_marker": false,
+      "task1": null,
+      "task2": {
+        "accuracy": 0.612,
+        "macro_f1": 0.637,
+        "class_counts": {
+          "RF": {
+            "gold": 25,
+            "pred": 16
+          },
+          "CG": {
+            "gold": 24,
+            "pred": 15
+          },
+          "PE": {
+            "gold": 25,
+            "pred": 42
+          },
+          "TD": {
+            "gold": 24,
+            "pred": 25
+          },
+          "OTHER": {
+            "gold": 0,
+            "pred": 0
+          }
+        }
+      },
+      "task3": {
+        "history_score": 3.3877551020408165,
+        "strategy_score": 3.673469387755102,
+        "coherence_score": 3.86734693877551,
+        "comprehension_score": 3.642857142857143,
+        "overall_score": 3.520408163265306,
+        "paper_four_dimension_mean": 3.642857142857143
+      }
+    },
+    "routing": {
+      "NEURAL_TD_PE_COMPARE": 67,
+      "CG_BYPASS": 15,
+      "RF_BYPASS": 16
+    },
+    "selected_anchor": 78,
+    "exact_citation_consistency": 98
+  },
+  "unseen_qid": {
+    "n": 100,
+    "memory_acc": null,
+    "official": {
+      "count": 100,
+      "has_image_marker": false,
+      "task1": null,
+      "task2": {
+        "accuracy": 0.61,
+        "macro_f1": 0.635,
+        "class_counts": {
+          "RF": {
+            "gold": 25,
+            "pred": 16
+          },
+          "CG": {
+            "gold": 25,
+            "pred": 16
+          },
+          "PE": {
+            "gold": 25,
+            "pred": 43
+          },
+          "TD": {
+            "gold": 25,
+            "pred": 25
+          },
+          "OTHER": {
+            "gold": 0,
+            "pred": 0
+          }
+        }
+      },
+      "task3": {
+        "history_score": 3.36,
+        "strategy_score": 3.65,
+        "coherence_score": 3.87,
+        "comprehension_score": 3.64,
+        "overall_score": 3.51,
+        "paper_four_dimension_mean": 3.63
+      }
+    },
+    "routing": {
+      "NEURAL_TD_PE_COMPARE": 68,
+      "CG_BYPASS": 16,
+      "RF_BYPASS": 16
+    },
+    "selected_anchor": 79,
+    "exact_citation_consistency": 100
+  }
+}

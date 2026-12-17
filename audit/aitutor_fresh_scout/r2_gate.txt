@@ -1,0 +1,10 @@
+quant ref students/plans 233 526 wrong pool size min 9.0 bad evidence 0
+wrong n 859 51 91 unadj H-L pp 8.46 22.82 9.29 adjusted AI-human + cluster interval [-13.12 -21.54  -3.67]
+correct n 859 51 91 unadj H-L pp 5.08 1.59 3.68 adjusted AI-human + cluster interval [ 4.06 -7.59 12.98]
+skill n 836 50 91 unadj H-L pp 10.55 13.83 10.42 adjusted AI-human + cluster interval [-2.35 -5.36  2.38]
+go False stop False
+verbal ref students/plans 122 274 wrong pool size min 12.0 bad evidence 0
+wrong n 895 67 99 unadj H-L pp -5.2 1.13 -13.07 adjusted AI-human + cluster interval [ -9.44 -17.94  -0.54]
+correct n 895 67 99 unadj H-L pp 2.45 13.68 -6.68 adjusted AI-human + cluster interval [-11.98 -21.16  -2.75]
+skill n 892 67 99 unadj H-L pp 2.42 0.54 -2.16 adjusted AI-human + cluster interval [-0.54 -3.78  2.42]
+go False stop True

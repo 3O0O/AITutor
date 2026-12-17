@@ -1,0 +1,18 @@
+{
+ "CA": 0,
+ "blind_pairs": 96,
+ "checkpoints": 924,
+ "decision": "STOP_SCALING",
+ "dialogues": 768,
+ "draws": 12288,
+ "greedy": 38,
+ "groups": 26,
+ "lt": 288,
+ "mtb": 960,
+ "native_regrades": 12288,
+ "passed": true,
+ "prior_job": "115647",
+ "release_breaches": 0,
+ "results_sha256": "4a491e282233fbdd007001448fccf61d126fec36ff32a2c43e7e352289ae5eaf",
+ "work_breaches": 0
+}

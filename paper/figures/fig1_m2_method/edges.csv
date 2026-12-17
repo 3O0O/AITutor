@@ -1,0 +1,17 @@
+node_or_edge_id,label,paper_ref,code_or_spec_ref,kind,source_id,target_id,stage
+N0,Input (Wrong Q [2189] + 199-Turn History),Methods Sec. 3.1 (Problem Formulation),audit/longtutor/scripts/run_stage3_longtutor.py:load_items,node,,,inference
+N1,1. Distill (KC Stats + Top-5 Anchors),Methods Sec. 3.2 (Evidence Distillation),audit/longtutor/scripts/run_m2_dev30.py:extract_m2_symbolic_evidence,node,,,inference
+N2,2. Gate (Frozen CART S2-LearnedGate),Methods Sec. 3.3 (Learned Symbolic Gating),audit/longtutor/scripts/stage3_gate.py:route;learned_gate_priors,node,,,offline_fit+inference
+N3,3. M2-Diag (Soft 4-Way Op Breakpoint),Methods Sec. 3.4 (Operational Breakpoint Diagnosis),audit/longtutor/scripts/run_stage3_longtutor.py:diag_messages;validate_m2_diag,node,,,inference
+N4,4. M2-Teach (Private Verify | Public Reply),Methods Sec. 3.5 (Private Verification & Provenance Firewall),audit/longtutor/scripts/run_stage3_longtutor.py:teach_messages;run_m2_dev30.py:TEACH_SYSTEM,node,,,inference
+N5,5. Verifier (Zero-Oracle Rules),Methods Sec. 3.6 (Deterministic Verifier & Self-Repair),audit/longtutor/scripts/run_stage3_longtutor.py:validate_m2_teach;run_stage3_longtutor_hub_gpu.py:local_call,node,,,inference_repair
+N6,Output (Verified Diagnosis + Socratic Reply),Methods Sec. 3.6 (Verified Tutoring Output),audit/longtutor/scripts/run_stage3_longtutor.py:produce_item,node,,,inference
+E1,Raw episode + 199-turn outcome log,Methods Sec. 3.1->3.2,audit/longtutor/scripts/run_stage3_longtutor.py:prepare_evidence,edge,N0,N1,inference
+E2,3-dim KC trajectory + ranked anchors,Methods Sec. 3.2->3.3,audit/longtutor/scripts/stage3_gate.py:_evidence_vector,edge,N1,N2,inference
+E3,Fast Bypass RF/CG (32% · skips M2-Diag),Methods Sec. 3.3->3.5,audit/longtutor/scripts/stage3_gate.py:_qualified_bypass;run_stage3_longtutor.py:symbolic_diagnosis,edge,N2,N4,inference
+E4,Ambiguous 68% + frozen tree leaf priors,Methods Sec. 3.3->3.4,audit/longtutor/scripts/stage3_gate.py:learned_gate_priors,edge,N2,N3,inference
+E5,Diagnosis + pinned anchor + op diff,Methods Sec. 3.4->3.5,audit/longtutor/scripts/run_stage3_longtutor.py:permitted_anchors;teach_messages,edge,N3,N4,inference
+E6,Candidate JSON (private + public content),Methods Sec. 3.5->3.6,audit/longtutor/scripts/run_stage3_longtutor.py:validate_m2_teach,edge,N4,N5,inference
+E7,PASS (100% exact provenance consistency),Methods Sec. 3.6,audit/longtutor/scripts/run_stage3_longtutor_hub_gpu.py:run_generation,edge,N5,N6,inference
+E8a,FAIL: Allowed-QID repair feedback to M2-Teach,Methods Sec. 3.6 (Zero-Oracle Self-Repair),audit/longtutor/scripts/run_stage3_longtutor_hub_gpu.py:validation_feedback;local_call,edge,N5,N4,inference_repair
+E8b,FAIL: Schema/anchor repair feedback to M2-Diag,Methods Sec. 3.6 (Zero-Oracle Self-Repair),audit/longtutor/scripts/run_stage3_longtutor_hub_gpu.py:validation_feedback;local_call,edge,N5,N3,inference_repair

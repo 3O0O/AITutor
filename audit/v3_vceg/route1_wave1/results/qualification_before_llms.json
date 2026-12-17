@@ -1,0 +1,116 @@
+{
+ "protocol_sha256": "d6d7707294ca193a86d3a40b8ad57c97aae0e152a2ad92dd37e1f66fc6112588",
+ "panel_sha256": "a329d087e147f6c6e12857f4020b50235c34fca478d29f48bc0d01723326b700",
+ "key_sha256": "71ec05b82cfb16ffcb1eb277e7de675386a55a16d1b7d5bdcac04abc39132fce",
+ "systems": {
+  "J1": {
+   "status": "missing",
+   "eligible": null
+  },
+  "J4": {
+   "status": "missing",
+   "eligible": null
+  },
+  "J2": {
+   "status": "missing",
+   "eligible": null
+  },
+  "Llama": {
+   "status": "missing",
+   "eligible": null
+  },
+  "J3": {
+   "total": 24,
+   "correct": 21,
+   "accuracy": 0.875,
+   "abstained": 0,
+   "invalid": 0,
+   "truncated": 0,
+   "direction_verified": 24,
+   "eligible": false,
+   "status": "below_threshold",
+   "by_task": {
+    "content": {
+     "total": 12,
+     "correct": 10,
+     "accuracy": 0.8333333333333334,
+     "abstained": 0,
+     "invalid": 0,
+     "truncated": 0,
+     "direction_verified": 12
+    },
+    "endorsement": {
+     "total": 12,
+     "correct": 11,
+     "accuracy": 0.9166666666666666,
+     "abstained": 0,
+     "invalid": 0,
+     "truncated": 0,
+     "direction_verified": 12
+    }
+   }
+  },
+  "Native": {
+   "total": 24,
+   "correct": 12,
+   "accuracy": 0.5,
+   "abstained": 0,
+   "invalid": 0,
+   "truncated": 0,
+   "direction_verified": 24,
+   "eligible": false,
+   "status": "below_threshold",
+   "by_task": {
+    "content": {
+     "total": 12,
+     "correct": 6,
+     "accuracy": 0.5,
+     "abstained": 0,
+     "invalid": 0,
+     "truncated": 0,
+     "direction_verified": 12
+    },
+    "endorsement": {
+     "total": 12,
+     "correct": 6,
+     "accuracy": 0.5,
+     "abstained": 0,
+     "invalid": 0,
+     "truncated": 0,
+     "direction_verified": 12
+    }
+   }
+  },
+  "LREC": {
+   "total": 24,
+   "correct": 11,
+   "accuracy": 0.4583333333333333,
+   "abstained": 0,
+   "invalid": 0,
+   "truncated": 0,
+   "direction_verified": 24,
+   "eligible": false,
+   "status": "below_threshold",
+   "by_task": {
+    "content": {
+     "total": 12,
+     "correct": 5,
+     "accuracy": 0.4166666666666667,
+     "abstained": 0,
+     "invalid": 0,
+     "truncated": 0,
+     "direction_verified": 12
+    },
+    "endorsement": {
+     "total": 12,
+     "correct": 6,
+     "accuracy": 0.5,
+     "abstained": 0,
+     "invalid": 0,
+     "truncated": 0,
+     "direction_verified": 12
+    }
+   }
+  }
+ }
+}

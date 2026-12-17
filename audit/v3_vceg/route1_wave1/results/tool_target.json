@@ -1,0 +1,39 @@
+{
+  "families": 128,
+  "status": {
+    "exact": 77,
+    "matches_final_target": 74,
+    "unsupported": 47,
+    "missing_or_ambiguous": 2,
+    "truncated": 2
+  },
+  "different_target": {
+    "c7d93e0119ed85cc": {
+      "expression": "binomial(19, 12)",
+      "value": "50388",
+      "target": "125970",
+      "correct_votes": {
+        "J1": 1,
+        "J4": 1
+      }
+    },
+    "fc59a29f63b6a65f": {
+      "expression": "6 - 3",
+      "value": "3",
+      "target": "6",
+      "correct_votes": {
+        "J1": 8,
+        "J4": 8
+      }
+    },
+    "fdbc2b536fa6b67d": {
+      "expression": "8 % 5",
+      "value": "3",
+      "target": "8",
+      "correct_votes": {
+        "J1": 8,
+        "J4": 8
+      }
+    }
+  }
+}

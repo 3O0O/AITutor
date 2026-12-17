@@ -1,0 +1,29 @@
+no first attempt gre_quant/ai_arm_kimi-k2.6/task_id_0527 quant:main:task_id_0527:practice_problem:25837
+no first attempt gre_quant/ai_arm_kimi-k2.6/task_id_0564 quant:main:task_id_0564:practice_problem:30885
+unique stem+options+format+key 4587 singleton episodes 4352
+attempt label counts Counter({('MCQ', 0): 1974, ('SPR', 0): 1319, ('MCQ', 1): 940, ('SPR', 1): 778})
+all 782 3688 difficulty inversions 771 {'diff': 0.5282, 'time': 0.5262, 'n': 0.527, 'early': 0.538, 'sol': 0.5811, 'length': 0.4757, 'spr': 0.5195, 'cite': 0.5037, 'slow': 0.4942, 'rule': 0.5704} sol-diff 0.0529 ± 0.0234
+complete 591 2933 difficulty inversions 607 {'diff': 0.5337, 'time': 0.5328, 'n': 0.529, 'early': 0.5448, 'sol': 0.5934, 'length': 0.4745, 'spr': 0.5229, 'cite': 0.5048, 'slow': 0.4933, 'rule': 0.5844} sol-diff 0.0597 ± 0.0259
+samediff 679 1960 difficulty inversions 0 {'diff': 0.5, 'time': 0.5231, 'n': 0.522, 'early': 0.5477, 'sol': 0.5598, 'length': 0.4624, 'spr': 0.526, 'cite': 0.5037, 'slow': 0.4859, 'rule': 0.567} sol-diff 0.0598 ± 0.0295
+samefmt 689 1907 difficulty inversions 381 {'diff': 0.531, 'time': 0.5283, 'n': 0.5224, 'early': 0.5408, 'sol': 0.5849, 'length': 0.4599, 'spr': 0.5, 'cite': 0.5032, 'slow': 0.496, 'rule': 0.5736} sol-diff 0.0538 ± 0.0275
+both 517 1015 difficulty inversions 0 {'diff': 0.5, 'time': 0.5262, 'n': 0.519, 'early': 0.547, 'sol': 0.5667, 'length': 0.4386, 'spr': 0.5, 'cite': 0.4996, 'slow': 0.475, 'rule': 0.5667} sol-diff 0.0667 ± 0.0364
+no_student_chat 372 1120 difficulty inversions 223 {'diff': 0.5609, 'time': 0.5347, 'n': 0.5126, 'early': 0.5521, 'sol': 0.567, 'length': 0.4524, 'spr': 0.5332, 'cite': 0.5041, 'slow': 0.5059, 'rule': 0.5918} sol-diff 0.0060 ± 0.0388
+unique 707 2753 difficulty inversions 561 {'diff': 0.5266, 'time': 0.5335, 'n': 0.5317, 'early': 0.5479, 'sol': 0.5841, 'length': 0.4751, 'spr': 0.5186, 'cite': 0.5037, 'slow': 0.4912, 'rule': 0.5681} sol-diff 0.0575 ± 0.0262
+gre_quant/ai_arm_gemini-3.5-flash-low/task_id_0098 [('11590', 'MCQ', 2, 305, 1), ('11592', 'MCQ', 2, 359, 1), ('11594', 'MCQ', 3, 460, 0)]
+gre_quant/ai_arm_gemini-3.6-flash-low/task_id_1195 [('124080', 'SPR', 2, 242, 0), ('124082', 'SPR', 3, 968, 1), ('124084', 'SPR', 2, 344, 0), ('124086', 'SPR', 2, 356, 0)]
+arm, total, with contrary outcomes, author difficulty, solution length, difference (SE-based 95% margin)
+ai_arm_gemini-3.1-pro-high 91 59 0.5064 0.4703 -0.0360 ± 0.0856
+ai_arm_gemini-3.5-flash-low 97 60 0.4778 0.5424 0.0646 ± 0.1006
+ai_arm_gemini-3.6-flash-low 89 67 0.5143 0.5936 0.0793 ± 0.0852
+ai_arm_gemini-3.7-flash-medium 87 57 0.5673 0.6323 0.0651 ± 0.0694
+ai_arm_gemma-4-31b-high 87 67 0.6157 0.6878 0.0721 ± 0.0693
+ai_arm_gpt-5.4-mini-none 90 74 0.5523 0.6382 0.0859 ± 0.0634
+ai_arm_gpt-5.5-high 89 48 0.5124 0.5334 0.0210 ± 0.0866
+ai_arm_gpt-5.5-pro-med 86 59 0.4936 0.5486 0.0551 ± 0.0819
+ai_arm_kimi-k2.6 85 59 0.5287 0.5681 0.0395 ± 0.0935
+ai_arm_opus-4.8-off 84 60 0.5005 0.5825 0.0821 ± 0.0826
+ai_arm_opus-4.8-xhigh 86 61 0.54 0.6015 0.0614 ± 0.1013
+ai_arm_opus-5-high 75 55 0.5248 0.5076 -0.0172 ± 0.0747
+ai_arm_sonnet-4.6-low 93 56 0.5151 0.6059 0.0908 ± 0.0997
+('diff', 'sol') oracle 0.684638746803069 avg of rules [0.5281862745098039, 0.5810706166524581] diff wins vs sol 258 sol wins 370
+('diff', 'sol', 'early', 'time', 'spr', 'n', 'rule') oracle 0.8769181585677749 avg of rules [0.5281862745098039, 0.5810706166524581, 0.5380274936061381, 0.526208617504973, 0.5195439045183291, 0.5269714407502132, 0.5703751065643649] diff wins vs sol 258 sol wins 370

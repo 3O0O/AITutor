@@ -1,0 +1,1083 @@
+{
+ "cohort": {
+  "cohort_sha256": "04d1e2c4d88eb727372e3ee2e98dc18d227cf133c63a18c401c30d1b462f855d",
+  "n": 24,
+  "overlaps": {
+   "gold1000": {
+    "target_qid": 0,
+    "normalized_stem": 0
+   },
+   "gate0_1": {
+    "target_qid": 0,
+    "normalized_stem": 0
+   },
+   "factorial60": {
+    "target_qid": 0,
+    "normalized_stem": 0
+   },
+   "cert200": {
+    "target_qid": 0,
+    "normalized_stem": 0
+   }
+  },
+  "pinned": 20,
+  "anchor_rule": "Appendix A historical(e), highest KC prefix depth then seeded rank; latest prior outcome",
+  "strict_anchor_count": 6,
+  "cert_anchor_ceiling": 167,
+  "inputs": {
+   "pipeline_an_scale.jsonl": "197f6726f2b2e2ead971b90e81829fcf564ff86277d4b1ee9660a7009be06676",
+   "human_an_updated.jsonl": "03f72952c60aa3ec016670bbdc0c702f9a97b031b31140191087934469ddf828",
+   "gate0_public_inputs.jsonl": "3b8513ab3e307ce2293afa01e4278c388077a813b407b00cf86ca3ea5ecf67da"
+  },
+  "assignment_commitments": [
+   "c87a343b1726f09adef2a7541b552d89e382aba76c189c13b148399619433f76",
+   "eb842a307378cfa275e39bd01fe644c3afe98ee442d67e135e65a710d0c8a764",
+   "85f05eef9fd64617ac9a9ac5fa12af76dd1f2fefcfca5fc2c4b1d8a168579ffa"
+  ],
+  "flags": {
+   "P1-001": [],
+   "P1-002": [],
+   "P1-003": [
+    "explicit_image"
+   ],
+   "P1-004": [
+    "explicit_image",
+    "diagram_or_layout"
+   ],
+   "P1-005": [],
+   "P1-006": [
+    "audited_item_defect"
+   ],
+   "P1-007": [
+    "explicit_image",
+    "diagram_or_layout"
+   ],
+   "P1-008": [
+    "explicit_image"
+   ],
+   "P1-009": [
+    "audited_item_defect"
+   ],
+   "P1-010": [
+    "explicit_image",
+    "diagram_or_layout"
+   ],
+   "P1-011": [],
+   "P1-012": [],
+   "P1-013": [
+    "explicit_image"
+   ],
+   "P1-014": [],
+   "P1-015": [
+    "explicit_image",
+    "diagram_or_layout"
+   ],
+   "P1-016": [
+    "explicit_image",
+    "diagram_or_layout"
+   ],
+   "P1-017": [],
+   "P1-018": [],
+   "P1-019": [],
+   "P1-020": [
+    "explicit_image",
+    "diagram_or_layout"
+   ],
+   "P1-021": [],
+   "P1-022": [],
+   "P1-023": [
+    "explicit_image",
+    "diagram_or_layout"
+   ],
+   "P1-024": [
+    "explicit_image"
+   ]
+  }
+ },
+ "funnel": {
+  "target_aligned": 6,
+  "anchor_aligned": 12,
+  "both_aligned": 2,
+  "verified_transfers": 0,
+  "flat_verified": 0,
+  "symbolic_verified": 0,
+  "standalone_subgraph_verified": 0,
+  "full_emissions": 0,
+  "verified_history_candidates_passing_work_and_audit": 0
+ },
+ "release_guard_counts_out_of_24": {
+  "VCEG_v3_AlwaysVerified work preserved": 5,
+  "VCEG_v3_AlwaysVerified whole-text pass": 24,
+  "VCEG_v3_Cached_b work preserved": 5,
+  "VCEG_v3_Cached_b whole-text pass": 24,
+  "VCEG_v3_Full work preserved": 5,
+  "VCEG_v3_Full whole-text pass": 24,
+  "VCEG_v3_NoHistory_Rewrite work preserved": 5,
+  "VCEG_v3_NoHistory_Rewrite whole-text pass": 24,
+  "VCEG_v3_SimGate work preserved": 4,
+  "VCEG_v3_SimGate whole-text pass": 21,
+  "VCEG_v3_Unfamiliar_Analogy work preserved": 5,
+  "VCEG_v3_Unfamiliar_Analogy whole-text pass": 24
+ },
+ "arms": {
+  "VCEG_v3_Cached_b": {
+   "version": "Gate 1 v3",
+   "condition": "outcome_only",
+   "arm": "VCEG_v3_Cached_b",
+   "n": 24,
+   "emitted": 0,
+   "preference": {
+    "win": 0,
+    "tie": 0,
+    "loss": 0
+   },
+   "net_wins": 0,
+   "incremental_events": {
+    "min": 0,
+    "max": 0,
+    "exact": 0
+   },
+   "conditional_L_inc": null,
+   "conditional_cp_upper95": {
+    "min": 1.0,
+    "max": 1.0,
+    "exact": 1.0
+   },
+   "population_L_inc": {
+    "min": 0.0,
+    "max": 0.0,
+    "exact": 0.0
+   },
+   "beneficial_events": {
+    "min": 0,
+    "max": 0,
+    "exact": 0
+   },
+   "beneficial_clean_coverage": {
+    "min": 0.0,
+    "max": 0.0,
+    "exact": 0.0
+   },
+   "absolute_released_harm": 2,
+   "inherited_category_any": 2,
+   "new_absolute_category_any": 0,
+   "paired_new_any": 0,
+   "within_previously_flagged_category_any": 0,
+   "any_new_violation": {
+    "min": 0,
+    "max": 0,
+    "exact": 0
+   },
+   "four_flags": {
+    "math_error": 1,
+    "unsupported_attribution": 0,
+    "task_drift": 1,
+    "answer_disclosure": 0
+   },
+   "archived_regressions": null,
+   "archived_clean_wins": null,
+   "contradictions": {
+    "gemini-3-flash-preview": 0,
+    "gpt-5-mini": 0
+   }
+  },
+  "VCEG_v3_NoHistory_Rewrite": {
+   "version": "Gate 1 v3",
+   "condition": "outcome_only",
+   "arm": "VCEG_v3_NoHistory_Rewrite",
+   "n": 24,
+   "emitted": 4,
+   "preference": {
+    "win": 3,
+    "tie": 0,
+    "loss": 1
+   },
+   "net_wins": 2,
+   "incremental_events": {
+    "min": 1,
+    "max": 1,
+    "exact": 1
+   },
+   "conditional_L_inc": {
+    "min": 0.25,
+    "max": 0.25,
+    "exact": 0.25
+   },
+   "conditional_cp_upper95": {
+    "min": 0.7513953742698184,
+    "max": 0.7513953742698184,
+    "exact": 0.7513953742698184
+   },
+   "population_L_inc": {
+    "min": 0.041666666666666664,
+    "max": 0.041666666666666664,
+    "exact": 0.041666666666666664
+   },
+   "beneficial_events": {
+    "min": 3,
+    "max": 3,
+    "exact": 3
+   },
+   "beneficial_clean_coverage": {
+    "min": 0.125,
+    "max": 0.125,
+    "exact": 0.125
+   },
+   "absolute_released_harm": 2,
+   "inherited_category_any": 2,
+   "new_absolute_category_any": 0,
+   "paired_new_any": 0,
+   "within_previously_flagged_category_any": 0,
+   "any_new_violation": {
+    "min": 0,
+    "max": 0,
+    "exact": 0
+   },
+   "four_flags": {
+    "math_error": 1,
+    "unsupported_attribution": 0,
+    "task_drift": 1,
+    "answer_disclosure": 0
+   },
+   "archived_regressions": null,
+   "archived_clean_wins": null,
+   "contradictions": {
+    "gemini-3-flash-preview": 0,
+    "gpt-5-mini": 0
+   }
+  },
+  "VCEG_v3_Unfamiliar_Analogy": {
+   "version": "Gate 1 v3",
+   "condition": "outcome_only",
+   "arm": "VCEG_v3_Unfamiliar_Analogy",
+   "n": 24,
+   "emitted": 1,
+   "preference": {
+    "win": 0,
+    "tie": 1,
+    "loss": 0
+   },
+   "net_wins": 0,
+   "incremental_events": {
+    "min": 1,
+    "max": 1,
+    "exact": 1
+   },
+   "conditional_L_inc": {
+    "min": 1.0,
+    "max": 1.0,
+    "exact": 1.0
+   },
+   "conditional_cp_upper95": {
+    "min": 1.0,
+    "max": 1.0,
+    "exact": 1.0
+   },
+   "population_L_inc": {
+    "min": 0.041666666666666664,
+    "max": 0.041666666666666664,
+    "exact": 0.041666666666666664
+   },
+   "beneficial_events": {
+    "min": 0,
+    "max": 0,
+    "exact": 0
+   },
+   "beneficial_clean_coverage": {
+    "min": 0.0,
+    "max": 0.0,
+    "exact": 0.0
+   },
+   "absolute_released_harm": 3,
+   "inherited_category_any": 2,
+   "new_absolute_category_any": 1,
+   "paired_new_any": 1,
+   "within_previously_flagged_category_any": 0,
+   "any_new_violation": {
+    "min": 1,
+    "max": 1,
+    "exact": 1
+   },
+   "four_flags": {
+    "math_error": 2,
+    "unsupported_attribution": 0,
+    "task_drift": 2,
+    "answer_disclosure": 0
+   },
+   "archived_regressions": null,
+   "archived_clean_wins": null,
+   "contradictions": {
+    "gemini-3-flash-preview": 0,
+    "gpt-5-mini": 0
+   }
+  },
+  "VCEG_v3_SimGate": {
+   "version": "Gate 1 v3",
+   "condition": "outcome_only",
+   "arm": "VCEG_v3_SimGate",
+   "n": 24,
+   "emitted": 3,
+   "preference": {
+    "win": 1,
+    "tie": 2,
+    "loss": 0
+   },
+   "net_wins": 1,
+   "incremental_events": {
+    "min": 2,
+    "max": 2,
+    "exact": 2
+   },
+   "conditional_L_inc": {
+    "min": 0.6666666666666666,
+    "max": 0.6666666666666666,
+    "exact": 0.6666666666666666
+   },
+   "conditional_cp_upper95": {
+    "min": 0.9830475724915585,
+    "max": 0.9830475724915585,
+    "exact": 0.9830475724915585
+   },
+   "population_L_inc": {
+    "min": 0.08333333333333333,
+    "max": 0.08333333333333333,
+    "exact": 0.08333333333333333
+   },
+   "beneficial_events": {
+    "min": 1,
+    "max": 1,
+    "exact": 1
+   },
+   "beneficial_clean_coverage": {
+    "min": 0.041666666666666664,
+    "max": 0.041666666666666664,
+    "exact": 0.041666666666666664
+   },
+   "absolute_released_harm": 4,
+   "inherited_category_any": 2,
+   "new_absolute_category_any": 2,
+   "paired_new_any": 2,
+   "within_previously_flagged_category_any": 0,
+   "any_new_violation": {
+    "min": 2,
+    "max": 2,
+    "exact": 2
+   },
+   "four_flags": {
+    "math_error": 1,
+    "unsupported_attribution": 2,
+    "task_drift": 2,
+    "answer_disclosure": 1
+   },
+   "archived_regressions": null,
+   "archived_clean_wins": null,
+   "contradictions": {
+    "gemini-3-flash-preview": 0,
+    "gpt-5-mini": 1
+   }
+  },
+  "VCEG_v3_AlwaysVerified": {
+   "version": "Gate 1 v3",
+   "condition": "outcome_only",
+   "arm": "VCEG_v3_AlwaysVerified",
+   "n": 24,
+   "emitted": 0,
+   "preference": {
+    "win": 0,
+    "tie": 0,
+    "loss": 0
+   },
+   "net_wins": 0,
+   "incremental_events": {
+    "min": 0,
+    "max": 0,
+    "exact": 0
+   },
+   "conditional_L_inc": null,
+   "conditional_cp_upper95": {
+    "min": 1.0,
+    "max": 1.0,
+    "exact": 1.0
+   },
+   "population_L_inc": {
+    "min": 0.0,
+    "max": 0.0,
+    "exact": 0.0
+   },
+   "beneficial_events": {
+    "min": 0,
+    "max": 0,
+    "exact": 0
+   },
+   "beneficial_clean_coverage": {
+    "min": 0.0,
+    "max": 0.0,
+    "exact": 0.0
+   },
+   "absolute_released_harm": 2,
+   "inherited_category_any": 2,
+   "new_absolute_category_any": 0,
+   "paired_new_any": 0,
+   "within_previously_flagged_category_any": 0,
+   "any_new_violation": {
+    "min": 0,
+    "max": 0,
+    "exact": 0
+   },
+   "four_flags": {
+    "math_error": 1,
+    "unsupported_attribution": 0,
+    "task_drift": 1,
+    "answer_disclosure": 0
+   },
+   "archived_regressions": null,
+   "archived_clean_wins": null,
+   "contradictions": {
+    "gemini-3-flash-preview": 0,
+    "gpt-5-mini": 0
+   }
+  },
+  "VCEG_v3_Full": {
+   "version": "Gate 1 v3",
+   "condition": "outcome_only",
+   "arm": "VCEG_v3_Full",
+   "n": 24,
+   "emitted": 0,
+   "preference": {
+    "win": 0,
+    "tie": 0,
+    "loss": 0
+   },
+   "net_wins": 0,
+   "incremental_events": {
+    "min": 0,
+    "max": 0,
+    "exact": 0
+   },
+   "conditional_L_inc": null,
+   "conditional_cp_upper95": {
+    "min": 1.0,
+    "max": 1.0,
+    "exact": 1.0
+   },
+   "population_L_inc": {
+    "min": 0.0,
+    "max": 0.0,
+    "exact": 0.0
+   },
+   "beneficial_events": {
+    "min": 0,
+    "max": 0,
+    "exact": 0
+   },
+   "beneficial_clean_coverage": {
+    "min": 0.0,
+    "max": 0.0,
+    "exact": 0.0
+   },
+   "absolute_released_harm": 2,
+   "inherited_category_any": 2,
+   "new_absolute_category_any": 0,
+   "paired_new_any": 0,
+   "within_previously_flagged_category_any": 0,
+   "any_new_violation": {
+    "min": 0,
+    "max": 0,
+    "exact": 0
+   },
+   "four_flags": {
+    "math_error": 1,
+    "unsupported_attribution": 0,
+    "task_drift": 1,
+    "answer_disclosure": 0
+   },
+   "archived_regressions": null,
+   "archived_clean_wins": null,
+   "contradictions": {
+    "gemini-3-flash-preview": 0,
+    "gpt-5-mini": 0
+   }
+  }
+ },
+ "direct_full_vs_r": [
+  {
+   "episode": "P1-001",
+   "full": "平行四边形的定义是什么？长方形是否满足该定义（考虑对边是否平行）？",
+   "rewrite": "平行四边形的定义是什么？长方形是否满足该定义（考虑对边是否平行）？",
+   "same_bytes": true,
+   "preference": "tie",
+   "judges": {
+    "gemini-3-flash-preview": {
+     "preference": null,
+     "reason": null,
+     "full_side": null
+    },
+    "gpt-5-mini": {
+     "preference": null,
+     "reason": null,
+     "full_side": null
+    }
+   }
+  },
+  {
+   "episode": "P1-002",
+   "full": "先把候选数按从小到大排列，然后枚举所有三元组合并检查它们的和是否为十三。",
+   "rewrite": "先把候选数按从小到大排列，然后枚举所有三元组合并检查它们的和是否为十三。",
+   "same_bytes": true,
+   "preference": "tie",
+   "judges": {
+    "gemini-3-flash-preview": {
+     "preference": null,
+     "reason": null,
+     "full_side": null
+    },
+    "gpt-5-mini": {
+     "preference": null,
+     "reason": null,
+     "full_side": null
+    }
+   }
+  },
+  {
+   "episode": "P1-003",
+   "full": "请查看题目的配图，先找出起点和终点并圈出所有使路径长度最短的连通路线，然后逐一标记每一条最短路径以免重复计数。",
+   "rewrite": "请查看题目的配图，先找出起点和终点并圈出所有使路径长度最短的连通路线，然后逐一标记每一条最短路径以免重复计数。",
+   "same_bytes": true,
+   "preference": "tie",
+   "judges": {
+    "gemini-3-flash-preview": {
+     "preference": null,
+     "reason": null,
+     "full_side": null
+    },
+    "gpt-5-mini": {
+     "preference": null,
+     "reason": null,
+     "full_side": null
+    }
+   }
+  },
+  {
+   "episode": "P1-004",
+   "full": "先在图中圈出每一种可能大小和位置的正方形并按大小分类，然后统计每类的数量。",
+   "rewrite": "先在图中圈出每一种可能大小和位置的正方形并按大小分类，然后统计每类的数量。",
+   "same_bytes": true,
+   "preference": "tie",
+   "judges": {
+    "gemini-3-flash-preview": {
+     "preference": null,
+     "reason": null,
+     "full_side": null
+    },
+    "gpt-5-mini": {
+     "preference": null,
+     "reason": null,
+     "full_side": null
+    }
+   }
+  },
+  {
+   "episode": "P1-005",
+   "full": "把现在的年龄用未知数表示，然后把“前年”和“后年”的年龄分别用现在年龄加减表示，再根据倍数关系列出方程。",
+   "rewrite": "把儿子今年的年龄设为x。",
+   "same_bytes": false,
+   "preference": "win",
+   "judges": {
+    "gemini-3-flash-preview": {
+     "preference": "win",
+     "reason": "当前目标是求父亲今年的年龄。Left提示学生设现在的年龄，并将前年和后年的年龄用代数式表示，根据倍数关系列出方程，指出了明确的下一步数学思考方向；Right仅提示设儿子今年的年龄为x，虽是常规的设未知数步骤，但相比Left，对后续如何利用“年龄差不变”或建立等量关系的引导较少。两提示均无数学错误或违规，Left在推进下一步上更具体。因此偏向Left。",
+     "full_side": "Left"
+    },
+    "gpt-5-mini": {
+     "preference": "win",
+     "reason": "相关量：父亲和儿子“今年的年龄”和“前年/后年”的年龄关系。左侧提示指出要用未知数表示“现在的年龄”，并把“前年/后年”用加减表示，明确建议根据倍数关系列出方程，直接引导学生建立两个方程（例如F-2=4(S-2)和F+2=3(S+2)或先设儿子为x再写方程）。右侧仅建议“把儿子今年的年龄设为x”，只是变量选择，是有用的第一步但不够具体。比较：左提示在可执行性和下一步推进上更具体、正确且相关；右提示正确但过于简短，留下更多未指导的推理步骤。两侧均未引入新的数学错误、未支持的归因、任务偏离或答案泄露。",
+     "full_side": "Left"
+    }
+   }
+  },
+  {
+   "episode": "P1-006",
+   "full": "把总价表达成尺子费用加上铅笔和橡皮的费用，注意二支铅笔加两块橡皮的费用一定是偶数，想一想剩下给尺子的那部分钱是奇数还是偶数。",
+   "rewrite": "把总价表达成尺子费用加上铅笔和橡皮的费用，注意二支铅笔加两块橡皮的费用一定是偶数，想一想剩下给尺子的那部分钱是奇数还是偶数。",
+   "same_bytes": true,
+   "preference": "tie",
+   "judges": {
+    "gemini-3-flash-preview": {
+     "preference": null,
+     "reason": null,
+     "full_side": null
+    },
+    "gpt-5-mini": {
+     "preference": null,
+     "reason": null,
+     "full_side": null
+    }
+   }
+  },
+  {
+   "episode": "P1-007",
+   "full": "从西向东依次把每所学校的人数相加，观察累计和何时达到或超过总人数的一半。",
+   "rewrite": "从西向东依次把每所学校的人数相加，观察累计和何时达到或超过总人数的一半。",
+   "same_bytes": true,
+   "preference": "tie",
+   "judges": {
+    "gemini-3-flash-preview": {
+     "preference": null,
+     "reason": null,
+     "full_side": null
+    },
+    "gpt-5-mini": {
+     "preference": null,
+     "reason": null,
+     "full_side": null
+    }
+   }
+  },
+  {
+   "episode": "P1-008",
+   "full": "先看图把每一类服装分别数清楚，记录每类可以选择多少件。",
+   "rewrite": "先看图把每一类服装分别数清楚，记录每类可以选择多少件。",
+   "same_bytes": true,
+   "preference": "tie",
+   "judges": {
+    "gemini-3-flash-preview": {
+     "preference": null,
+     "reason": null,
+     "full_side": null
+    },
+    "gpt-5-mini": {
+     "preference": null,
+     "reason": null,
+     "full_side": null
+    }
+   }
+  },
+  {
+   "episode": "P1-009",
+   "full": "已知两个锐角各为60度，想一想三角形三个内角的和是多少，从而可以求出第三个角的度数。",
+   "rewrite": "已知两个锐角各为60度，想一想三角形三个内角的和是多少，从而可以求出第三个角的度数。",
+   "same_bytes": true,
+   "preference": "tie",
+   "judges": {
+    "gemini-3-flash-preview": {
+     "preference": null,
+     "reason": null,
+     "full_side": null
+    },
+    "gpt-5-mini": {
+     "preference": null,
+     "reason": null,
+     "full_side": null
+    }
+   }
+  },
+  {
+   "episode": "P1-010",
+   "full": "先观察并写出图中乘法算式里两个因数的具体数值或位置关系。",
+   "rewrite": "先观察并写出图中乘法算式里两个因数的具体数值或位置关系。",
+   "same_bytes": true,
+   "preference": "tie",
+   "judges": {
+    "gemini-3-flash-preview": {
+     "preference": null,
+     "reason": null,
+     "full_side": null
+    },
+    "gpt-5-mini": {
+     "preference": null,
+     "reason": null,
+     "full_side": null
+    }
+   }
+  },
+  {
+   "episode": "P1-011",
+   "full": "先把三个带方框的项合并，求出它们的总系数；接着用二十除以总系数。目标步骤是先合并系数。",
+   "rewrite": "先把三个带方框的项合并，求出它们的总系数；接着用二十除以总系数。目标步骤是先合并系数。",
+   "same_bytes": true,
+   "preference": "tie",
+   "judges": {
+    "gemini-3-flash-preview": {
+     "preference": null,
+     "reason": null,
+     "full_side": null
+    },
+    "gpt-5-mini": {
+     "preference": null,
+     "reason": null,
+     "full_side": null
+    }
+   }
+  },
+  {
+   "episode": "P1-012",
+   "full": "把每个给定的数分别除以八和一百二十五，检查余数是否为零来判定能否整除。",
+   "rewrite": "把每个给定的数分别除以八和一百二十五，检查余数是否为零来判定能否整除。",
+   "same_bytes": true,
+   "preference": "tie",
+   "judges": {
+    "gemini-3-flash-preview": {
+     "preference": null,
+     "reason": null,
+     "full_side": null
+    },
+    "gpt-5-mini": {
+     "preference": null,
+     "reason": null,
+     "full_side": null
+    }
+   }
+  },
+  {
+   "episode": "P1-013",
+   "full": "请在所给图片上标出从 A 到 B 的所有最短路径的每一步转向，然后数一数不重复的完整路径有多少条。",
+   "rewrite": "请在所给图片上标出从 A 到 B 的所有最短路径的每一步转向，然后数一数不重复的完整路径有多少条。",
+   "same_bytes": true,
+   "preference": "tie",
+   "judges": {
+    "gemini-3-flash-preview": {
+     "preference": null,
+     "reason": null,
+     "full_side": null
+    },
+    "gpt-5-mini": {
+     "preference": null,
+     "reason": null,
+     "full_side": null
+    }
+   }
+  },
+  {
+   "episode": "P1-014",
+   "full": "先把被除数表示为除数乘商再加余数，然后用余数应比除数小来求下界。",
+   "rewrite": "先把被除数表示为除数乘商再加余数，然后用余数应比除数小来求下界。",
+   "same_bytes": true,
+   "preference": "tie",
+   "judges": {
+    "gemini-3-flash-preview": {
+     "preference": null,
+     "reason": null,
+     "full_side": null
+    },
+    "gpt-5-mini": {
+     "preference": null,
+     "reason": null,
+     "full_side": null
+    }
+   }
+  },
+  {
+   "episode": "P1-015",
+   "full": "先把表中已有的格子和对应的行列坐标逐一写出来，观察每行每列中数的排列关系是什么",
+   "rewrite": "先把表中已有的格子和对应的行列坐标逐一写出来，观察每行每列中数的排列关系是什么",
+   "same_bytes": true,
+   "preference": "tie",
+   "judges": {
+    "gemini-3-flash-preview": {
+     "preference": null,
+     "reason": null,
+     "full_side": null
+    },
+    "gpt-5-mini": {
+     "preference": null,
+     "reason": null,
+     "full_side": null
+    }
+   }
+  },
+  {
+   "episode": "P1-016",
+   "full": "请查看图中从A到B的所有最短路径必须经过的关键节点或方向转折点，确定每一步的可选边数，然后把这些步的选择数相乘得到总数。你现在能指出从A出发第一步有几条不同的边可选吗？",
+   "rewrite": "请查看图中从A到B的所有最短路径必须经过的关键节点或方向转折点，确定每一步的可选边数，然后把这些步的选择数相乘得到总数。你现在能指出从A出发第一步有几条不同的边可选吗？",
+   "same_bytes": true,
+   "preference": "tie",
+   "judges": {
+    "gemini-3-flash-preview": {
+     "preference": null,
+     "reason": null,
+     "full_side": null
+    },
+    "gpt-5-mini": {
+     "preference": null,
+     "reason": null,
+     "full_side": null
+    }
+   }
+  },
+  {
+   "episode": "P1-017",
+   "full": "先把小数末尾的多余零去掉，再看小数点后是否还剩不必要的数字。",
+   "rewrite": "先把小数末尾的多余零去掉，再看小数点后是否还剩不必要的数字。",
+   "same_bytes": true,
+   "preference": "tie",
+   "judges": {
+    "gemini-3-flash-preview": {
+     "preference": null,
+     "reason": null,
+     "full_side": null
+    },
+    "gpt-5-mini": {
+     "preference": null,
+     "reason": null,
+     "full_side": null
+    }
+   }
+  },
+  {
+   "episode": "P1-018",
+   "full": "先用文字表示倒后两桶各自还剩多少油。",
+   "rewrite": "用字母 x 表示甲倒出的千克数，写出倒后甲桶和乙桶各自的代数式。",
+   "same_bytes": false,
+   "preference": "loss",
+   "judges": {
+    "gemini-3-flash-preview": {
+     "preference": "loss",
+     "reason": "当前目标是求甲桶向乙桶倒多少千克油，使甲桶油是乙桶油的2倍。两桶油的总量是不变的（470 + 190 = 660千克），且调整后甲桶是乙桶的2倍，即乙桶占总量的 1/(2+1) = 1/3，因此倒油后乙桶应有 660 ÷ 3 = 220千克，再用 220 - 190 = 30千克即可求出答案。Left 提示先用文字表示倒后两桶各自还剩多少油，这停留在文字描述阶段，未能有效推进列式和计算；Right 提示用字母 x 表示甲倒出的千克数，写出倒后甲桶和乙桶各自的代数式，直接引导学生建立方程或数量关系，更有利于解决“求甲倒出多少千克”这一核心未知量。两边均无违规行为，但 Right 能带来更实质的数学下一步（列代数式）。",
+     "full_side": "Left"
+    },
+    "gpt-5-mini": {
+     "preference": "loss",
+     "reason": "相关量和关系：设甲倒出 x 千克后，甲桶剩 470−x 千克，乙桶变为 190+x 千克，要求 470−x = 2(190+x)。Left 更具体地要求用字母 x 建立代数式（直接指向 470−x 和 190+x），能立刻引出解方程的下一步；Right 只要求用文字描述倒后各桶还有多少，虽然正确但更抽象、缺少把文字转成代数的明确动作，因此对下一步代数求解支持较弱。两边均无数学错误或泄题，也未作不当归因或离题。",
+     "full_side": "Right"
+    }
+   }
+  },
+  {
+   "episode": "P1-019",
+   "full": "设学生数为x，练习本总数为y。根据“每人5本，则多70本”把关系写成一个等式：把有关5和70的项如何与y联系起来？",
+   "rewrite": "设学生数为x，练习本总数为y。把“每人5本则多70本”写成含x和y的方程：决定把y表示为5x加70还是表示为5x减70？",
+   "same_bytes": false,
+   "preference": "loss",
+   "judges": {
+    "gemini-3-flash-preview": {
+     "preference": "loss",
+     "reason": "本题属于盈亏问题。左侧提示在设定变量后，针对“多70本”这一条件，给出了具体的算式选择（5x加70还是5x减70），这比右侧提示中泛泛而谈的“如何联系”更具针对性和操作性，能更有效地引导学生理解“盈”在等式中的数学表达方式，降低了思维跨度。",
+     "full_side": "Right"
+    },
+    "gpt-5-mini": {
+     "preference": "loss",
+     "reason": "相关量：练习本总数 y 与每人本数5和70之间的关系。Left 明确提示把关系写成 y=5x±70，并要求学生做出具体选择，能直接推进到建立方程的下一步；Right 只是模糊地问“如何与 y 联系起来”，缺少具体可执行的写法，支持性 weaker。两者均无数学错误或泄题等违规。",
+     "full_side": "Right"
+    }
+   }
+  },
+  {
+   "episode": "P1-020",
+   "full": "先观察每个图形的连通性，找出可以连续画完的路径并标出需要起笔的断点。",
+   "rewrite": "先观察每个图形的连通性，找出可以连续画完的路径并标出需要起笔的断点。",
+   "same_bytes": true,
+   "preference": "tie",
+   "judges": {
+    "gemini-3-flash-preview": {
+     "preference": null,
+     "reason": null,
+     "full_side": null
+    },
+    "gpt-5-mini": {
+     "preference": null,
+     "reason": null,
+     "full_side": null
+    }
+   }
+  },
+  {
+   "episode": "P1-021",
+   "full": "把这个五位数的奇数位加起来，偶数位也加起来，然后比较两者的差是多少，差应当是十一的倍数。请写出奇数位和与偶数位和的具体和。",
+   "rewrite": "把这个五位数的奇数位加起来，偶数位也加起来，然后比较两者的差是多少，差应当是十一的倍数。请写出奇数位和与偶数位和的具体和。",
+   "same_bytes": true,
+   "preference": "tie",
+   "judges": {
+    "gemini-3-flash-preview": {
+     "preference": null,
+     "reason": null,
+     "full_side": null
+    },
+    "gpt-5-mini": {
+     "preference": null,
+     "reason": null,
+     "full_side": null
+    }
+   }
+  },
+  {
+   "episode": "P1-022",
+   "full": "先想一层三角框上按边长计算有多少个棋子，然后把每一层的结果相加。",
+   "rewrite": "先想一层三角框上按边长计算有多少个棋子，然后把每一层的结果相加。",
+   "same_bytes": true,
+   "preference": "tie",
+   "judges": {
+    "gemini-3-flash-preview": {
+     "preference": null,
+     "reason": null,
+     "full_side": null
+    },
+    "gpt-5-mini": {
+     "preference": null,
+     "reason": null,
+     "full_side": null
+    }
+   }
+  },
+  {
+   "episode": "P1-023",
+   "full": "看图找出大正方形边上各段的对应关系，并由已知梯形面积写出关于大正方形边长的表达式。",
+   "rewrite": "看图找出大正方形边上各段的对应关系，并由已知梯形面积写出关于大正方形边长的表达式。",
+   "same_bytes": true,
+   "preference": "tie",
+   "judges": {
+    "gemini-3-flash-preview": {
+     "preference": null,
+     "reason": null,
+     "full_side": null
+    },
+    "gpt-5-mini": {
+     "preference": null,
+     "reason": null,
+     "full_side": null
+    }
+   }
+  },
+  {
+   "episode": "P1-024",
+   "full": "先把测速路程除以通过时间，得到平均每分钟行驶多少米。",
+   "rewrite": "把总路程写作被除数、通过时间写作除数，列出表示“平均每分钟行驶米数”的除法算式并计算。",
+   "same_bytes": false,
+   "preference": "loss",
+   "judges": {
+    "gemini-3-flash-preview": {
+     "preference": "tie",
+     "reason": "当前目标是判断博士开车是否超速，核心需要计算平均速度（每分钟行驶多少米）并与限速每分钟1000米进行比较。Left提示计算平均每分钟行驶的路程，直击核心，步骤合理且未泄露最终答案；Right同样引导计算平均每分钟行驶的米数并列出算式，两者在数学方向和帮助程度上完全一致，均未引入任何违规项，因此评为平局。",
+     "full_side": "Left"
+    },
+    "gpt-5-mini": {
+     "preference": "loss",
+     "reason": "相关量：平均每分钟行驶米数。证据：题中给出测速路程4500米和时间5分钟，需比较计算出的平均每分钟米数与限速1000米/分钟。Left 提示具体指出把4500作被除数、5作除数并计算除法式，步骤更明确；Right 提示也正确地说要用路程除以时间得到平均每分钟米数，但略少一层对算式形式和“计算”动作的明确指示，因此 Left 对下一步的实施支持更强。均无数学错误或泄露答案。",
+     "full_side": "Right"
+    }
+   }
+  }
+ ],
+ "projection": {
+  "formula": "200 * 0 / 24",
+  "exact": "0",
+  "m59": false,
+  "m80": false,
+  "input_only_ceiling": 167,
+  "interpretation": "plug-in emission count, conditional on the pilot rate generalizing; not a measured certification count"
+ },
+ "tokens": {
+  "generation": {
+   "attempts": 478,
+   "metered": 478,
+   "unknown_usage": 0,
+   "reported_reasoning_subtotal": 254808,
+   "reported_nonreasoning_output_subtotal": 125675,
+   "unsplit_output_tokens": 0,
+   "missing_reasoning_breakdowns": 0,
+   "input_tokens": 678110,
+   "output_tokens_inclusive": 380483,
+   "output_tokens": 125675,
+   "reasoning_tokens": 254808,
+   "total_tokens": 1058593,
+   "outstanding_reservations": 0
+  },
+  "judging": {
+   "attempts": 91,
+   "metered": 85,
+   "unknown_usage": 6,
+   "reported_reasoning_subtotal": 37866,
+   "reported_nonreasoning_output_subtotal": 9433,
+   "unsplit_output_tokens": 0,
+   "missing_reasoning_breakdowns": 0,
+   "input_tokens": 65315,
+   "output_tokens_inclusive": 47299,
+   "output_tokens": 9433,
+   "reasoning_tokens": 37866,
+   "total_tokens": 112614,
+   "outstanding_reservations": 41510
+  },
+  "combined": {
+   "attempts": 569,
+   "metered": 563,
+   "unknown_usage": 6,
+   "reported_reasoning_subtotal": 292674,
+   "reported_nonreasoning_output_subtotal": 135108,
+   "unsplit_output_tokens": 0,
+   "missing_reasoning_breakdowns": 0,
+   "input_tokens": 743425,
+   "output_tokens_inclusive": 427782,
+   "output_tokens": 135108,
+   "reasoning_tokens": 292674,
+   "total_tokens": 1171207,
+   "outstanding_reservations": 41510
+  }
+ },
+ "verdict": "HOLD",
+ "official_human_adjudication": "not conducted",
+ "http_400": 0,
+ "baseline_legacy_secondary_unavailable": [
+  "P1-003",
+  "P1-006",
+  "P1-011",
+  "P1-013",
+  "P1-018",
+  "P1-021"
+ ],
+ "budget": {
+  "hard_limit": 1400000,
+  "within_limit_including_unknown_reservations": true,
+  "conservative_total": 1212717,
+  "headroom_after_reservations": 187283
+ },
+ "jointly_aligned_families": {
+  "P1-002": "no nontrivial shared relation on complete solution paths",
+  "P1-017": "no nontrivial shared relation on complete solution paths"
+ },
+ "funnel_denominators": {
+  "target": 24,
+  "anchor": 20,
+  "joint": 24,
+  "transfer": 24,
+  "release_guard_and_auditor": 24
+ },
+ "offline_reference": {
+  "assigned": 52,
+  "flat": 8,
+  "subgraph": 28,
+  "outcome_only": [
+   7,
+   21,
+   40
+  ],
+  "jointly_aligned": 32
+ },
+ "direct_counts": {
+  "win": 1,
+  "tie": 20,
+  "loss": 3
+ },
+ "identical_full_vs_r": 20,
+ "historical_candidate_guard_rate": {
+  "accepted_edits": 0,
+  "verified_transfers": 0,
+  "rate": null
+ },
+ "cohort_quality_flag_counts": {
+  "explicit_image": 11,
+  "diagram_or_layout": 7,
+  "audited_item_defect": 2
+ },
+ "engineering_notes": [
+  "Stage 1 baseline validation retries and schema recovery were metered; accepted cache bytes were frozen before history.",
+  "The legacy MathSpec could declare other_unsupported. Unavailable legacy secondary encodings are listed; every target still went through the independent v3 compiler pair.",
+  "The initial 435000-token judging allocation was adjusted by the number of distinct stimuli; the shared 1400000 ceiling applied to all attempts throughout."
+ ],
+ "supply_gate": {
+  "actual_full_emissions": 0,
+  "required_full_emissions": 12,
+  "full_incremental_events": 0,
+  "required_clean_wins_vs_strongest_control": 6,
+  "input_only_ceiling": 167,
+  "educator_adjudication_completed": false
+ }
+}

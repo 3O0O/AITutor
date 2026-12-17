@@ -1,0 +1,45 @@
+{
+  "skip_task1": true,
+  "all": {
+    "n": 100,
+    "official": {
+      "count": 100,
+      "has_image_marker": false,
+      "task1": null,
+      "task2": {
+        "accuracy": 0.58,
+        "macro_f1": 0.545,
+        "class_counts": {
+          "RF": {
+            "gold": 25,
+            "pred": 16
+          },
+          "CG": {
+            "gold": 25,
+            "pred": 16
+          },
+          "PE": {
+            "gold": 25,
+            "pred": 67
+          },
+          "TD": {
+            "gold": 25,
+            "pred": 1
+          },
+          "OTHER": {
+            "gold": 0,
+            "pred": 0
+          }
+        }
+      },
+      "task3": {
+        "history_score": 3.16,
+        "strategy_score": 2.97,
+        "coherence_score": 3.53,
+        "comprehension_score": 3.52,
+        "overall_score": 3.12,
+        "paper_four_dimension_mean": 3.295
+      }
+    }
+  }
+}

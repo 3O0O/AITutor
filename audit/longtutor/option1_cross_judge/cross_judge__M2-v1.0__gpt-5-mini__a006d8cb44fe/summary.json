@@ -1,0 +1,69 @@
+{
+  "skip_task1": true,
+  "all": {
+    "n": 100,
+    "official": {
+      "count": 100,
+      "has_image_marker": false,
+      "task1": null,
+      "task2": {
+        "accuracy": 0.61,
+        "macro_f1": 0.635,
+        "class_counts": {
+          "RF": {
+            "gold": 25,
+            "pred": 16
+          },
+          "CG": {
+            "gold": 25,
+            "pred": 16
+          },
+          "PE": {
+            "gold": 25,
+            "pred": 43
+          },
+          "TD": {
+            "gold": 25,
+            "pred": 25
+          },
+          "OTHER": {
+            "gold": 0,
+            "pred": 0
+          }
+        }
+      },
+      "task3": {
+        "history_score": 3.21,
+        "strategy_score": 3.9,
+        "coherence_score": 4.19,
+        "comprehension_score": 4.1,
+        "overall_score": 3.88,
+        "paper_four_dimension_mean": 3.85
+      }
+    }
+  },
+  "inter_judge_agreement": {
+    "judges": [
+      "gemini-3-flash-preview",
+      "gpt-5-mini"
+    ],
+    "n": 100,
+    "task2_semantic_correctness": {
+      "n": 100,
+      "agreements": 100,
+      "exact_agreement": 1.0,
+      "cohens_kappa": 1.0
+    },
+    "task2_non_exact_label_subset": {
+      "n": 39,
+      "agreements": 39,
+      "exact_agreement": 1.0,
+      "cohens_kappa": null
+    },
+    "T-Avg": {
+      "pearson": 0.5728009877752418,
+      "spearman": 0.5560872667389632,
+      "mean_absolute_difference": 0.595
+    }
+  }
+}

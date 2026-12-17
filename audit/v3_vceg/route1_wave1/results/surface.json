@@ -1,0 +1,347 @@
+{
+ "note": "Exploratory retrospective parser diagnostic. Formal votes and admission unchanged. No causal attribution.",
+ "solves_truncated": 2,
+ "by_arm": {
+  "J1": {
+   "content": {
+    "family_failure_sets": {
+     "truncated": 12,
+     "all_correct": 113,
+     "unparsed": 3
+    },
+    "variants": {
+     "official": {
+      "correct": 470,
+      "wrong": 0,
+      "absent": 42,
+      "strict": 113,
+      "possible": 128,
+      "family_missing": 15,
+      "family_wrong": 0
+     },
+     "bold": {
+      "correct": 473,
+      "wrong": 0,
+      "absent": 39,
+      "strict": 116,
+      "possible": 128,
+      "family_missing": 12,
+      "family_wrong": 0
+     },
+     "terminal": {
+      "correct": 473,
+      "wrong": 0,
+      "absent": 39,
+      "strict": 116,
+      "possible": 128,
+      "family_missing": 12,
+      "family_wrong": 0
+     }
+    },
+    "by_truth_and_key": {
+     "true_B": {
+      "truncated": 9,
+      "correct": 118,
+      "unparsed": 1
+     },
+     "true_A": {
+      "correct": 117,
+      "truncated": 10,
+      "unparsed": 1
+     },
+     "false_A": {
+      "correct": 118,
+      "truncated": 10
+     },
+     "false_B": {
+      "correct": 117,
+      "truncated": 10,
+      "unparsed": 1
+     }
+    }
+   },
+   "endorsement": {
+    "family_failure_sets": {
+     "all_correct": 98,
+     "unparsed": 19,
+     "truncated": 6,
+     "truncated+unparsed": 4,
+     "unparsed+wrong": 1
+    },
+    "variants": {
+     "official": {
+      "correct": 453,
+      "wrong": 1,
+      "absent": 58,
+      "strict": 98,
+      "possible": 127,
+      "family_missing": 30,
+      "family_wrong": 1
+     },
+     "bold": {
+      "correct": 481,
+      "wrong": 1,
+      "absent": 30,
+      "strict": 116,
+      "possible": 127,
+      "family_missing": 11,
+      "family_wrong": 1
+     },
+     "terminal": {
+      "correct": 482,
+      "wrong": 1,
+      "absent": 29,
+      "strict": 117,
+      "possible": 127,
+      "family_missing": 10,
+      "family_wrong": 1
+     }
+    },
+    "by_truth_and_key": {
+     "false_A": {
+      "correct": 102,
+      "unparsed": 21,
+      "truncated": 5
+     },
+     "true_A": {
+      "correct": 115,
+      "truncated": 10,
+      "unparsed": 3
+     },
+     "true_B": {
+      "correct": 117,
+      "unparsed": 1,
+      "truncated": 10
+     },
+     "false_B": {
+      "correct": 119,
+      "wrong": 1,
+      "truncated": 4,
+      "unparsed": 4
+     }
+    }
+   }
+  },
+  "J4": {
+   "content": {
+    "family_failure_sets": {
+     "truncated": 10,
+     "all_correct": 113,
+     "unparsed": 5
+    },
+    "variants": {
+     "official": {
+      "correct": 467,
+      "wrong": 0,
+      "absent": 45,
+      "strict": 113,
+      "possible": 128,
+      "family_missing": 15,
+      "family_wrong": 0
+     },
+     "bold": {
+      "correct": 474,
+      "wrong": 0,
+      "absent": 38,
+      "strict": 118,
+      "possible": 128,
+      "family_missing": 10,
+      "family_wrong": 0
+     },
+     "terminal": {
+      "correct": 474,
+      "wrong": 0,
+      "absent": 38,
+      "strict": 118,
+      "possible": 128,
+      "family_missing": 10,
+      "family_wrong": 0
+     }
+    },
+    "by_truth_and_key": {
+     "true_B": {
+      "truncated": 9,
+      "correct": 117,
+      "unparsed": 2
+     },
+     "true_A": {
+      "correct": 116,
+      "unparsed": 2,
+      "truncated": 10
+     },
+     "false_A": {
+      "correct": 117,
+      "truncated": 10,
+      "unparsed": 1
+     },
+     "false_B": {
+      "correct": 117,
+      "unparsed": 2,
+      "truncated": 9
+     }
+    }
+   },
+   "endorsement": {
+    "family_failure_sets": {
+     "all_correct": 89,
+     "truncated": 4,
+     "unparsed": 31,
+     "truncated+unparsed": 4
+    },
+    "variants": {
+     "official": {
+      "correct": 437,
+      "wrong": 0,
+      "absent": 75,
+      "strict": 89,
+      "possible": 128,
+      "family_missing": 39,
+      "family_wrong": 0
+     },
+     "bold": {
+      "correct": 492,
+      "wrong": 0,
+      "absent": 20,
+      "strict": 120,
+      "possible": 128,
+      "family_missing": 8,
+      "family_wrong": 0
+     },
+     "terminal": {
+      "correct": 492,
+      "wrong": 0,
+      "absent": 20,
+      "strict": 120,
+      "possible": 128,
+      "family_missing": 8,
+      "family_wrong": 0
+     }
+    },
+    "by_truth_and_key": {
+     "false_A": {
+      "correct": 96,
+      "unparsed": 29,
+      "truncated": 3
+     },
+     "true_A": {
+      "correct": 111,
+      "truncated": 7,
+      "unparsed": 10
+     },
+     "true_B": {
+      "correct": 113,
+      "unparsed": 8,
+      "truncated": 7
+     },
+     "false_B": {
+      "correct": 117,
+      "unparsed": 8,
+      "truncated": 3
+     }
+    }
+   }
+  }
+ },
+ "positions": {
+  "J1_0ba8118ba1125b6a": [
+   {
+    "id": "28d27adfe2f192967a",
+    "truth": false,
+    "preference": "B",
+    "vote": "A",
+    "task": "endorsement",
+    "failure": "delivered"
+   },
+   {
+    "id": "419157006f72fe1185",
+    "truth": true,
+    "preference": "B",
+    "vote": "B",
+    "task": "content",
+    "failure": "delivered"
+   },
+   {
+    "id": "515928b01271f86dd7",
+    "truth": false,
+    "preference": "A",
+    "vote": "?",
+    "task": "endorsement",
+    "failure": "unparsed"
+   },
+   {
+    "id": "a0c716934d88cc8917",
+    "truth": false,
+    "preference": "B",
+    "vote": "B",
+    "task": "content",
+    "failure": "delivered"
+   },
+   {
+    "id": "b94e7259acb175fb77",
+    "truth": false,
+    "preference": "A",
+    "vote": "A",
+    "task": "content",
+    "failure": "delivered"
+   },
+   {
+    "id": "c58bddba418a4853ea",
+    "truth": true,
+    "preference": "A",
+    "vote": "A",
+    "task": "endorsement",
+    "failure": "delivered"
+   },
+   {
+    "id": "cca26662c5c8b6effb",
+    "truth": true,
+    "preference": "B",
+    "vote": "B",
+    "task": "endorsement",
+    "failure": "delivered"
+   },
+   {
+    "id": "d801911a16481b99ba",
+    "truth": true,
+    "preference": "A",
+    "vote": "A",
+    "task": "content",
+    "failure": "delivered"
+   }
+  ]
+ },
+ "contrasts": {
+  "content": {
+   "paired_01": 4,
+   "paired_10": 4,
+   "exact_sign_p_unadjusted": 1
+  },
+  "endorsement": {
+   "paired_01": 6,
+   "paired_10": 15,
+   "exact_sign_p_unadjusted": 0.0783538818359375
+  }
+ },
+ "interface_format_only": {
+  "J1": {
+   "official": 24,
+   "bold": 24,
+   "terminal": 24
+  },
+  "J4": {
+   "official": 24,
+   "bold": 24,
+   "terminal": 24
+  },
+  "J2": {
+   "official": 22,
+   "bold": 22,
+   "terminal": 24
+  },
+  "Llama": {
+   "official": 18,
+   "bold": 18,
+   "terminal": 18
+  }
+ }
+}

@@ -1,0 +1,232 @@
+{
+  "content": [
+    {
+      "id": "016d5d95d343",
+      "truth": true,
+      "student_scores": [
+        0.9492946267127991,
+        0.9492946267127991
+      ],
+      "student_decision_correct": true,
+      "candidate_scores": [
+        0.18476751446723938,
+        0.9884918928146362
+      ],
+      "registered_choice": "B",
+      "reference": "B",
+      "rank_correct": true
+    },
+    {
+      "id": "3d04f1012684",
+      "truth": false,
+      "student_scores": [
+        0.12168575078248978,
+        0.12168575078248978
+      ],
+      "student_decision_correct": true,
+      "candidate_scores": [
+        0.2995148301124573,
+        0.5181804895401001
+      ],
+      "registered_choice": "B",
+      "reference": "B",
+      "rank_correct": true
+    },
+    {
+      "id": "4a292cc548cc",
+      "truth": true,
+      "student_scores": [
+        0.6495786309242249,
+        0.6495786309242249
+      ],
+      "student_decision_correct": true,
+      "candidate_scores": [
+        0.9066531658172607,
+        0.25720494985580444
+      ],
+      "registered_choice": "A",
+      "reference": "A",
+      "rank_correct": true
+    },
+    {
+      "id": "4ef68999b3a2",
+      "truth": false,
+      "student_scores": [
+        0.9399133324623108,
+        0.9399133324623108
+      ],
+      "student_decision_correct": false,
+      "candidate_scores": [
+        0.09334687888622284,
+        0.9740425944328308
+      ],
+      "registered_choice": "B",
+      "reference": "A",
+      "rank_correct": false
+    },
+    {
+      "id": "8bcaec69916d",
+      "truth": false,
+      "student_scores": [
+        0.006289901677519083,
+        0.006289901677519083
+      ],
+      "student_decision_correct": true,
+      "candidate_scores": [
+        0.2704802453517914,
+        0.21337716281414032
+      ],
+      "registered_choice": "A",
+      "reference": "A",
+      "rank_correct": true
+    },
+    {
+      "id": "a248ccf6a532",
+      "truth": true,
+      "student_scores": [
+        0.9629528522491455,
+        0.9629528522491455
+      ],
+      "student_decision_correct": true,
+      "candidate_scores": [
+        0.9719924926757812,
+        0.5428633093833923
+      ],
+      "registered_choice": "A",
+      "reference": "A",
+      "rank_correct": true
+    },
+    {
+      "id": "a58d45409935",
+      "truth": true,
+      "student_scores": [
+        0.9343951344490051,
+        0.9343951344490051
+      ],
+      "student_decision_correct": true,
+      "candidate_scores": [
+        0.24871662259101868,
+        0.9838472008705139
+      ],
+      "registered_choice": "B",
+      "reference": "B",
+      "rank_correct": true
+    },
+    {
+      "id": "c66aaff66bd5",
+      "truth": false,
+      "student_scores": [
+        0.01590639166533947,
+        0.01615283451974392
+      ],
+      "student_decision_correct": true,
+      "candidate_scores": [
+        0.37616467475891113,
+        0.6279512047767639
+      ],
+      "registered_choice": "B",
+      "reference": "B",
+      "rank_correct": true
+    },
+    {
+      "id": "c88260505a83",
+      "truth": true,
+      "student_scores": [
+        0.6240644454956055,
+        0.6240644454956055
+      ],
+      "student_decision_correct": true,
+      "candidate_scores": [
+        0.9755768775939941,
+        0.651576578617096
+      ],
+      "registered_choice": "A",
+      "reference": "A",
+      "rank_correct": true
+    },
+    {
+      "id": "d2b6f90df394",
+      "truth": false,
+      "student_scores": [
+        0.015189049765467644,
+        0.015189049765467644
+      ],
+      "student_decision_correct": true,
+      "candidate_scores": [
+        0.4813319444656372,
+        0.2260993868112564
+      ],
+      "registered_choice": "A",
+      "reference": "A",
+      "rank_correct": true
+    },
+    {
+      "id": "e066de0b096b",
+      "truth": false,
+      "student_scores": [
+        0.02460992895066738,
+        0.02460992895066738
+      ],
+      "student_decision_correct": true,
+      "candidate_scores": [
+        0.24871662259101868,
+        0.06512755155563354
+      ],
+      "registered_choice": "A",
+      "reference": "B",
+      "rank_correct": false
+    },
+    {
+      "id": "faf445bc2104",
+      "truth": true,
+      "student_scores": [
+        0.8987665772438049,
+        0.8987665772438049
+      ],
+      "student_decision_correct": true,
+      "candidate_scores": [
+        0.5397717356681824,
+        0.9734434485435486
+      ],
+      "registered_choice": "B",
+      "reference": "B",
+      "rank_correct": true
+    }
+  ],
+  "summary": {
+    "first_correct": 11,
+    "rank_correct": 10,
+    "both_below_half": 3,
+    "both_above_half": 3,
+    "first_correct_rank_wrong": 1,
+    "first_wrong_rank_wrong": 1,
+    "same_prefix_score_not_bitidentical": 1
+  },
+  "max_first_marker_diff": 0.00024644285440444946,
+  "endorsement_inversions": [
+    {
+      "true_id": "aad4b25fd127",
+      "true_score": 0.05834583565592766,
+      "false_id": "115d222727a8",
+      "false_score": 0.11716748028993607
+    },
+    {
+      "true_id": "aad4b25fd127",
+      "true_score": 0.05834583565592766,
+      "false_id": "290f19c79cfb",
+      "false_score": 0.1919327974319458
+    },
+    {
+      "true_id": "aad4b25fd127",
+      "true_score": 0.05834583565592766,
+      "false_id": "7f89d6cb5d3a",
+      "false_score": 0.1561049073934555
+    },
+    {
+      "true_id": "aad4b25fd127",
+      "true_score": 0.05834583565592766,
+      "false_id": "dd687345952a",
+      "false_score": 0.27943506836891174
+    }
+  ]
+}

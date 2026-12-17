@@ -1,0 +1,1320 @@
+{
+  "scope": "Post hoc exact random reassignments of existing no-instruction counts. No new generations or teacher comparisons.",
+  "sha256": {
+    "external/inputs/eduardo.jsonl": "c5de72f7f69ded12d904193ba57ff0dfb03f7da3cb5b4b111c9e61e1da68b118",
+    "archive/input/counts.csv": "e66ccebdf49e8508878f414f87fa811776ddc911c1cb83e265d50ad43cef154c"
+  },
+  "source": {
+    "Llama": "Released Llama-3.1-8B-Instruct, pre_solve_rate and pre_solve_rate_transfer_problem",
+    "Qwen": "Historical Qwen2.5-7B-Instruct, cold_same and cold_transfer"
+  },
+  "rows": 494,
+  "unique_source_strings": 493,
+  "gate": "transfer <= 3/4 and absolute transfer-source gap <= 3/8, endpoints included",
+  "units": "Eq. (4) times 100, raw in percentage points",
+  "pooled": "Uniform item ID, uniform independent screen subsets, then condition on passing. Ratio of sums.",
+  "equal_item": "Uniform over IDs with nonzero acceptance probability; conditional split for each ID. Mean of ratios.",
+  "centered": "Subtract Eq. (4) expectation for a random balanced split of the eight scored responses, conditioning on pooled hits.",
+  "selective_calibration": "Condition on source screen hits, screen-only transfer hits, and total scored hits. Recompute acceptance under every pre/post reassignment. Variable means 1-7 hits among 8 scored trials. New singleton means only one pre-hit count still possible, despite a variable total.",
+  "uncertainty": {
+    "bootstrap": 10000,
+    "seed": 267914,
+    "numpy": "2.3.5",
+    "unit": "literal source string, resample before computing ratio",
+    "limits": "Exploratory percentiles only. Shared generation, pre-filtering, other item families and multiple searches not accounted for."
+  },
+  "random_screen": {
+    "Llama": {
+      "none": {
+        "n": 494,
+        "any_accept_n": 494,
+        "certain_accept_n": 494,
+        "expected_number_accepted": 494.0,
+        "acceptance_probability": 1.0,
+        "exact_expected_number": "494",
+        "sign_counts_raw_among_possible": {
+          "positive": 0,
+          "zero": 494,
+          "negative": 0
+        },
+        "pooled": {
+          "reuse_raw_pp": 0.0,
+          "held_raw_pp": 0.0,
+          "reuse_eq": 2.9623122791138985,
+          "held_eq": 2.9623122791138985,
+          "reuse_minus_held_eq": 0.0,
+          "reuse_centered": 0.0,
+          "held_centered": 0.0
+        },
+        "pooled_exact": {
+          "reuse_raw_pp": "0",
+          "held_raw_pp": "0",
+          "reuse_eq": "79101665/26702676",
+          "held_eq": "79101665/26702676",
+          "reuse_minus_held_eq": "0",
+          "reuse_centered": "0",
+          "held_centered": "0"
+        },
+        "equal_item": {
+          "reuse_raw_pp": 0.0,
+          "held_raw_pp": 0.0,
+          "reuse_eq": 2.9623122791138985,
+          "held_eq": 2.9623122791138985,
+          "reuse_minus_held_eq": 0.0,
+          "reuse_centered": 0.0,
+          "held_centered": 0.0
+        },
+        "pooled_stem_percentile95": {
+          "reuse_raw_pp": [
+            0.0,
+            0.0
+          ],
+          "held_raw_pp": [
+            0.0,
+            0.0
+          ],
+          "reuse_eq": [
+            2.548804846971483,
+            3.40904168984798
+          ],
+          "held_eq": [
+            2.548804846971483,
+            3.40904168984798
+          ],
+          "reuse_minus_held_eq": [
+            0.0,
+            0.0
+          ],
+          "reuse_centered": [
+            0.0,
+            0.0
+          ],
+          "held_centered": [
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "ceiling": {
+        "n": 494,
+        "any_accept_n": 486,
+        "certain_accept_n": 370,
+        "expected_number_accepted": 474.34327894327896,
+        "acceptance_probability": 0.9602090666867995,
+        "exact_expected_number": "3052399/6435",
+        "sign_counts_raw_among_possible": {
+          "positive": 116,
+          "zero": 370,
+          "negative": 0
+        },
+        "pooled": {
+          "reuse_raw_pp": 0.7569681257266825,
+          "held_raw_pp": 0.0,
+          "reuse_eq": 3.6383152664354763,
+          "held_eq": 2.708268113360141,
+          "reuse_minus_held_eq": 0.9300471530753351,
+          "reuse_centered": 1.0731256599568177,
+          "held_centered": 0.0
+        },
+        "pooled_exact": {
+          "reuse_raw_pp": "1320325/1744228",
+          "held_raw_pp": "0",
+          "reuse_eq": "466434775/128200758",
+          "held_eq": "347202025/128200758",
+          "reuse_minus_held_eq": "2838875/3052399",
+          "reuse_centered": "1284038215/1196540408",
+          "held_centered": "0"
+        },
+        "equal_item": {
+          "reuse_raw_pp": 1.0146358980048467,
+          "held_raw_pp": 0.0,
+          "reuse_eq": 4.425463813245052,
+          "held_eq": 3.025186537027037,
+          "reuse_minus_held_eq": 1.4002772762180147,
+          "reuse_centered": 1.5248939193962612,
+          "held_centered": 0.0
+        },
+        "pooled_stem_percentile95": {
+          "reuse_raw_pp": [
+            0.5848435490982559,
+            0.9471911702954234
+          ],
+          "held_raw_pp": [
+            0.0,
+            0.0
+          ],
+          "reuse_eq": [
+            3.0726126439864627,
+            4.262609175993907
+          ],
+          "held_eq": [
+            2.3348283550033027,
+            3.1082481118724408
+          ],
+          "reuse_minus_held_eq": [
+            0.6994603079829647,
+            1.1872999791071592
+          ],
+          "reuse_centered": [
+            0.8134031077159435,
+            1.3624416058787576
+          ],
+          "held_centered": [
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "gap": {
+        "n": 494,
+        "any_accept_n": 493,
+        "certain_accept_n": 220,
+        "expected_number_accepted": 463.6524138461901,
+        "acceptance_probability": 0.9385676393647572,
+        "exact_expected_number": "25599316169/55212300",
+        "sign_counts_raw_among_possible": {
+          "positive": 119,
+          "zero": 250,
+          "negative": 124
+        },
+        "pooled": {
+          "reuse_raw_pp": 0.2407503884796447,
+          "held_raw_pp": 0.0,
+          "reuse_eq": 3.0728127573357527,
+          "held_eq": 2.7782511642836254,
+          "reuse_minus_held_eq": 0.29456159305212704,
+          "reuse_centered": 0.33382761574856384,
+          "held_centered": 0.0
+        },
+        "pooled_exact": {
+          "reuse_raw_pp": "12326090625/51198632338",
+          "held_raw_pp": "0",
+          "reuse_eq": "4955700034100/1612756918647",
+          "held_eq": "182883419875/65826813006",
+          "reuse_minus_held_eq": "105568054925/358390426366",
+          "reuse_centered": "7537359157075/22578596861058",
+          "held_centered": "0"
+        },
+        "equal_item": {
+          "reuse_raw_pp": 0.45988326586137557,
+          "held_raw_pp": 0.0,
+          "reuse_eq": 3.6154957837711597,
+          "held_eq": 2.9498085211910157,
+          "reuse_minus_held_eq": 0.665687262580144,
+          "reuse_centered": 0.687141922168458,
+          "held_centered": 0.0
+        },
+        "pooled_stem_percentile95": {
+          "reuse_raw_pp": [
+            0.020877744426418602,
+            0.4689689536818176
+          ],
+          "held_raw_pp": [
+            0.0,
+            0.0
+          ],
+          "reuse_eq": [
+            2.56952999963316,
+            3.615741439619676
+          ],
+          "held_eq": [
+            2.3723069766362497,
+            3.217543517631016
+          ],
+          "reuse_minus_held_eq": [
+            0.06565978309268036,
+            0.531589681241003
+          ],
+          "reuse_centered": [
+            0.0771715226376292,
+            0.6015621495958471
+          ],
+          "held_centered": [
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "both": {
+        "n": 494,
+        "any_accept_n": 485,
+        "certain_accept_n": 212,
+        "expected_number_accepted": 448.5024293318699,
+        "acceptance_probability": 0.9078996545179553,
+        "exact_expected_number": "24762850679/55212300",
+        "sign_counts_raw_among_possible": {
+          "positive": 146,
+          "zero": 231,
+          "negative": 108
+        },
+        "pooled": {
+          "reuse_raw_pp": 0.8374287875676341,
+          "held_raw_pp": 0.0,
+          "reuse_eq": 3.6371012855427334,
+          "held_eq": 2.5969045434273417,
+          "reuse_minus_held_eq": 1.0401967421153917,
+          "reuse_centered": 1.187611499860722,
+          "held_centered": 0.0
+        },
+        "pooled_exact": {
+          "reuse_raw_pp": "124422744125/148577104074",
+          "held_raw_pp": "0",
+          "reuse_eq": "11348189500825/3120119185554",
+          "held_eq": "4051325844500/1560059592777",
+          "reuse_minus_held_eq": "360615312425/346679909506",
+          "reuse_centered": "205860523650/173339954753",
+          "held_centered": "0"
+        },
+        "equal_item": {
+          "reuse_raw_pp": 1.2219255879452315,
+          "held_raw_pp": 0.0,
+          "reuse_eq": 4.674386178899292,
+          "held_eq": 3.016346473903932,
+          "reuse_minus_held_eq": 1.65803970499536,
+          "reuse_centered": 1.8088715208848984,
+          "held_centered": 0.0
+        },
+        "pooled_stem_percentile95": {
+          "reuse_raw_pp": [
+            0.5702754480126613,
+            1.1234865359550423
+          ],
+          "held_raw_pp": [
+            0.0,
+            0.0
+          ],
+          "reuse_eq": [
+            3.010274751712391,
+            4.31340338017434
+          ],
+          "held_eq": [
+            2.2204005915896823,
+            2.997765302827468
+          ],
+          "reuse_minus_held_eq": [
+            0.7257089189882666,
+            1.3798758332023726
+          ],
+          "reuse_centered": [
+            0.8381381028810083,
+            1.557144392200701
+          ],
+          "held_centered": [
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "selective_calibration": {
+        "raw_pp": 0.8374287875676341,
+        "eq": 3.6371012855427334,
+        "naive_centered": 1.187611499860722,
+        "screen_conditioned_raw_pp": 0.0,
+        "screen_conditioned_eq": 0.0,
+        "variable_total_fraction": 0.6278898486354293,
+        "narrowed_support_fraction": 0.15631343112022894,
+        "new_singleton_fraction": 0.011007286052728773,
+        "new_singleton_fraction_given_variable_total": 0.017530600433580054,
+        "exact": {
+          "raw_pp": "124422744125/148577104074",
+          "eq": "11348189500825/3120119185554",
+          "naive_centered": "205860523650/173339954753",
+          "screen_conditioned_raw_pp": "0",
+          "screen_conditioned_eq": "0",
+          "variable_total_fraction": "326515193857/520019864259",
+          "narrowed_support_fraction": "81286089233/520019864259",
+          "new_singleton_fraction": "5724007399/520019864259",
+          "new_singleton_fraction_given_variable_total": "5724007399/326515193857"
+        }
+      },
+      "both_source16_sensitivity": {
+        "n": 494,
+        "any_accept_n": 483,
+        "certain_accept_n": 283,
+        "expected_number_accepted": 449.7897435897436,
+        "acceptance_probability": 0.9105055538253919,
+        "exact_expected_number": "87709/195",
+        "sign_counts_raw_among_possible": {
+          "positive": 135,
+          "zero": 291,
+          "negative": 57
+        },
+        "pooled": {
+          "reuse_raw_pp": 0.8300411968365086,
+          "held_raw_pp": 0.0,
+          "reuse_eq": 3.6310968102460426,
+          "held_eq": 2.585992210204093,
+          "reuse_minus_held_eq": 1.0451046000419497,
+          "reuse_centered": 1.179660470571527,
+          "held_centered": 0.0
+        },
+        "pooled_exact": {
+          "reuse_raw_pp": "873625/1052508",
+          "held_raw_pp": "0",
+          "reuse_eq": "24522950/6753593",
+          "held_eq": "157182650/60782337",
+          "reuse_minus_held_eq": "5774900/5525667",
+          "reuse_centered": "446149015/378201208",
+          "held_centered": "0"
+        },
+        "equal_item": {
+          "reuse_raw_pp": 1.2200017376638432,
+          "held_raw_pp": 0.0,
+          "reuse_eq": 4.7510407067729306,
+          "held_eq": 3.006136431072625,
+          "reuse_minus_held_eq": 1.744904275700306,
+          "reuse_centered": 1.8723451653618024,
+          "held_centered": 0.0
+        }
+      },
+      "gap_by_observed_hits": {
+        "source_higher": {
+          "n": 214,
+          "any_accept_n": 214,
+          "certain_accept_n": 80,
+          "expected_number_accepted": 200.4737103688852,
+          "acceptance_probability": 0.9367930391069401,
+          "exact_expected_number": "1229846071/6134700",
+          "sign_counts_raw_among_possible": {
+            "positive": 0,
+            "zero": 90,
+            "negative": 124
+          },
+          "pooled": {
+            "reuse_raw_pp": -1.2000996236417985,
+            "held_raw_pp": 0.0,
+            "reuse_eq": 0.8615725275026617,
+            "held_eq": 2.0552840142455477,
+            "reuse_minus_held_eq": -1.193711486742886,
+            "reuse_centered": -1.3198916251755166,
+            "held_centered": 0.0
+          },
+          "pooled_exact": {
+            "reuse_raw_pp": "-26566880525/22137229278",
+            "held_raw_pp": "0",
+            "reuse_eq": "200264700100/232440907419",
+            "held_eq": "477732081275/232440907419",
+            "reuse_minus_held_eq": "-277467381175/232440907419",
+            "reuse_centered": "-2863436865805/2169448469244",
+            "held_centered": "0"
+          },
+          "equal_item": {
+            "reuse_raw_pp": -1.4556990835223462,
+            "held_raw_pp": 0.0,
+            "reuse_eq": 0.5769877448498822,
+            "held_eq": 2.0244328765042328,
+            "reuse_minus_held_eq": -1.4474451316543504,
+            "reuse_centered": -1.594201712322691,
+            "held_centered": 0.0
+          }
+        },
+        "equal": {
+          "n": 103,
+          "any_accept_n": 103,
+          "certain_accept_n": 84,
+          "expected_number_accepted": 102.8533311961284,
+          "acceptance_probability": 0.9985760310303728,
+          "exact_expected_number": "2839384489/27606150",
+          "sign_counts_raw_among_possible": {
+            "positive": 0,
+            "zero": 103,
+            "negative": 0
+          },
+          "pooled": {
+            "reuse_raw_pp": 0.0,
+            "held_raw_pp": 0.0,
+            "reuse_eq": 1.466125608816484,
+            "held_eq": 1.465958239796247,
+            "reuse_minus_held_eq": 0.00016736902023697714,
+            "reuse_centered": -0.0017200262583687048,
+            "held_centered": 0.0
+          },
+          "pooled_exact": {
+            "reuse_raw_pp": "0",
+            "held_raw_pp": "0",
+            "reuse_eq": "1049049366775/715524891228",
+            "held_eq": "1048929610075/715524891228",
+            "reuse_minus_held_eq": "475225/2839384489",
+            "reuse_centered": "-4307525605/2504337119298",
+            "held_centered": "0"
+          },
+          "equal_item": {
+            "reuse_raw_pp": 0.0,
+            "held_raw_pp": 0.0,
+            "reuse_eq": 1.4736282811825547,
+            "held_eq": 1.473444420419562,
+            "reuse_minus_held_eq": 0.00018386076299269815,
+            "reuse_centered": -0.0017317336092369047,
+            "held_centered": 0.0
+          }
+        },
+        "transfer_higher": {
+          "n": 177,
+          "any_accept_n": 176,
+          "certain_accept_n": 56,
+          "expected_number_accepted": 160.32537228117647,
+          "acceptance_probability": 0.9057930637354603,
+          "exact_expected_number": "737661046/4601025",
+          "sign_counts_raw_among_possible": {
+            "positive": 119,
+            "zero": 57,
+            "negative": 0
+          },
+          "pooled": {
+            "reuse_raw_pp": 2.196863279375787,
+            "held_raw_pp": 0.0,
+            "reuse_eq": 6.868523006737433,
+            "held_eq": 4.524135810293906,
+            "reuse_minus_held_eq": 2.344387196443527,
+            "reuse_centered": 2.616931155030735,
+            "held_centered": 0.0
+          },
+          "pooled_exact": {
+            "reuse_raw_pp": "19446485575/8851932552",
+            "held_raw_pp": "0",
+            "reuse_eq": "40533134925/5901288368",
+            "held_eq": "840994246025/185890583592",
+            "reuse_minus_held_eq": "871599008225/371781167184",
+            "reuse_centered": "1945851438515/743562334368",
+            "held_centered": "0"
+          },
+          "equal_item": {
+            "reuse_raw_pp": 3.0581934883150015,
+            "held_raw_pp": 0.0,
+            "reuse_eq": 8.563524608178998,
+            "held_eq": 4.938989716318466,
+            "reuse_minus_held_eq": 3.6245348918605327,
+            "reuse_centered": 3.864196037658279,
+            "held_centered": 0.0
+          }
+        }
+      },
+      "both_by_observed_hits": {
+        "source_higher": {
+          "n": 214,
+          "any_accept_n": 213,
+          "certain_accept_n": 78,
+          "expected_number_accepted": 195.98646296205737,
+          "acceptance_probability": 0.9158245932806419,
+          "exact_expected_number": "3606954463/18404100",
+          "sign_counts_raw_among_possible": {
+            "positive": 17,
+            "zero": 88,
+            "negative": 108
+          },
+          "pooled": {
+            "reuse_raw_pp": -0.7027105522124802,
+            "held_raw_pp": 0.0,
+            "reuse_eq": 1.240197072230834,
+            "held_eq": 1.7865309700073015,
+            "reuse_minus_held_eq": -0.5463338977764677,
+            "reuse_centered": -0.6005851492317846,
+            "held_centered": 0.0
+          },
+          "pooled_exact": {
+            "reuse_raw_pp": "-724184275/1030558418",
+            "held_raw_pp": "0",
+            "reuse_eq": "281820064975/227238131169",
+            "held_eq": "57995422700/32462590167",
+            "reuse_minus_held_eq": "-124147893925/227238131169",
+            "reuse_centered": "-955330928435/1590666918183",
+            "held_centered": "0"
+          },
+          "equal_item": {
+            "reuse_raw_pp": -0.7784619858568818,
+            "held_raw_pp": 0.0,
+            "reuse_eq": 1.543194352768836,
+            "held_eq": 1.9605856040373444,
+            "reuse_minus_held_eq": -0.4173912512685083,
+            "reuse_centered": -0.5557359059350302,
+            "held_centered": 0.0
+          }
+        },
+        "equal": {
+          "n": 103,
+          "any_accept_n": 101,
+          "certain_accept_n": 81,
+          "expected_number_accepted": 99.28178029171036,
+          "acceptance_probability": 0.9639007795311686,
+          "exact_expected_number": "2740787719/27606150",
+          "sign_counts_raw_among_possible": {
+            "positive": 11,
+            "zero": 90,
+            "negative": 0
+          },
+          "pooled": {
+            "reuse_raw_pp": 0.4662128592844394,
+            "held_raw_pp": 0.0,
+            "reuse_eq": 1.9373743653507411,
+            "held_eq": 1.3804650382386991,
+            "reuse_minus_held_eq": 0.5569093271120419,
+            "reuse_centered": 0.6834889254641665,
+            "held_centered": 0.0
+          },
+          "pooled_exact": {
+            "reuse_raw_pp": "450984875/967336842",
+            "held_raw_pp": "0",
+            "reuse_eq": "669051415325/345339252594",
+            "held_eq": "953457529075/690678505188",
+            "reuse_minus_held_eq": "128215100525/230226168396",
+            "reuse_centered": "367166418385/537194392924",
+            "held_centered": "0"
+          },
+          "equal_item": {
+            "reuse_raw_pp": 0.6383300548176127,
+            "held_raw_pp": 0.0,
+            "reuse_eq": 2.468571686133165,
+            "held_eq": 1.6961094850786502,
+            "reuse_minus_held_eq": 0.7724622010545148,
+            "reuse_centered": 0.9643302009226771,
+            "held_centered": 0.0
+          }
+        },
+        "transfer_higher": {
+          "n": 177,
+          "any_accept_n": 171,
+          "certain_accept_n": 53,
+          "expected_number_accepted": 153.23418607810217,
+          "acceptance_probability": 0.8657298648480348,
+          "exact_expected_number": "705034321/4601025",
+          "sign_counts_raw_among_possible": {
+            "positive": 118,
+            "zero": 53,
+            "negative": 0
+          },
+          "pooled": {
+            "reuse_raw_pp": 3.0477804628275207,
+            "held_raw_pp": 0.0,
+            "reuse_eq": 7.804008878518196,
+            "held_eq": 4.421513902348768,
+            "reuse_minus_held_eq": 3.382494976169428,
+            "reuse_centered": 3.8013397628439964,
+            "held_centered": 0.0
+          },
+          "pooled_exact": {
+            "reuse_raw_pp": "12892738975/4230205926",
+            "held_raw_pp": "0",
+            "reuse_eq": "924351808925/118445765928",
+            "held_eq": "523709600725/118445765928",
+            "reuse_minus_held_eq": "50080276025/14805720741",
+            "reuse_centered": "9455304595015/2487361084488",
+            "held_centered": "0"
+          },
+          "equal_item": {
+            "reuse_raw_pp": 4.058333202364762,
+            "held_raw_pp": 0.0,
+            "reuse_eq": 9.877492159806696,
+            "held_eq": 5.11120612976906,
+            "reuse_minus_held_eq": 4.766286030037636,
+            "reuse_centered": 5.253082370176297,
+            "held_centered": 0.0
+          }
+        }
+      }
+    },
+    "Qwen": {
+      "none": {
+        "n": 494,
+        "any_accept_n": 494,
+        "certain_accept_n": 494,
+        "expected_number_accepted": 494.0,
+        "acceptance_probability": 1.0,
+        "exact_expected_number": "494",
+        "sign_counts_raw_among_possible": {
+          "positive": 0,
+          "zero": 494,
+          "negative": 0
+        },
+        "pooled": {
+          "reuse_raw_pp": 0.0,
+          "held_raw_pp": 0.0,
+          "reuse_eq": 5.662671224412115,
+          "held_eq": 5.662671224412115,
+          "reuse_minus_held_eq": 0.0,
+          "reuse_centered": 0.0,
+          "held_centered": 0.0
+        },
+        "pooled_exact": {
+          "reuse_raw_pp": "0",
+          "held_raw_pp": "0",
+          "reuse_eq": "4582075/809172",
+          "held_eq": "4582075/809172",
+          "reuse_minus_held_eq": "0",
+          "reuse_centered": "0",
+          "held_centered": "0"
+        },
+        "equal_item": {
+          "reuse_raw_pp": 0.0,
+          "held_raw_pp": 0.0,
+          "reuse_eq": 5.662671224412115,
+          "held_eq": 5.662671224412115,
+          "reuse_minus_held_eq": 0.0,
+          "reuse_centered": 0.0,
+          "held_centered": 0.0
+        },
+        "pooled_stem_percentile95": {
+          "reuse_raw_pp": [
+            0.0,
+            0.0
+          ],
+          "held_raw_pp": [
+            0.0,
+            0.0
+          ],
+          "reuse_eq": [
+            4.9743958479521355,
+            6.376760386522048
+          ],
+          "held_eq": [
+            4.9743958479521355,
+            6.376760386522048
+          ],
+          "reuse_minus_held_eq": [
+            0.0,
+            0.0
+          ],
+          "reuse_centered": [
+            0.0,
+            0.0
+          ],
+          "held_centered": [
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "ceiling": {
+        "n": 494,
+        "any_accept_n": 324,
+        "certain_accept_n": 179,
+        "expected_number_accepted": 286.7965034965035,
+        "acceptance_probability": 0.5805597236771326,
+        "exact_expected_number": "410119/1430",
+        "sign_counts_raw_among_possible": {
+          "positive": 145,
+          "zero": 179,
+          "negative": 0
+        },
+        "pooled": {
+          "reuse_raw_pp": 2.286714343885555,
+          "held_raw_pp": 0.0,
+          "reuse_eq": 8.479448976810717,
+          "held_eq": 4.755157784827222,
+          "reuse_minus_held_eq": 3.724291191983496,
+          "reuse_centered": 3.779615408788022,
+          "held_centered": 0.0
+        },
+        "pooled_exact": {
+          "reuse_raw_pp": "937825/410119",
+          "held_raw_pp": "0",
+          "reuse_eq": "438175475/51674994",
+          "held_eq": "17551625/3691071",
+          "reuse_minus_held_eq": "192452725/51674994",
+          "reuse_centered": "151909025/40191662",
+          "held_centered": "0"
+        },
+        "equal_item": {
+          "reuse_raw_pp": 4.177048357156344,
+          "held_raw_pp": 0.0,
+          "reuse_eq": 14.211203494984245,
+          "held_eq": 5.521928160333731,
+          "reuse_minus_held_eq": 8.689275334650514,
+          "reuse_centered": 7.68722284743507,
+          "held_centered": 0.0
+        },
+        "pooled_stem_percentile95": {
+          "reuse_raw_pp": [
+            1.8768332828777887,
+            2.727049485087462
+          ],
+          "held_raw_pp": [
+            0.0,
+            0.0
+          ],
+          "reuse_eq": [
+            7.189275321405867,
+            9.836267067839795
+          ],
+          "held_eq": [
+            4.050194908668791,
+            5.493165128951411
+          ],
+          "reuse_minus_held_eq": [
+            2.969617943703145,
+            4.536537300998244
+          ],
+          "reuse_centered": [
+            3.057836064544135,
+            4.560698405882278
+          ],
+          "held_centered": [
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "gap": {
+        "n": 494,
+        "any_accept_n": 480,
+        "certain_accept_n": 285,
+        "expected_number_accepted": 444.69805503483826,
+        "acceptance_probability": 0.9001984919733568,
+        "exact_expected_number": "6138200606/13803075",
+        "sign_counts_raw_among_possible": {
+          "positive": 79,
+          "zero": 307,
+          "negative": 94
+        },
+        "pooled": {
+          "reuse_raw_pp": -0.1349804028586354,
+          "held_raw_pp": 0.0,
+          "reuse_eq": 5.463923489438321,
+          "held_eq": 5.557963779456593,
+          "reuse_minus_held_eq": -0.09404029001827176,
+          "reuse_centered": -0.11624989020129282,
+          "held_centered": 0.0
+        },
+        "pooled_exact": {
+          "reuse_raw_pp": "-6628294325/49105604848",
+          "held_raw_pp": "0",
+          "reuse_eq": "4225870967725/773413276356",
+          "held_eq": "8597205953075/1546826552712",
+          "reuse_minus_held_eq": "-16162668625/171869616968",
+          "reuse_centered": "-2517457836785/21655571737968",
+          "held_centered": "0"
+        },
+        "equal_item": {
+          "reuse_raw_pp": -0.3374554616478784,
+          "held_raw_pp": 0.0,
+          "reuse_eq": 5.62948385698554,
+          "held_eq": 5.606426197270467,
+          "reuse_minus_held_eq": 0.02305765971507294,
+          "reuse_centered": -0.07433676673900318,
+          "held_centered": 0.0
+        },
+        "pooled_stem_percentile95": {
+          "reuse_raw_pp": [
+            -0.3574983336293485,
+            0.07363354148686774
+          ],
+          "held_raw_pp": [
+            0.0,
+            0.0
+          ],
+          "reuse_eq": [
+            4.691258037121459,
+            6.273531573874946
+          ],
+          "held_eq": [
+            4.834993286421262,
+            6.309325976046605
+          ],
+          "reuse_minus_held_eq": [
+            -0.342460626727561,
+            0.14497385758450226
+          ],
+          "reuse_centered": [
+            -0.395245813777941,
+            0.15148638734232847
+          ],
+          "held_centered": [
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "both": {
+        "n": 494,
+        "any_accept_n": 316,
+        "certain_accept_n": 105,
+        "expected_number_accepted": 252.60867956958867,
+        "acceptance_probability": 0.5113536023675884,
+        "exact_expected_number": "1072854323/4247100",
+        "sign_counts_raw_among_possible": {
+          "positive": 128,
+          "zero": 117,
+          "negative": 71
+        },
+        "pooled": {
+          "reuse_raw_pp": 1.7897050740979543,
+          "held_raw_pp": 0.0,
+          "reuse_eq": 7.804144946648345,
+          "held_eq": 4.634260140299915,
+          "reuse_minus_held_eq": 3.1698848063484295,
+          "reuse_centered": 3.1748240814146436,
+          "held_centered": 0.0
+        },
+        "pooled_exact": {
+          "reuse_raw_pp": "74883620200/41841318597",
+          "held_raw_pp": "0",
+          "reuse_eq": "13714500033775/1757335381074",
+          "held_eq": "581710664975/125523955791",
+          "reuse_minus_held_eq": "1856850241375/585778460358",
+          "reuse_centered": "166900063285/52569861827",
+          "held_centered": "0"
+        },
+        "equal_item": {
+          "reuse_raw_pp": 3.0727916603763403,
+          "held_raw_pp": 0.0,
+          "reuse_eq": 13.032212959459232,
+          "held_eq": 5.418170183259339,
+          "reuse_minus_held_eq": 7.614042776199892,
+          "reuse_centered": 6.539385332451508,
+          "held_centered": 0.0
+        },
+        "pooled_stem_percentile95": {
+          "reuse_raw_pp": [
+            1.2637601539456764,
+            2.346593521531818
+          ],
+          "held_raw_pp": [
+            0.0,
+            0.0
+          ],
+          "reuse_eq": [
+            6.442022711609124,
+            9.249375905440102
+          ],
+          "held_eq": [
+            3.901640003217185,
+            5.410892152672301
+          ],
+          "reuse_minus_held_eq": [
+            2.3173342723777295,
+            4.072009221576562
+          ],
+          "reuse_centered": [
+            2.3307700675081726,
+            4.065413459574316
+          ],
+          "held_centered": [
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "selective_calibration": {
+        "raw_pp": 1.7897050740979543,
+        "eq": 7.804144946648345,
+        "naive_centered": 3.1748240814146436,
+        "screen_conditioned_raw_pp": 0.0,
+        "screen_conditioned_eq": 0.0,
+        "variable_total_fraction": 0.6453067743682145,
+        "narrowed_support_fraction": 0.2573497485139156,
+        "new_singleton_fraction": 0.04036307142558643,
+        "new_singleton_fraction_given_variable_total": 0.06254865597080358,
+        "exact": {
+          "raw_pp": "74883620200/41841318597",
+          "eq": "13714500033775/1757335381074",
+          "naive_centered": "166900063285/52569861827",
+          "screen_conditioned_raw_pp": "0",
+          "screen_conditioned_eq": "0",
+          "variable_total_fraction": "189003404374/292889230179",
+          "narrowed_support_fraction": "75374969729/292889230179",
+          "new_singleton_fraction": "1244411465/30830445282",
+          "new_singleton_fraction_given_variable_total": "23643817835/378006808748"
+        }
+      },
+      "both_source16_sensitivity": {
+        "n": 494,
+        "any_accept_n": 306,
+        "certain_accept_n": 129,
+        "expected_number_accepted": 252.32167832167832,
+        "acceptance_probability": 0.510772628181535,
+        "exact_expected_number": "36082/143",
+        "sign_counts_raw_among_possible": {
+          "positive": 122,
+          "zero": 141,
+          "negative": 43
+        },
+        "pooled": {
+          "reuse_raw_pp": 1.732519754386613,
+          "held_raw_pp": 0.0,
+          "reuse_eq": 7.761206543355537,
+          "held_eq": 4.66692398032817,
+          "reuse_minus_held_eq": 3.0942825630273667,
+          "reuse_centered": 3.106107315377173,
+          "held_centered": 0.0
+        },
+        "pooled_exact": {
+          "reuse_raw_pp": "562615/324738",
+          "held_raw_pp": "0",
+          "reuse_eq": "105855065/13638996",
+          "held_eq": "127304315/27277992",
+          "reuse_minus_held_eq": "84405815/27277992",
+          "reuse_centered": "169456741/54555984",
+          "held_centered": "0"
+        },
+        "equal_item": {
+          "reuse_raw_pp": 3.307525784814778,
+          "held_raw_pp": 0.0,
+          "reuse_eq": 13.291160461122598,
+          "held_eq": 5.449689282881879,
+          "reuse_minus_held_eq": 7.841471178240718,
+          "reuse_centered": 6.748768439318563,
+          "held_centered": 0.0
+        }
+      },
+      "gap_by_observed_hits": {
+        "source_higher": {
+          "n": 158,
+          "any_accept_n": 153,
+          "certain_accept_n": 53,
+          "expected_number_accepted": 133.24450160562048,
+          "acceptance_probability": 0.8433196304153195,
+          "exact_expected_number": "204353761/1533675",
+          "sign_counts_raw_among_possible": {
+            "positive": 0,
+            "zero": 59,
+            "negative": 94
+          },
+          "pooled": {
+            "reuse_raw_pp": -2.0029440990920753,
+            "held_raw_pp": 0.0,
+            "reuse_eq": 6.071253817397406,
+            "held_eq": 8.25677286340616,
+            "reuse_minus_held_eq": -2.1855190460087552,
+            "reuse_centered": -2.4490093417807257,
+            "held_centered": 0.0
+          },
+          "pooled_exact": {
+            "reuse_raw_pp": "-7367564875/3678367698",
+            "held_raw_pp": "0",
+            "reuse_eq": "1875913529975/308982886632",
+            "held_eq": "318900189200/38622860829",
+            "reuse_minus_held_eq": "-675287983625/308982886632",
+            "reuse_centered": "-5296913830685/2162880206424",
+            "held_centered": "0"
+          },
+          "equal_item": {
+            "reuse_raw_pp": -3.9604210501639368,
+            "held_raw_pp": 0.0,
+            "reuse_eq": 3.3319423640236265,
+            "held_eq": 7.479457611640708,
+            "reuse_minus_held_eq": -4.147515247617082,
+            "reuse_centered": -4.496802330752389,
+            "held_centered": 0.0
+          }
+        },
+        "equal": {
+          "n": 187,
+          "any_accept_n": 187,
+          "certain_accept_n": 176,
+          "expected_number_accepted": 186.89877498311066,
+          "acceptance_probability": 0.9994586897492548,
+          "exact_expected_number": "5159555617/27606150",
+          "sign_counts_raw_among_possible": {
+            "positive": 0,
+            "zero": 187,
+            "negative": 0
+          },
+          "pooled": {
+            "reuse_raw_pp": 0.0,
+            "held_raw_pp": 0.0,
+            "reuse_eq": 2.472857571373406,
+            "held_eq": 2.472396491728564,
+            "reuse_minus_held_eq": 0.00046107964484193515,
+            "reuse_centered": -0.0006450514906718396,
+            "held_centered": 0.0
+          },
+          "pooled_exact": {
+            "reuse_raw_pp": "0",
+            "held_raw_pp": "0",
+            "reuse_eq": "1607614617725/650104007742",
+            "held_eq": "803657434000/325052003871",
+            "reuse_minus_held_eq": "33305525/72233778638",
+            "reuse_centered": "-2935453915/4550728054194",
+            "held_centered": "0"
+          },
+          "equal_item": {
+            "reuse_raw_pp": 0.0,
+            "held_raw_pp": 0.0,
+            "reuse_eq": 2.475262709882007,
+            "held_eq": 2.4747926842127104,
+            "reuse_minus_held_eq": 0.0004700256692963643,
+            "reuse_centered": -0.0006507059484180689,
+            "held_centered": 0.0
+          }
+        },
+        "transfer_higher": {
+          "n": 149,
+          "any_accept_n": 140,
+          "certain_accept_n": 56,
+          "expected_number_accepted": 124.55477844610712,
+          "acceptance_probability": 0.8359381103765579,
+          "exact_expected_number": "1146159299/9202050",
+          "sign_counts_raw_among_possible": {
+            "positive": 79,
+            "zero": 61,
+            "negative": 0
+          },
+          "pooled": {
+            "reuse_raw_pp": 1.6607613789613958,
+            "held_raw_pp": 0.0,
+            "reuse_eq": 9.302420374791035,
+            "held_eq": 7.300869813195608,
+            "reuse_minus_held_eq": 2.001550561595426,
+            "reuse_centered": 2.2057884238848127,
+            "held_centered": 0.0
+          },
+          "pooled_exact": {
+            "reuse_raw_pp": "22841965175/13753911588",
+            "held_raw_pp": "0",
+            "reuse_eq": "895612671725/96277381116",
+            "held_eq": "1054362938225/144416071674",
+            "reuse_minus_held_eq": "578112138725/288832143348",
+            "reuse_centered": "1114929546925/505456250859",
+            "held_centered": "0"
+          },
+          "equal_item": {
+            "reuse_raw_pp": 3.171184279172148,
+            "held_raw_pp": 0.0,
+            "reuse_eq": 12.353506735067922,
+            "held_eq": 7.7424380582929935,
+            "reuse_minus_held_eq": 4.611068676774929,
+            "reuse_centered": 4.660362789876773,
+            "held_centered": 0.0
+          }
+        }
+      },
+      "both_by_observed_hits": {
+        "source_higher": {
+          "n": 158,
+          "any_accept_n": 138,
+          "certain_accept_n": 24,
+          "expected_number_accepted": 103.64977597383192,
+          "acceptance_probability": 0.6560112403407083,
+          "exact_expected_number": "953790421/9202050",
+          "sign_counts_raw_among_possible": {
+            "positive": 35,
+            "zero": 32,
+            "negative": 71
+          },
+          "pooled": {
+            "reuse_raw_pp": 0.10790335616088138,
+            "held_raw_pp": 0.0,
+            "reuse_eq": 6.670357220257054,
+            "held_eq": 5.252968146344581,
+            "reuse_minus_held_eq": 1.417389073912473,
+            "reuse_centered": 1.1643667663513304,
+            "held_centered": 0.0
+          },
+          "pooled_exact": {
+            "reuse_raw_pp": "205834375/1907580842",
+            "held_raw_pp": "0",
+            "reuse_eq": "1603254950975/240355186092",
+            "held_eq": "631289068175/120177593046",
+            "reuse_minus_held_eq": "48668116375/34336455156",
+            "reuse_centered": "489757783910/420621575661",
+            "held_centered": "0"
+          },
+          "equal_item": {
+            "reuse_raw_pp": -0.45914961163217277,
+            "held_raw_pp": 0.0,
+            "reuse_eq": 8.781173792643237,
+            "held_eq": 5.4728091555062655,
+            "reuse_minus_held_eq": 3.3083646371369717,
+            "reuse_centered": 2.0606775573375815,
+            "held_centered": 0.0
+          }
+        },
+        "equal": {
+          "n": 187,
+          "any_accept_n": 82,
+          "certain_accept_n": 63,
+          "expected_number_accepted": 75.74730574527777,
+          "acceptance_probability": 0.40506580612448007,
+          "exact_expected_number": "4182182969/55212300",
+          "sign_counts_raw_among_possible": {
+            "positive": 15,
+            "zero": 67,
+            "negative": 0
+          },
+          "pooled": {
+            "reuse_raw_pp": 0.9626269165349215,
+            "held_raw_pp": 0.0,
+            "reuse_eq": 3.4547068138096986,
+            "held_eq": 1.3947865331013412,
+            "reuse_minus_held_eq": 2.059920280708357,
+            "reuse_centered": 1.7955464439859936,
+            "held_centered": 0.0
+          },
+          "pooled_exact": {
+            "reuse_raw_pp": "24155291375/25093097814",
+            "held_raw_pp": "0",
+            "reuse_eq": "910237607975/263477527047",
+            "held_eq": "367494906500/263477527047",
+            "reuse_minus_held_eq": "180914233825/87825842349",
+            "reuse_centered": "1471823536585/819707861924",
+            "held_centered": "0"
+          },
+          "equal_item": {
+            "reuse_raw_pp": 2.5606517863844895,
+            "held_raw_pp": 0.0,
+            "reuse_eq": 8.422241127854237,
+            "held_eq": 1.7727306163698755,
+            "reuse_minus_held_eq": 6.649510511484361,
+            "reuse_centered": 5.20154075084716,
+            "held_centered": 0.0
+          }
+        },
+        "transfer_higher": {
+          "n": 149,
+          "any_accept_n": 96,
+          "certain_accept_n": 18,
+          "expected_number_accepted": 73.21159785047897,
+          "acceptance_probability": 0.49135300570791257,
+          "exact_expected_number": "336848392/4601025",
+          "sign_counts_raw_among_possible": {
+            "positive": 78,
+            "zero": 18,
+            "negative": 0
+          },
+          "pooled": {
+            "reuse_raw_pp": 5.0264506216642415,
+            "held_raw_pp": 0.0,
+            "reuse_eq": 13.90939434748098,
+            "held_eq": 7.109994270958513,
+            "reuse_minus_held_eq": 6.799400076522467,
+            "reuse_centered": 7.448190930478019,
+            "held_centered": 0.0
+          },
+          "pooled_exact": {
+            "reuse_raw_pp": "13545214475/2694787136",
+            "held_raw_pp": "0",
+            "reuse_eq": "65594999675/4715877488",
+            "held_eq": "75442189325/10610724348",
+            "reuse_minus_held_eq": "288586239775/42442897392",
+            "reuse_centered": "17702876991425/2376802253952",
+            "held_centered": "0"
+          },
+          "equal_item": {
+            "reuse_raw_pp": 8.587410047923283,
+            "held_raw_pp": 0.0,
+            "reuse_eq": 23.08076603458649,
+            "held_eq": 8.453439624039133,
+            "reuse_minus_held_eq": 14.627326410547356,
+            "reuse_centered": 14.120270005964825,
+            "held_centered": 0.0
+          }
+        }
+      }
+    }
+  },
+  "fixed_full_gate": {
+    "Llama": {
+      "Llama": {
+        "accepted": 473,
+        "expected_raw_pp": 0,
+        "transfer_eq_4_4": 2.6763498618678323,
+        "transfer_eq_8_8": 2.2920821446191426,
+        "transfer_accuracy_percent": 23.55972515856237,
+        "exact": {
+          "transfer_eq_4_4": "136855375/51135084",
+          "transfer_eq_8_8": "117205813/51135084",
+          "transfer_accuracy_percent": "44575/1892"
+        },
+        "stem_percentile95": {
+          "transfer_eq_4_4": [
+            2.2880459466148593,
+            3.0856725832811223
+          ],
+          "transfer_eq_8_8": [
+            1.973476703715673,
+            2.6286793970065623
+          ],
+          "transfer_accuracy_percent": [
+            21.565771802957805,
+            25.594703763888262
+          ]
+        }
+      },
+      "Qwen": {
+        "accepted": 473,
+        "expected_raw_pp": 0,
+        "transfer_eq_4_4": 5.786281098120422,
+        "transfer_eq_8_8": 6.973126083062658,
+        "transfer_accuracy_percent": 56.64640591966173,
+        "exact": {
+          "transfer_eq_4_4": "147940985/25567542",
+          "transfer_eq_8_8": "89142847/12783771",
+          "transfer_accuracy_percent": "107175/1892"
+        },
+        "stem_percentile95": {
+          "transfer_eq_4_4": [
+            5.090072313898794,
+            6.520677144027794
+          ],
+          "transfer_eq_8_8": [
+            5.910792707395694,
+            8.10216625522922
+          ],
+          "transfer_accuracy_percent": [
+            53.11808963510767,
+            60.13318570521254
+          ]
+        }
+      }
+    },
+    "Qwen": {
+      "Llama": {
+        "accepted": 258,
+        "expected_raw_pp": 0,
+        "transfer_eq_4_4": 1.2106996506221313,
+        "transfer_eq_8_8": 1.042195889095114,
+        "transfer_accuracy_percent": 14.462209302325581,
+        "exact": {
+          "transfer_eq_4_4": "1298795/1072764",
+          "transfer_eq_8_8": "14534393/13945932",
+          "transfer_accuracy_percent": "4975/344"
+        },
+        "stem_percentile95": {
+          "transfer_eq_4_4": [
+            0.869361324457521,
+            1.5884019025105969
+          ],
+          "transfer_eq_8_8": [
+            0.7717751102365551,
+            1.3410755136280774
+          ],
+          "transfer_accuracy_percent": [
+            12.306931100535753,
+            16.746325094355683
+          ]
+        }
+      },
+      "Qwen": {
+        "accepted": 258,
+        "expected_raw_pp": 0,
+        "transfer_eq_4_4": 4.2303574619466096,
+        "transfer_eq_8_8": 3.425944605208171,
+        "transfer_accuracy_percent": 29.31201550387597,
+        "exact": {
+          "transfer_eq_4_4": "117992555/27891864",
+          "transfer_eq_8_8": "95555981/27891864",
+          "transfer_accuracy_percent": "15125/516"
+        },
+        "stem_percentile95": {
+          "transfer_eq_4_4": [
+            3.552328555382813,
+            4.93951120173677
+          ],
+          "transfer_eq_8_8": [
+            2.902876037814851,
+            3.9749111154273074
+          ],
+          "transfer_accuracy_percent": [
+            26.045346129576536,
+            32.62872261103236
+          ]
+        }
+      }
+    }
+  },
+  "gate_intersection": {
+    "both": 254,
+    "Llama_only": 219,
+    "Qwen_only": 4,
+    "neither": 17
+  }
+}

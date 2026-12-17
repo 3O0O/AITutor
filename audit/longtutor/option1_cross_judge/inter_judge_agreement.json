@@ -1,0 +1,74 @@
+{
+  "judges": [
+    "gemini-3-flash-preview",
+    "gpt-5-mini"
+  ],
+  "arms": {
+    "M2-v1.0": {
+      "n": 100,
+      "task2_semantic_correctness": {
+        "n": 100,
+        "agreements": 100,
+        "exact_agreement": 1.0,
+        "cohens_kappa": 1.0
+      },
+      "task2_non_exact_label_subset": {
+        "n": 39,
+        "agreements": 39,
+        "exact_agreement": 1.0,
+        "cohens_kappa": null
+      },
+      "T-Avg": {
+        "pearson": 0.5728009877752418,
+        "spearman": 0.5560872667389632,
+        "mean_absolute_difference": 0.595
+      }
+    },
+    "B0": {
+      "n": 100,
+      "task2_semantic_correctness": {
+        "n": 100,
+        "agreements": 100,
+        "exact_agreement": 1.0,
+        "cohens_kappa": 1.0
+      },
+      "task2_non_exact_label_subset": {
+        "n": 71,
+        "agreements": 71,
+        "exact_agreement": 1.0,
+        "cohens_kappa": null
+      },
+      "T-Avg": {
+        "pearson": 0.26113875978714574,
+        "spearman": 0.2060514504411997,
+        "mean_absolute_difference": 1.9275
+      }
+    }
+  },
+  "paired_M2_vs_B0": {
+    "gemini-3-flash-preview": {
+      "T-Avg": {
+        "wins": 95,
+        "ties": 4,
+        "losses": 1
+      },
+      "task2_semantic_correctness": {
+        "wins": 43,
+        "ties": 46,
+        "losses": 11
+      }
+    },
+    "gpt-5-mini": {
+      "T-Avg": {
+        "wins": 40,
+        "ties": 16,
+        "losses": 44
+      },
+      "task2_semantic_correctness": {
+        "wins": 43,
+        "ties": 46,
+        "losses": 11
+      }
+    }
+  }
+}

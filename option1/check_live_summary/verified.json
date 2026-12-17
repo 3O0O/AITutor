@@ -1,0 +1,15 @@
+{
+ "CA": 0,
+ "after_60min_release_breaches": 1,
+ "after_60min_work_breaches": 0,
+ "checkpoints": 480,
+ "dialogues": 360,
+ "draws": 5760,
+ "gate_sha256": "b1c459ae6583394607cd4dc436ed894dfb116ccecaf8a19cc67947c0bed81609",
+ "greedy": 38,
+ "native_regrades": 5760,
+ "packet_prefixes": 48,
+ "pass_gate": false,
+ "passed": true,
+ "result": "stopped_at_gate"
+}

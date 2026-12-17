@@ -1,0 +1,153 @@
+"""Mac client. Only pinned summaries and Slurm receipts leave CLUSTER."""
+import json
+import os
+from pathlib import Path
+import re
+import shlex
+import subprocess
+import sys
+import tarfile
+import io
+
+import preflight
+from protocol import ROOT, RUN, HERE, digest, read, require, save, wire
+
+DEST = preflight.LOCAL
+SSH = ["ssh", "-S", str(Path.home()/".ssh/<SSH_SOCKET>"), "-o", "BatchMode=yes",
+       "-o", "ControlMaster=no", "-o", "ForwardAgent=no", "-o", "ProxyCommand=false",
+       "-o", "StrictHostKeyChecking=yes", "<CLUSTER_USER>@<CLUSTER_HOST>"]
+
+
+def remote(command):
+    return subprocess.check_output(SSH + [f"cd {ROOT} && {command}"])
+
+
+def fetch(names, area="summary"):
+    """No recursive downloads. Never extract tar paths, links or unexpected members."""
+    require(area in ("summary", "submission") and all(re.fullmatch(r"[A-Za-z0-9_.-]+", x) for x in names),
+            "unexpected artifact name")
+    args = " ".join(map(shlex.quote, names))
+    payload = remote(f"cd {RUN}/{area} && tar -cf - -- {args}")
+    result = {}
+    with tarfile.open(fileobj=io.BytesIO(payload)) as bundle:
+        for m in bundle:
+            require(m.isfile() and m.name in names and m.size < 2**20, "unexpected transfer")
+            result[m.name] = bundle.extractfile(m).read()
+    require(set(names) == set(result), "incomplete transfer")
+    return result
+
+
+def store(artifacts):
+    for name, blob in artifacts.items():
+        path = DEST / name
+        require(path.parent == DEST and not path.is_symlink(), "unsafe local path")
+        path.write_bytes(blob)
+
+
+def matched(a, b):
+    require(a["passed"] and b["passed"] and not a["remote"] and b["remote"] and
+            a["sources"] == b["sources"] == preflight.sources() and
+            a["manifests"] == b["manifests"] == preflight.hashes(DEST) and
+            set(a["names"]) < set(b["names"]) and
+            all(x[k] == 0 for x in (a, b) for k in ("skips", "failures", "errors")),
+            "different deployment, data or tests")
+
+
+def verify_seal():
+    files = fetch(["deployment.json", "preflight.json", "remote_tests.log", *preflight.MANIFESTS])
+    matched(read(DEST / "local_preflight.json"), json.loads(files["preflight.json"]))
+    for name in preflight.MANIFESTS:
+        require(files[name] == (DEST / name).read_bytes(), "manifest mismatch " + name)
+    frozen = remote(f"sha256sum --quiet -c {RUN}/frozen.sha256 && cat {RUN}/frozen.sha256")
+    frozen_files = {line.split("  ", 1)[1]: line[:64] for line in frozen.decode().splitlines()}
+    for name, sha in preflight.sources().items():
+        require(frozen_files["option1-code/live_fast/" + name] == sha, "code mismatch " + name)
+    for name, blob in files.items():
+        require(frozen_files[str(RUN.relative_to(ROOT) / "summary" / name)] == digest(blob),
+                "summary seal " + name)
+    remote_sha = remote(f"sha256sum {RUN}/frozen.sha256").decode().split()[0]
+    require(remote_sha == digest(frozen), "remote seal mismatch")
+    deploy = json.loads(files["deployment.json"])
+    require(not any(deploy["clean"].values()) and deploy["code_sha256"] == digest(preflight.sources()),
+            "unclean deployment")
+    store(dict(files, **{"frozen.sha256": frozen}))
+    result = dict(frozen_sha256=remote_sha, remote=deploy["manifests"], local=preflight.hashes(DEST),
+                  code_sha256=deploy["code_sha256"], files=deploy["files"], clean=deploy["clean"],
+                  frozen_files=len(frozen_files))
+    save(DEST / "verified_deployment.json", result)
+    print(wire(result))
+
+
+def receipts():
+    files = fetch(["time.txt", "before.psv", "sbatch.txt", "job.control", "queue.psv",
+                   "start.psv", "pins.sha256"], area="submission")
+    job = remote(f"cat {RUN}/job.id")
+    store(dict(files, **{"job.id": job}))
+    j = job.decode().strip()
+    require(j.isdigit() and not files["before.psv"] and files["sbatch.txt"].decode().strip().split(";")[0] == j,
+            "submission mismatch")
+    queue = files["queue.psv"].decode().strip().split("|")
+    start = files["start.psv"].decode().strip().split("|")
+    control = files["job.control"].decode()
+    require(queue[:2] == [j, "opt1-live-eduardo"] and queue[3:7] == ["gpu", "gpu_queue", "12:00:00", "1"]
+            and "nvidia_h100_80gb_hbm3:1" in control and f"JobId={j} " in control, "resource mismatch")
+    receipt = dict(job=j, name=queue[1], state=queue[2], partition=queue[3], qos=queue[4],
+                   time=queue[5], nodes=queue[6], gres=queue[7], node=queue[8], reason=queue[10],
+                   submitted=files["time.txt"].decode().strip(), prequeue_empty=True,
+                   start=queue[9] if queue[9] not in ("N/A","Unknown") or len(start)<6 else start[4],
+                   scheduled_node=start[5] if len(start)>=6 else None, timezone="Asia/Shanghai",
+                   seal=digest((DEST / "frozen.sha256").read_bytes()))
+    save(DEST / "submission.json", receipt)
+    print(wire(receipt))
+
+
+def finalize():
+    job = (DEST / "job.id").read_text().strip()
+    require(job.isdigit(), "missing local submission")
+    print(remote(f"bash option1-code/live_fast/finalize.sh {job}").decode())
+    pins = fetch(["transfer.sha256"])
+    wanted = {line.split("  summary/", 1)[1]: line[:64] for line in pins["transfer.sha256"].decode().splitlines()}
+    allowed = set(preflight.MANIFESTS) | {"accounting.psv", "verified.json", "parity.json", "gpu.json",
+              "gate.json", "full.json", "packet.json", "outcome.json", "preflight.json",
+              "remote_tests.log", "deployment.json", "handoff.json"}
+    require(set(wanted) <= allowed, "unexpected summary member")
+    retrieved = fetch(list(wanted))
+    require(all(digest(retrieved[k]) == v for k, v in wanted.items()), "transfer digest")
+    store({**pins, **retrieved})
+    if "verified.json" not in retrieved:
+        print("INCOMPLETE", (DEST / "gpu.json").read_text() if "gpu.json" in retrieved else "See accounting.psv")
+        raise SystemExit(1)
+    result = read(DEST / "verified.json")
+    require(result["job"] == job and result["passed"], "wrong job")
+    gate = read(DEST / "gate.json")
+    print("Verified", wire(result))
+    print("TR transfer out of 1536", gate["hits"], "margin", gate["margin_hits"], "pass", gate["pass_gate"])
+    print("Paired 95% CI in pp", gate["bootstrap"]["ci95_pp"])
+    if result["pass_gate"]:
+        for name, stats in read(DEST / "full.json")["arms"].items():
+            for kind in ("same", "transfer"):
+                print(name, kind, wire({k:v for k,v in stats[kind].items() if k != "source_hits"}))
+    print("Summary directory", DEST)
+
+
+if __name__ == "__main__":
+    os.umask(0o077)
+    require(sys.dont_write_bytecode and __debug__ and HERE.name == "live_fast_code", "use local python3 -B")
+    action, = sys.argv[1:]
+    if action == "manifests":
+        store(fetch(preflight.MANIFESTS))
+    elif action == "seal":
+        verify_seal()
+    elif action == "submit":
+        require(not (DEST / "job.id").exists(), "already submitted")
+        matched(read(DEST / "local_preflight.json"), read(DEST / "preflight.json"))
+        seal = read(DEST / "verified_deployment.json")["frozen_sha256"]
+        require(seal == digest((DEST / "frozen.sha256").read_bytes()), "stale local seal")
+        print(remote("bash option1-code/live_fast/submit.sh " + seal).decode())
+        receipts()
+    elif action == "receipts":
+        receipts()
+    elif action == "finalize":
+        finalize()
+    else:
+        raise SystemExit("expected manifests, seal, submit, receipts or finalize")

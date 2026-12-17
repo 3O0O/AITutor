@@ -1,0 +1,31 @@
+{
+  "release_manifest_sha256": "998e03cf4cd84363826e33a47556b543a6403a131eeda526fc4f7daae3472f1d",
+  "protocol_sha256": "b62052c28bd710f11e8b461c557f0896b2ff93717e3e7d76b0708c1021bd4351",
+  "providers": {
+    "gemini-3-flash-preview": {
+      "flags": {
+        "count": 133,
+        "n": 133,
+        "rate": 1.0
+      },
+      "pair": {
+        "count": 133,
+        "n": 133,
+        "rate": 1.0
+      }
+    },
+    "gpt-5-mini": {
+      "flags": {
+        "count": 133,
+        "n": 133,
+        "rate": 1.0
+      },
+      "pair": {
+        "count": 133,
+        "n": 133,
+        "rate": 1.0
+      }
+    }
+  },
+  "unresolved_failures": 0
+}

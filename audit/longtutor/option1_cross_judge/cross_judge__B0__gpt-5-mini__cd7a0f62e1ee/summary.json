@@ -1,0 +1,91 @@
+{
+  "skip_task1": false,
+  "all": {
+    "n": 100,
+    "official": {
+      "count": 100,
+      "has_image_marker": false,
+      "task1": {
+        "IE": {
+          "exact_correct": 8,
+          "semantic_correct": 95,
+          "total": 100,
+          "exact_accuracy": 0.08,
+          "semantic_accuracy": 0.95
+        },
+        "MR": {
+          "exact_correct": 1,
+          "semantic_correct": 44,
+          "total": 100,
+          "exact_accuracy": 0.01,
+          "semantic_accuracy": 0.44
+        },
+        "HC": {
+          "exact_correct": 55,
+          "semantic_correct": 66,
+          "total": 100,
+          "exact_accuracy": 0.55,
+          "semantic_accuracy": 0.66
+        }
+      },
+      "task2": {
+        "accuracy": 0.29,
+        "macro_f1": 0.188,
+        "class_counts": {
+          "RF": {
+            "gold": 25,
+            "pred": 0
+          },
+          "CG": {
+            "gold": 25,
+            "pred": 15
+          },
+          "PE": {
+            "gold": 25,
+            "pred": 85
+          },
+          "TD": {
+            "gold": 25,
+            "pred": 0
+          },
+          "OTHER": {
+            "gold": 0,
+            "pred": 0
+          }
+        }
+      },
+      "task3": {
+        "history_score": 1.29,
+        "strategy_score": 4.39,
+        "coherence_score": 4.9,
+        "comprehension_score": 4.79,
+        "overall_score": 3.99,
+        "paper_four_dimension_mean": 3.8425
+      }
+    }
+  },
+  "inter_judge_agreement": {
+    "judges": [
+      "gemini-3-flash-preview",
+      "gpt-5-mini"
+    ],
+    "n": 100,
+    "task2_semantic_correctness": {
+      "n": 100,
+      "agreements": 100,
+      "exact_agreement": 1.0,
+      "cohens_kappa": 1.0
+    },
+    "task2_non_exact_label_subset": {
+      "n": 71,
+      "agreements": 71,
+      "exact_agreement": 1.0,
+      "cohens_kappa": null
+    },
+    "T-Avg": {
+      "pearson": 0.26113875978714574,
+      "spearman": 0.2060514504411997,
+      "mean_absolute_difference": 1.9275
+    }
+  }
+}

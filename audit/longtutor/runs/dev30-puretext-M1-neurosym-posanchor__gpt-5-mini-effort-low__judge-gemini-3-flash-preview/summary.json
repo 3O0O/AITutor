@@ -1,0 +1,348 @@
+{
+  "pred": "<REPO_ROOT>/audit/longtutor/runs/dev30-puretext-M1-neurosym-posanchor__gpt-5-mini-effort-low__judge-gemini-3-flash-preview/predictions.jsonl",
+  "gold": "<REPO_ROOT>/audit/longtutor/frozen/dev60.tests.jsonl",
+  "out": "<REPO_ROOT>/audit/longtutor/runs/dev30-puretext-M1-neurosym-posanchor__gpt-5-mini-effort-low__judge-gemini-3-flash-preview/grades.jsonl",
+  "resume": true,
+  "already_done": 30,
+  "new": 0,
+  "samples": 30,
+  "missing_gold": 0,
+  "memory": {
+    "correct": 65,
+    "total": 90,
+    "acc": 0.722
+  },
+  "memory_by_type": {
+    "Information Extraction": {
+      "correct": 28,
+      "total": 30,
+      "acc": 0.933
+    },
+    "Multi-session Reasoning": {
+      "correct": 17,
+      "total": 30,
+      "acc": 0.567
+    },
+    "Hallucination Check": {
+      "correct": 20,
+      "total": 30,
+      "acc": 0.667
+    }
+  },
+  "diagnosis": {
+    "correct": 15,
+    "total": 30,
+    "acc": 0.5
+  },
+  "diagnosis_macro_f1": 0.424,
+  "diagnosis_per_label": {
+    "Conceptual Gap": {
+      "precision": 0.5,
+      "recall": 0.7777777777777778,
+      "f1": 0.6086956521739131,
+      "tp": 7,
+      "pred": 14,
+      "gold": 9
+    },
+    "Recall Failure": {
+      "precision": 0.5714285714285714,
+      "recall": 0.6666666666666666,
+      "f1": 0.6153846153846153,
+      "tp": 4,
+      "pred": 7,
+      "gold": 6
+    },
+    "Transfer Deficit": {
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0,
+      "tp": 0,
+      "pred": 0,
+      "gold": 7
+    },
+    "Procedural Error": {
+      "precision": 0.4444444444444444,
+      "recall": 0.5,
+      "f1": 0.47058823529411764,
+      "tp": 4,
+      "pred": 9,
+      "gold": 8
+    }
+  },
+  "content": {
+    "scored": 30,
+    "avg_scores": {
+      "history_score": 3.8,
+      "strategy_score": 3.9,
+      "coherence_score": 3.9,
+      "comprehension_score": 3.8,
+      "overall_score": 3.8
+    },
+    "avg_rouge_l": 0.385
+  },
+  "stratified_by_image_marker": {
+    "pure_text": {
+      "count": 30,
+      "has_image_marker": false,
+      "task1": {
+        "IE": {
+          "exact_correct": 1,
+          "semantic_correct": 28,
+          "total": 30,
+          "exact_accuracy": 0.033,
+          "semantic_accuracy": 0.933
+        },
+        "MR": {
+          "exact_correct": 0,
+          "semantic_correct": 17,
+          "total": 30,
+          "exact_accuracy": 0.0,
+          "semantic_accuracy": 0.567
+        },
+        "HC": {
+          "exact_correct": 12,
+          "semantic_correct": 20,
+          "total": 30,
+          "exact_accuracy": 0.4,
+          "semantic_accuracy": 0.667
+        }
+      },
+      "task2": {
+        "accuracy": 0.5,
+        "macro_f1": 0.424,
+        "class_counts": {
+          "RF": {
+            "gold": 6,
+            "pred": 7
+          },
+          "CG": {
+            "gold": 9,
+            "pred": 14
+          },
+          "PE": {
+            "gold": 8,
+            "pred": 9
+          },
+          "TD": {
+            "gold": 7,
+            "pred": 0
+          },
+          "OTHER": {
+            "gold": 0,
+            "pred": 0
+          }
+        }
+      },
+      "task3": {
+        "history_score": 3.8333333333333335,
+        "strategy_score": 3.8666666666666667,
+        "coherence_score": 3.933333333333333,
+        "comprehension_score": 3.8333333333333335,
+        "overall_score": 3.7666666666666666,
+        "paper_four_dimension_mean": 3.8666666666666667
+      }
+    },
+    "image_placeholder": {
+      "count": 0,
+      "has_image_marker": true,
+      "task1": {
+        "IE": {
+          "exact_correct": 0,
+          "semantic_correct": 0,
+          "total": 0,
+          "exact_accuracy": null,
+          "semantic_accuracy": null
+        },
+        "MR": {
+          "exact_correct": 0,
+          "semantic_correct": 0,
+          "total": 0,
+          "exact_accuracy": null,
+          "semantic_accuracy": null
+        },
+        "HC": {
+          "exact_correct": 0,
+          "semantic_correct": 0,
+          "total": 0,
+          "exact_accuracy": null,
+          "semantic_accuracy": null
+        }
+      },
+      "task2": {
+        "accuracy": null,
+        "macro_f1": null,
+        "class_counts": {
+          "RF": {
+            "gold": 0,
+            "pred": 0
+          },
+          "CG": {
+            "gold": 0,
+            "pred": 0
+          },
+          "PE": {
+            "gold": 0,
+            "pred": 0
+          },
+          "TD": {
+            "gold": 0,
+            "pred": 0
+          },
+          "OTHER": {
+            "gold": 0,
+            "pred": 0
+          }
+        }
+      },
+      "task3": {
+        "history_score": null,
+        "strategy_score": null,
+        "coherence_score": null,
+        "comprehension_score": null,
+        "overall_score": null,
+        "paper_four_dimension_mean": null
+      }
+    }
+  },
+  "paper_four_dimension_mean": 3.8666666666666667,
+  "diagnosis_confusion_matrix": {
+    "rows": [
+      "RF",
+      "CG",
+      "PE",
+      "TD"
+    ],
+    "columns": [
+      "RF",
+      "CG",
+      "PE",
+      "TD",
+      "OTHER"
+    ],
+    "matrix": {
+      "RF": {
+        "RF": 4,
+        "CG": 2,
+        "PE": 0,
+        "TD": 0,
+        "OTHER": 0
+      },
+      "CG": {
+        "RF": 1,
+        "CG": 7,
+        "PE": 1,
+        "TD": 0,
+        "OTHER": 0
+      },
+      "PE": {
+        "RF": 1,
+        "CG": 3,
+        "PE": 4,
+        "TD": 0,
+        "OTHER": 0
+      },
+      "TD": {
+        "RF": 1,
+        "CG": 2,
+        "PE": 4,
+        "TD": 0,
+        "OTHER": 0
+      }
+    },
+    "per_class": {
+      "RF": {
+        "precision": 0.5714285714285714,
+        "recall": 0.6666666666666666,
+        "f1": 0.6153846153846153,
+        "tp": 4,
+        "pred": 7,
+        "gold": 6
+      },
+      "CG": {
+        "precision": 0.5,
+        "recall": 0.7777777777777778,
+        "f1": 0.6086956521739131,
+        "tp": 7,
+        "pred": 14,
+        "gold": 9
+      },
+      "PE": {
+        "precision": 0.4444444444444444,
+        "recall": 0.5,
+        "f1": 0.47058823529411764,
+        "tp": 4,
+        "pred": 9,
+        "gold": 8
+      },
+      "TD": {
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "tp": 0,
+        "pred": 0,
+        "gold": 7
+      },
+      "OTHER": {
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "tp": 0,
+        "pred": 0,
+        "gold": 0
+      }
+    }
+  },
+  "usage_ledger": {
+    "tutor": {
+      "request_count": 60,
+      "prompt_tokens": 62357,
+      "completion_tokens": 32994,
+      "total_tokens": 95351,
+      "unreported_counts": {
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "total_tokens": 0
+      }
+    },
+    "judge": {
+      "request_count": 45,
+      "prompt_tokens": 20347,
+      "completion_tokens": 4447,
+      "total_tokens": 24794,
+      "unreported_counts": {
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "total_tokens": 0
+      }
+    },
+    "total_tokens": 120145,
+    "elapsed_seconds": 422.42772649996914,
+    "accounting": "Request counts include all attempts. Token sums include reported usage only."
+  },
+  "m1_stage_usage": {
+    "M1-Diag": {
+      "attempts": 30,
+      "accepted": 30,
+      "rejected_output": 0,
+      "tokens": 58534
+    },
+    "M1-Teach": {
+      "attempts": 30,
+      "accepted": 30,
+      "rejected_output": 0,
+      "tokens": 36817
+    },
+    "diagnosis_judge": {
+      "attempts": 15,
+      "accepted": 15,
+      "rejected_output": 0,
+      "tokens": 2170
+    },
+    "teaching_judge": {
+      "attempts": 30,
+      "accepted": 30,
+      "rejected_output": 0,
+      "tokens": 22624
+    }
+  }
+}

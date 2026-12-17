@@ -1,0 +1,1377 @@
+{
+ "MOOCRadar": {
+  "files": {
+   "pipeline_an.jsonl": {
+    "physical_lines": 729,
+    "rows": 729,
+    "sha256": "4ac454fd937d9aa0883c2d6a2cdb02c1db20cfdaaa45bdd93b2fbfc6d6e6e8ff",
+    "blank_lines": [],
+    "malformed_lines": [],
+    "duplicate_json_key_lines": [],
+    "nonobject_lines": [],
+    "identical_excess_rows": 0,
+    "schema": {
+     "$": {
+      "dict": 729
+     },
+     "$.memory": {
+      "list": 729
+     },
+     "$.memory[]": {
+      "dict": 2187
+     },
+     "$.memory[].id": {
+      "str": 2187
+     },
+     "$.memory[].query": {
+      "str": 2187
+     },
+     "$.memory[].answer": {
+      "str": 2187
+     },
+     "$.diagnosis": {
+      "str": 729
+     },
+     "$.reason": {
+      "str": 729
+     },
+     "$.strategy": {
+      "str": 729
+     },
+     "$.content": {
+      "str": 729
+     },
+     "$._key": {
+      "str": 729
+     },
+     "$._draft": {
+      "dict": 729
+     },
+     "$._draft.memory": {
+      "list": 729
+     },
+     "$._draft.memory[]": {
+      "dict": 2187
+     },
+     "$._draft.memory[].id": {
+      "str": 2187
+     },
+     "$._draft.memory[].query": {
+      "str": 2187
+     },
+     "$._draft.memory[].answer": {
+      "str": 2187
+     },
+     "$._draft.diagnosis": {
+      "str": 729
+     },
+     "$._draft.reason": {
+      "str": 729
+     },
+     "$._draft.strategy": {
+      "str": 729
+     },
+     "$._draft.content": {
+      "str": 729
+     },
+     "$._draft._key": {
+      "str": 729
+     }
+    },
+    "missing_among_sibling_objects": {},
+    "keys": {
+     "unique": 729,
+     "duplicate_ids": {}
+    },
+    "bad_format_keys": [],
+    "unmatched_rebuilt_keys": [],
+    "overlap_previous_annotation_keys": 0,
+    "diagnosis": {
+     "Procedural Error": 305,
+     "Conceptual Gap": 382,
+     "Recall Failure": 27,
+     "Transfer Deficit": 15
+    },
+    "strategy": {
+     "Stepwise Scaffolding": 305,
+     "Conceptual Explanation": 382,
+     "Retrieval Practice": 27,
+     "Analogical Transfer": 15
+    },
+    "bad_label_pairs": [],
+    "number_of_memory_items_per_row": {
+     "3": 729
+    },
+    "memory_id_order": {
+     "Q1/Q2/Q3": 729
+    },
+    "final_memory_id_missing_lines": [],
+    "memory_labels": {
+     "Q1": {
+      "count": 729,
+      "unique_answers": 508,
+      "unique_queries": 727,
+      "most_common": [
+       [
+        "[omitted]",
+        21
+       ],
+       [
+        "[omitted]",
+        14
+       ],
+       [
+        "[omitted]",
+        14
+       ]
+      ]
+     },
+     "Q2": {
+      "count": 729,
+      "unique_answers": 696,
+      "unique_queries": 729,
+      "most_common": [
+       [
+        "[omitted]",
+        14
+       ],
+       [
+        "[omitted]",
+        9
+       ],
+       [
+        "0",
+        4
+       ]
+      ]
+     },
+     "Q3": {
+      "count": 729,
+      "unique_answers": 3,
+      "unique_queries": 729,
+      "most_common": [
+       [
+        "Unknown",
+        727
+       ],
+       [
+        "0,1,2,0,1,3,0,3,1,0,3",
+        1
+       ],
+       [
+        "9:1",
+        1
+       ]
+      ]
+     }
+    },
+    "q3_literal_unknown_exact_match_fraction": [
+     727,
+     729
+    ],
+    "optimizer_error_lines": [],
+    "draft_key_mismatch_lines": [],
+    "top_level_extra_fields": {},
+    "matched_sequence_lines_range": [
+     1,
+     729
+    ],
+    "nonempty_teaching_references": 729,
+    "unique_teaching_references": 729
+   },
+   "questions.jsonl": {
+    "physical_lines": 9383,
+    "rows": 9383,
+    "sha256": "fb2e05689f9492969ae5c38356986d04e7741821e34ee5082c5232fd927823b9",
+    "blank_lines": [],
+    "malformed_lines": [],
+    "duplicate_json_key_lines": [],
+    "nonobject_lines": [],
+    "identical_excess_rows": 0,
+    "schema": {
+     "$": {
+      "dict": 9383
+     },
+     "$.id": {
+      "str": 9383
+     },
+     "$.info": {
+      "dict": 9383
+     },
+     "$.info.type": {
+      "str": 9383
+     },
+     "$.info.content": {
+      "str": 9383,
+      "empty_or_null": 9
+     },
+     "$.info.options": {
+      "dict": 8563,
+      "NoneType": 820,
+      "empty_or_null": 820
+     },
+     "$.info.options.*": {
+      "str": 29773,
+      "empty_or_null": 1906
+     },
+     "$.info.answer": {
+      "str": 9383
+     },
+     "$.info.concepts": {
+      "list": 9383
+     },
+     "$.info.concepts[]": {
+      "str": 19542
+     }
+    },
+    "missing_among_sibling_objects": {},
+    "ids": {
+     "unique": 9383,
+     "duplicate_ids": {}
+    },
+    "types": {},
+    "embedded_answer_counts": {
+     "list nonempty": 8559,
+     "dict nonempty": 705,
+     "list empty": 4,
+     "dict empty": 115
+    }
+   },
+   "sequences_long.jsonl": {
+    "physical_lines": 729,
+    "rows": 729,
+    "sha256": "81bbfb09344b0ccd775720535c3c4bcf2101cc9369d3eacba4eae8552faae9dc",
+    "blank_lines": [],
+    "malformed_lines": [],
+    "duplicate_json_key_lines": [],
+    "nonobject_lines": [],
+    "identical_excess_rows": 0,
+    "schema": {
+     "$": {
+      "dict": 729
+     },
+     "$.uid": {
+      "str": 729
+     },
+     "$.sequence": {
+      "list": 729
+     },
+     "$.sequence[]": {
+      "dict": 72900
+     },
+     "$.sequence[].question": {
+      "str": 72900
+     },
+     "$.sequence[].response": {
+      "int": 72900
+     },
+     "$.sequence[].timestamp": {
+      "str": 72900
+     }
+    },
+    "missing_among_sibling_objects": {},
+    "lengths": {
+     "100": 729
+    },
+    "responses": {
+     "0": 19099,
+     "1": 53801
+    },
+    "final_responses": {
+     "0": 729
+    },
+    "out_of_time_order_sequences": 0,
+    "questions_used": 1677,
+    "missing_bank_references": {},
+    "empty_bank_content_occurrences": 0,
+    "unique_rebuilt_sequence_keys": 729
+   }
+  },
+  "unannotated_sequence_keys": []
+ },
+ "XES3G5M": {
+  "files": {
+   "human_an_updated.jsonl": {
+    "physical_lines": 1000,
+    "rows": 1000,
+    "sha256": "03f72952c60aa3ec016670bbdc0c702f9a97b031b31140191087934469ddf828",
+    "blank_lines": [],
+    "malformed_lines": [],
+    "duplicate_json_key_lines": [],
+    "nonobject_lines": [],
+    "identical_excess_rows": 0,
+    "schema": {
+     "$": {
+      "dict": 1000
+     },
+     "$.memory": {
+      "list": 1000
+     },
+     "$.memory[]": {
+      "dict": 3000
+     },
+     "$.memory[].query": {
+      "str": 3000
+     },
+     "$.memory[].answer": {
+      "str": 3000
+     },
+     "$.diagnosis": {
+      "str": 1000
+     },
+     "$.reason": {
+      "str": 1000
+     },
+     "$.strategy": {
+      "str": 1000
+     },
+     "$.content": {
+      "str": 1000
+     },
+     "$._key": {
+      "str": 1000
+     },
+     "$._draft": {
+      "dict": 1000
+     },
+     "$._draft.memory": {
+      "list": 1000
+     },
+     "$._draft.memory[]": {
+      "dict": 3000
+     },
+     "$._draft.memory[].id": {
+      "str": 3000
+     },
+     "$._draft.memory[].query": {
+      "str": 3000
+     },
+     "$._draft.memory[].answer": {
+      "str": 3000
+     },
+     "$._draft.diagnosis": {
+      "str": 1000
+     },
+     "$._draft.reason": {
+      "str": 1000
+     },
+     "$._draft.strategy": {
+      "str": 1000
+     },
+     "$._draft.content": {
+      "str": 1000
+     },
+     "$._draft._key": {
+      "str": 1000
+     },
+     "$.memory[].id": {
+      "str": 1500
+     },
+     "$.recent_acc": {
+      "float": 1
+     },
+     "$.cur_question_error_rate": {
+      "float": 1
+     },
+     "$.diagnosis_analysis": {
+      "str": 1
+     }
+    },
+    "missing_among_sibling_objects": {
+     "$.memory[].id": 1500,
+     "$.recent_acc": 999,
+     "$.cur_question_error_rate": 999,
+     "$.diagnosis_analysis": 999
+    },
+    "keys": {
+     "unique": 1000,
+     "duplicate_ids": {}
+    },
+    "bad_format_keys": [],
+    "unmatched_rebuilt_keys": [],
+    "overlap_previous_annotation_keys": 0,
+    "diagnosis": {
+     "Conceptual Gap": 180,
+     "Procedural Error": 506,
+     "Transfer Deficit": 102,
+     "Recall Failure": 212
+    },
+    "strategy": {
+     "Conceptual Explanation": 180,
+     "Stepwise Scaffolding": 506,
+     "Analogical Transfer": 102,
+     "Retrieval Practice": 212
+    },
+    "bad_label_pairs": [],
+    "number_of_memory_items_per_row": {
+     "3": 1000
+    },
+    "memory_id_order": {
+     "-/-/-": 500,
+     "Q1/Q2/Q3": 500
+    },
+    "final_memory_id_missing_lines": [
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7,
+     8,
+     9,
+     10,
+     11,
+     12,
+     13,
+     14,
+     15,
+     16,
+     17,
+     18,
+     19,
+     20,
+     21,
+     22,
+     23,
+     24,
+     25,
+     26,
+     27,
+     28,
+     29,
+     30,
+     31,
+     32,
+     33,
+     34,
+     35,
+     36,
+     37,
+     38,
+     39,
+     40,
+     41,
+     42,
+     43,
+     44,
+     45,
+     46,
+     47,
+     48,
+     49,
+     50,
+     51,
+     52,
+     53,
+     54,
+     55,
+     56,
+     57,
+     58,
+     59,
+     60,
+     61,
+     62,
+     63,
+     64,
+     65,
+     66,
+     67,
+     68,
+     69,
+     70,
+     71,
+     72,
+     73,
+     74,
+     75,
+     76,
+     77,
+     78,
+     79,
+     80,
+     81,
+     82,
+     83,
+     84,
+     85,
+     86,
+     87,
+     88,
+     89,
+     90,
+     91,
+     92,
+     93,
+     94,
+     95,
+     96,
+     97,
+     98,
+     99,
+     100,
+     101,
+     102,
+     103,
+     104,
+     105,
+     106,
+     107,
+     108,
+     109,
+     110,
+     111,
+     112,
+     113,
+     114,
+     115,
+     116,
+     117,
+     118,
+     119,
+     120,
+     121,
+     122,
+     123,
+     124,
+     125,
+     126,
+     127,
+     128,
+     129,
+     130,
+     131,
+     132,
+     133,
+     134,
+     135,
+     136,
+     137,
+     138,
+     139,
+     140,
+     141,
+     142,
+     143,
+     144,
+     145,
+     146,
+     147,
+     148,
+     149,
+     150,
+     151,
+     152,
+     153,
+     154,
+     155,
+     156,
+     157,
+     158,
+     159,
+     160,
+     161,
+     162,
+     163,
+     164,
+     165,
+     166,
+     167,
+     168,
+     169,
+     170,
+     171,
+     172,
+     173,
+     174,
+     175,
+     176,
+     177,
+     178,
+     179,
+     180,
+     181,
+     182,
+     183,
+     184,
+     185,
+     186,
+     187,
+     188,
+     189,
+     190,
+     191,
+     192,
+     193,
+     194,
+     195,
+     196,
+     197,
+     198,
+     199,
+     200,
+     201,
+     202,
+     203,
+     204,
+     205,
+     206,
+     207,
+     208,
+     209,
+     210,
+     211,
+     212,
+     213,
+     214,
+     215,
+     216,
+     217,
+     218,
+     219,
+     220,
+     221,
+     222,
+     223,
+     224,
+     225,
+     226,
+     227,
+     228,
+     229,
+     230,
+     231,
+     232,
+     233,
+     234,
+     235,
+     236,
+     237,
+     238,
+     239,
+     240,
+     241,
+     242,
+     243,
+     244,
+     245,
+     246,
+     247,
+     248,
+     249,
+     250,
+     251,
+     252,
+     253,
+     254,
+     255,
+     256,
+     257,
+     258,
+     259,
+     260,
+     261,
+     262,
+     263,
+     264,
+     265,
+     266,
+     267,
+     268,
+     269,
+     270,
+     271,
+     272,
+     273,
+     274,
+     275,
+     276,
+     277,
+     278,
+     279,
+     280,
+     281,
+     282,
+     283,
+     284,
+     285,
+     286,
+     287,
+     288,
+     289,
+     290,
+     291,
+     292,
+     293,
+     294,
+     295,
+     296,
+     297,
+     298,
+     299,
+     300,
+     301,
+     302,
+     303,
+     304,
+     305,
+     306,
+     307,
+     308,
+     309,
+     310,
+     311,
+     312,
+     313,
+     314,
+     315,
+     316,
+     317,
+     318,
+     319,
+     320,
+     321,
+     322,
+     323,
+     324,
+     325,
+     326,
+     327,
+     328,
+     329,
+     330,
+     331,
+     332,
+     333,
+     334,
+     335,
+     336,
+     337,
+     338,
+     339,
+     340,
+     341,
+     342,
+     343,
+     344,
+     345,
+     346,
+     347,
+     348,
+     349,
+     350,
+     351,
+     352,
+     353,
+     354,
+     355,
+     356,
+     357,
+     358,
+     359,
+     360,
+     361,
+     362,
+     363,
+     364,
+     365,
+     366,
+     367,
+     368,
+     369,
+     370,
+     371,
+     372,
+     373,
+     374,
+     375,
+     376,
+     377,
+     378,
+     379,
+     380,
+     381,
+     382,
+     383,
+     384,
+     385,
+     386,
+     387,
+     388,
+     389,
+     390,
+     391,
+     392,
+     393,
+     394,
+     395,
+     396,
+     397,
+     398,
+     399,
+     400,
+     401,
+     402,
+     403,
+     404,
+     405,
+     406,
+     407,
+     408,
+     409,
+     410,
+     411,
+     412,
+     413,
+     414,
+     415,
+     416,
+     417,
+     418,
+     419,
+     420,
+     421,
+     422,
+     423,
+     424,
+     425,
+     426,
+     427,
+     428,
+     429,
+     430,
+     431,
+     432,
+     433,
+     434,
+     435,
+     436,
+     437,
+     438,
+     439,
+     440,
+     441,
+     442,
+     443,
+     444,
+     445,
+     446,
+     447,
+     448,
+     449,
+     450,
+     451,
+     452,
+     453,
+     454,
+     455,
+     456,
+     457,
+     458,
+     459,
+     460,
+     461,
+     462,
+     463,
+     464,
+     465,
+     466,
+     467,
+     468,
+     469,
+     470,
+     471,
+     472,
+     473,
+     474,
+     475,
+     476,
+     477,
+     478,
+     479,
+     480,
+     481,
+     482,
+     483,
+     484,
+     485,
+     486,
+     487,
+     488,
+     489,
+     490,
+     491,
+     492,
+     493,
+     494,
+     495,
+     496,
+     497,
+     498,
+     499,
+     500
+    ],
+    "memory_labels": {
+     "Q1": {
+      "count": 1000,
+      "unique_answers": 788,
+      "unique_queries": 999,
+      "most_common": [
+       [
+        "[omitted]",
+        32
+       ],
+       [
+        "[omitted]",
+        24
+       ],
+       [
+        "[omitted]",
+        8
+       ]
+      ]
+     },
+     "Q2": {
+      "count": 1000,
+      "unique_answers": 933,
+      "unique_queries": 1000,
+      "most_common": [
+       [
+        "[omitted]",
+        9
+       ],
+       [
+        "[omitted]",
+        8
+       ],
+       [
+        "[omitted]",
+        8
+       ]
+      ]
+     },
+     "Q3": {
+      "count": 1000,
+      "unique_answers": 9,
+      "unique_queries": 1000,
+      "most_common": [
+       [
+        "Unknown",
+        953
+       ],
+       [
+        "Unknown/Not Mentioned",
+        40
+       ],
+       [
+        "[omitted]",
+        1
+       ],
+       [
+        "[omitted]",
+        1
+       ],
+       [
+        "[omitted]",
+        1
+       ],
+       [
+        "[omitted]",
+        1
+       ],
+       [
+        "[omitted]",
+        1
+       ],
+       [
+        "[omitted]",
+        1
+       ],
+       [
+        "[omitted]",
+        1
+       ]
+      ]
+     }
+    },
+    "q3_literal_unknown_exact_match_fraction": [
+     953,
+     1000
+    ],
+    "optimizer_error_lines": [],
+    "draft_key_mismatch_lines": [],
+    "top_level_extra_fields": {
+     "552": [
+      "cur_question_error_rate",
+      "recent_acc"
+     ],
+     "636": [
+      "diagnosis_analysis"
+     ]
+    },
+    "matched_sequence_lines_range": [
+     1,
+     1000
+    ],
+    "nonempty_teaching_references": 1000,
+    "unique_teaching_references": 1000,
+    "by_memory_id_schema": {
+     "-/-/-": {
+      "episodes": 500,
+      "diagnoses": {
+       "Conceptual Gap": 87,
+       "Procedural Error": 251,
+       "Transfer Deficit": 58,
+       "Recall Failure": 104
+      },
+      "q3_answers": {
+       "Unknown": 454,
+       "Unknown/Not Mentioned": 40
+      }
+     },
+     "Q1/Q2/Q3": {
+      "episodes": 500,
+      "diagnoses": {
+       "Conceptual Gap": 93,
+       "Recall Failure": 108,
+       "Procedural Error": 255,
+       "Transfer Deficit": 44
+      },
+      "q3_answers": {
+       "Unknown": 499
+      }
+     }
+    },
+    "image_marker_current_rows": 372
+   },
+   "pipeline_an_scale.jsonl": {
+    "physical_lines": 2437,
+    "rows": 2437,
+    "sha256": "197f6726f2b2e2ead971b90e81829fcf564ff86277d4b1ee9660a7009be06676",
+    "blank_lines": [],
+    "malformed_lines": [],
+    "duplicate_json_key_lines": [],
+    "nonobject_lines": [],
+    "identical_excess_rows": 0,
+    "schema": {
+     "$": {
+      "dict": 2437
+     },
+     "$.memory": {
+      "list": 2437
+     },
+     "$.memory[]": {
+      "dict": 7311
+     },
+     "$.memory[].id": {
+      "str": 7311
+     },
+     "$.memory[].query": {
+      "str": 7311
+     },
+     "$.memory[].answer": {
+      "str": 7311
+     },
+     "$.diagnosis": {
+      "str": 2437
+     },
+     "$.reason": {
+      "str": 2437
+     },
+     "$.strategy": {
+      "str": 2437
+     },
+     "$.content": {
+      "str": 2437
+     },
+     "$._key": {
+      "str": 2437
+     },
+     "$._draft": {
+      "dict": 2432
+     },
+     "$._draft.memory": {
+      "list": 2432
+     },
+     "$._draft.memory[]": {
+      "dict": 7296
+     },
+     "$._draft.memory[].id": {
+      "str": 7296
+     },
+     "$._draft.memory[].query": {
+      "str": 7296
+     },
+     "$._draft.memory[].answer": {
+      "str": 7296
+     },
+     "$._draft.diagnosis": {
+      "str": 2432
+     },
+     "$._draft.reason": {
+      "str": 2432
+     },
+     "$._draft.strategy": {
+      "str": 2432
+     },
+     "$._draft.content": {
+      "str": 2432
+     },
+     "$._draft._key": {
+      "str": 2432
+     },
+     "$._optimizer_error": {
+      "str": 5
+     },
+     "$.key": {
+      "str": 1
+     }
+    },
+    "missing_among_sibling_objects": {
+     "$._draft": 5,
+     "$._optimizer_error": 2432,
+     "$.key": 2436
+    },
+    "keys": {
+     "unique": 2437,
+     "duplicate_ids": {}
+    },
+    "bad_format_keys": [],
+    "unmatched_rebuilt_keys": [],
+    "overlap_previous_annotation_keys": 0,
+    "diagnosis": {
+     "Recall Failure": 471,
+     "Procedural Error": 1335,
+     "Conceptual Gap": 445,
+     "Transfer Deficit": 186
+    },
+    "strategy": {
+     "Retrieval Practice": 471,
+     "Stepwise Scaffolding": 1335,
+     "Conceptual Explanation": 445,
+     "Analogical Transfer": 186
+    },
+    "bad_label_pairs": [],
+    "number_of_memory_items_per_row": {
+     "3": 2437
+    },
+    "memory_id_order": {
+     "Q1/Q2/Q3": 2437
+    },
+    "final_memory_id_missing_lines": [],
+    "memory_labels": {
+     "Q1": {
+      "count": 2437,
+      "unique_answers": 1749,
+      "unique_queries": 2434,
+      "most_common": [
+       [
+        "[omitted]",
+        27
+       ],
+       [
+        "[omitted]",
+        16
+       ],
+       [
+        "[omitted]",
+        16
+       ]
+      ]
+     },
+     "Q2": {
+      "count": 2437,
+      "unique_answers": 2409,
+      "unique_queries": 2437,
+      "most_common": [
+       [
+        "[omitted]",
+        5
+       ],
+       [
+        "0",
+        5
+       ],
+       [
+        "[omitted]",
+        4
+       ]
+      ]
+     },
+     "Q3": {
+      "count": 2437,
+      "unique_answers": 9,
+      "unique_queries": 2436,
+      "most_common": [
+       [
+        "Unknown",
+        2424
+       ],
+       [
+        "Unknown/Not Mentioned",
+        5
+       ],
+       [
+        "8",
+        2
+       ],
+       [
+        "13",
+        1
+       ],
+       [
+        "[omitted]",
+        1
+       ],
+       [
+        "2019",
+        1
+       ],
+       [
+        "[2622]",
+        1
+       ],
+       [
+        "[omitted]",
+        1
+       ],
+       [
+        "[omitted]",
+        1
+       ]
+      ]
+     }
+    },
+    "q3_literal_unknown_exact_match_fraction": [
+     2424,
+     2437
+    ],
+    "optimizer_error_lines": [
+     64,
+     1227,
+     1483,
+     1825,
+     1866
+    ],
+    "draft_key_mismatch_lines": [],
+    "top_level_extra_fields": {
+     "1506": [
+      "key"
+     ]
+    },
+    "matched_sequence_lines_range": [
+     1001,
+     3437
+    ],
+    "nonempty_teaching_references": 2437,
+    "unique_teaching_references": 2437
+   },
+   "questions.jsonl": {
+    "physical_lines": 7652,
+    "rows": 7652,
+    "sha256": "153e372ae27f1993f0495889926c034dd7dfd5b81585652e716b5759f33d76b4",
+    "blank_lines": [],
+    "malformed_lines": [],
+    "duplicate_json_key_lines": [],
+    "nonobject_lines": [],
+    "identical_excess_rows": 0,
+    "schema": {
+     "$": {
+      "dict": 7652
+     },
+     "$.id": {
+      "str": 7652
+     },
+     "$.info": {
+      "dict": 7652
+     },
+     "$.info.content": {
+      "str": 7652
+     },
+     "$.info.answer": {
+      "list": 7652
+     },
+     "$.info.answer[]": {
+      "str": 9827
+     },
+     "$.info.analysis": {
+      "str": 7652
+     },
+     "$.info.type": {
+      "str": 7652
+     },
+     "$.info.options": {
+      "dict": 7652,
+      "empty_or_null": 6142
+     },
+     "$.info.concepts": {
+      "list": 7652
+     },
+     "$.info.concepts[]": {
+      "str": 10331
+     },
+     "$.info.options.*": {
+      "str": 5303
+     }
+    },
+    "missing_among_sibling_objects": {},
+    "ids": {
+     "unique": 7652,
+     "duplicate_ids": {}
+    },
+    "types": {}
+   },
+   "sequences_long.jsonl": {
+    "physical_lines": 3437,
+    "rows": 3437,
+    "sha256": "b23c98b69dd0f62ef299eec44bfdbd8ddd6e925cf3550edcb6a58a0ea1ab8d8e",
+    "blank_lines": [],
+    "malformed_lines": [],
+    "duplicate_json_key_lines": [],
+    "nonobject_lines": [],
+    "identical_excess_rows": 0,
+    "schema": {
+     "$": {
+      "dict": 3437
+     },
+     "$.uid": {
+      "str": 3437
+     },
+     "$.sequence": {
+      "list": 3437
+     },
+     "$.sequence[]": {
+      "dict": 687400
+     },
+     "$.sequence[].question": {
+      "str": 687400
+     },
+     "$.sequence[].response": {
+      "int": 687400
+     },
+     "$.sequence[].timestamp": {
+      "str": 687400
+     }
+    },
+    "missing_among_sibling_objects": {},
+    "lengths": {
+     "200": 3437
+    },
+    "responses": {
+     "1": 541594,
+     "0": 145806
+    },
+    "final_responses": {
+     "0": 3437
+    },
+    "out_of_time_order_sequences": 0,
+    "questions_used": 6818,
+    "missing_bank_references": {},
+    "empty_bank_content_occurrences": 0,
+    "unique_rebuilt_sequence_keys": 3437
+   }
+  },
+  "unannotated_sequence_keys": []
+ }
+}

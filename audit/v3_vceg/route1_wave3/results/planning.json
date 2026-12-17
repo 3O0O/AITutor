@@ -1,0 +1,34 @@
+{
+ "development_only": {
+  "expected_math_J4": 34.5,
+  "expected_math_static": 12,
+  "math_den": 58,
+  "policy_minus_fixed_P_pp": {
+   "mean": -0.7975260416666665,
+   "normal_95_half_149": 0.8924219180391292,
+   "normal_95_half_192": 0.7861632672408763,
+   "sd": 5.557856007777742
+  },
+  "policy_vs_R_pp": {
+   "mean": -0.5696614583333331,
+   "normal_95_half_149": 1.4611584286985393,
+   "normal_95_half_192": 1.287181613363089,
+   "sd": 9.099852869034075
+  },
+  "unconditional_SE_advantage_pp": {
+   "mean": 11.718749999999998,
+   "normal_95_half_149": 3.893616626608064,
+   "normal_95_half_192": 3.430012538557329,
+   "sd": 24.24879994848815
+  }
+ },
+ "judge": "J4",
+ "seconds": {
+  "judges": 849,
+  "teach": 1830,
+  "test": 4908,
+  "total": 7587
+ },
+ "stage": "unapproved proposal",
+ "warning": "linear projection, no queue, no guarantee of equal runtime, normal half-width heuristics only, actual clusters unobserved"
+}

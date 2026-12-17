@@ -1,0 +1,242 @@
+{
+  "25": {
+    "regen_percent": 25,
+    "search_trigger_percent_mechanism": 100,
+    "natural_search": false,
+    "blocks": {
+      "mechanism": {
+        "items": 1440,
+        "components_s": {
+          "launch": 42.568850768730044,
+          "decisions": 2455.9945614030585,
+          "branches": 864.9511126661673
+        },
+        "total_s": 3363.514524837956,
+        "hours": 0.9343095902327655,
+        "per_unit": 2.3357739755819136,
+        "cap_h": 4,
+        "fits": true,
+        "off_s": 1.705551778752124,
+        "search_extra_s": 1.2013209898141213,
+        "all_trigger_ratio": 1.7043591433460168,
+        "trigger_ceiling_30pct": 0.42591908238014425,
+        "reuse_all_trigger_h": 0.5931992344823407,
+        "no_trigger_h": 0.6940453922699412,
+        "with_30pct_premium_h": 0.7963784989950687
+      },
+      "interface": {
+        "items": 64,
+        "components_s": {
+          "launch": 42.568850768730044,
+          "edu_prefixes": 198.0065276697278,
+          "mtb_prefixes": 55.80310672632186
+        },
+        "total_s": 296.3784851647797,
+        "hours": 0.08232735699021658,
+        "per_unit": 4.630913830699683,
+        "cap_h": 1,
+        "fits": true
+      },
+      "lt": {
+        "items": 192,
+        "components_s": {
+          "launch": 67.80973763111979,
+          "q199": 2885.48932268098,
+          "judge": 27.337871327996254,
+          "deterministic": 2.0347752450034022
+        },
+        "total_s": 2982.6717068850994,
+        "hours": 0.8285199185791943,
+        "per_unit": 15.534748473359892,
+        "cap_h": 2,
+        "fits": true
+      },
+      "mtb": {
+        "items": 768,
+        "components_s": {
+          "launch": 87.71036088932306,
+          "direct_and_drafts": 66.50505840964615,
+          "matched_revision": 22.168352803215384,
+          "controller": 292.20132257789373,
+          "retries": 240.42136534303427,
+          "two_scorers": 47.28258695378899
+        },
+        "total_s": 756.2890469769015,
+        "hours": 0.2100802908269171,
+        "per_unit": 0.9847513632511739,
+        "cap_h": 3,
+        "fits": true
+      },
+      "edu": {
+        "items": 384,
+        "components_s": {
+          "launch": 90.8655312997289,
+          "cold": 1639.2446508854628,
+          "TR_direct": 583.2998407633904,
+          "TR_controlled": 1218.4847416164607,
+          "TR_student": 334.93969072315963,
+          "TR_direct_post": 2101.4078198373318,
+          "TR_controlled_post": 2132.308742105961,
+          "E_direct": 1268.8679894992651,
+          "E_controlled": 2110.9093700225394,
+          "E_student": 1551.1639117041098,
+          "E_direct_post": 1873.062884569168,
+          "E_controlled_post": 2078.6698352098465
+        },
+        "total_s": 16983.225008236426,
+        "hours": 4.717562502287896,
+        "per_unit": 44.227148458949024,
+        "cap_h": 11,
+        "fits": true,
+        "no_fresh_cold_h": 4.262216765930823,
+        "sealed_depth_both_h": 4.651865870924199,
+        "turn_growth_25pct_h": 5.20837260953296
+      }
+    },
+    "packing_hours": {
+      "screen": 1.0166369472229821,
+      "offline": 1.0386002094061113,
+      "live": 4.717562502287896
+    },
+    "total_hours": 6.772799658916989,
+    "inside_each_allocation": true,
+    "diagnostics": {
+      "controlled_teacher_s": {
+        "TR": 3.991164480947191,
+        "E": 4.686103451211238
+      },
+      "controller_except_regen_s": 1.1414114163198974,
+      "per_reply_s": 0.0865951281375601,
+      "ms_per_judge": 142.38474649998048,
+      "q199_s": 15.02859022229677,
+      "launches_s": {
+        "TR": 42.568850768730044,
+        "E": 47.9759197793901
+      },
+      "warm_s": {
+        "TR": 2.2615234898403287,
+        "E": 2.823647416662425
+      }
+    }
+  },
+  "100": {
+    "regen_percent": 100,
+    "search_trigger_percent_mechanism": 100,
+    "natural_search": false,
+    "blocks": {
+      "mechanism": {
+        "items": 1440,
+        "components_s": {
+          "launch": 42.568850768730044,
+          "decisions": 3509.252421115525,
+          "branches": 864.9511126661673
+        },
+        "total_s": 4416.772384550422,
+        "hours": 1.226881217930673,
+        "per_unit": 3.067203044826682,
+        "cap_h": 4,
+        "fits": true,
+        "off_s": 2.4369808479968924,
+        "search_extra_s": 1.2013209898141213,
+        "all_trigger_ratio": 1.4929546290039835,
+        "trigger_ceiling_30pct": 0.6085752772139518,
+        "reuse_all_trigger_h": 0.7394850483312945,
+        "no_trigger_h": 0.9866170199678487,
+        "with_30pct_premium_h": 1.1328358708476622
+      },
+      "interface": {
+        "items": 64,
+        "components_s": {
+          "launch": 42.568850768730044,
+          "edu_prefixes": 240.87636689376086,
+          "mtb_prefixes": 68.21268587023951
+        },
+        "total_s": 351.6579035327304,
+        "hours": 0.097682750981314,
+        "per_unit": 5.494654742698913,
+        "cap_h": 1,
+        "fits": true
+      },
+      "lt": {
+        "items": 192,
+        "components_s": {
+          "launch": 67.80973763111979,
+          "q199": 2885.48932268098,
+          "judge": 27.337871327996254,
+          "deterministic": 2.0347752450034022
+        },
+        "total_s": 2982.6717068850994,
+        "hours": 0.8285199185791943,
+        "per_unit": 15.534748473359892,
+        "cap_h": 2,
+        "fits": true
+      },
+      "mtb": {
+        "items": 768,
+        "components_s": {
+          "launch": 87.71036088932306,
+          "direct_and_drafts": 66.50505840964615,
+          "matched_revision": 22.168352803215384,
+          "controller": 374.3376995921135,
+          "retries": 501.1058235988021,
+          "two_scorers": 47.28258695378899
+        },
+        "total_s": 1099.1098822468891,
+        "hours": 0.3053083006241359,
+        "per_unit": 1.4311326591756368,
+        "cap_h": 3,
+        "fits": true
+      },
+      "edu": {
+        "items": 384,
+        "components_s": {
+          "launch": 90.8655312997289,
+          "cold": 1639.2446508854628,
+          "TR_direct": 582.8513031551928,
+          "TR_controlled": 1626.8708691467882,
+          "TR_student": 793.6400077513566,
+          "TR_direct_post": 2101.4078198373318,
+          "TR_controlled_post": 3843.688062876463,
+          "E_direct": 1269.8855914232106,
+          "E_controlled": 2790.942043979509,
+          "E_student": 1349.1004727578356,
+          "E_direct_post": 1873.062884569168,
+          "E_controlled_post": 3979.3137163817883
+        },
+        "total_s": 21940.872954063834,
+        "hours": 6.094686931684398,
+        "per_unit": 57.13768998454123,
+        "cap_h": 11,
+        "fits": true,
+        "no_fresh_cold_h": 5.639341195327326,
+        "sealed_depth_both_h": 5.025650522003357,
+        "turn_growth_25pct_h": 6.678943201699251
+      }
+    },
+    "packing_hours": {
+      "screen": 1.324563968911987,
+      "offline": 1.1338282192033302,
+      "live": 6.094686931684398
+    },
+    "total_hours": 8.553079119799715,
+    "inside_each_allocation": true,
+    "diagnostics": {
+      "controlled_teacher_s": {
+        "TR": 5.328839177265763,
+        "E": 6.195738827140303
+      },
+      "controller_except_regen_s": 1.4622566390316933,
+      "per_reply_s": 0.0865951281375601,
+      "ms_per_judge": 142.38474649998048,
+      "q199_s": 15.02859022229677,
+      "launches_s": {
+        "TR": 42.568850768730044,
+        "E": 47.9759197793901
+      },
+      "warm_s": {
+        "TR": 2.2615234898403287,
+        "E": 2.823647416662425
+      }
+    }
+  }
+}

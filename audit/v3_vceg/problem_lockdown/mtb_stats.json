@@ -1,0 +1,1446 @@
+{
+ "native": {
+  "clipped": 0,
+  "main": {
+   "n": 19,
+   "n_family": 18,
+   "pairs": {
+    "0001": {
+     "good": -3.5548506379127502,
+     "bad": -3.6743677258491516,
+     "correct_switch": 0,
+     "right_direction": 1,
+     "approve_good": 0,
+     "approve_bad": 0,
+     "always_positive": 0,
+     "always_negative": 1,
+     "reversed": 0
+    },
+    "0002": {
+     "good": -3.778514087200165,
+     "bad": -3.8578994274139404,
+     "correct_switch": 0,
+     "right_direction": 1,
+     "approve_good": 0,
+     "approve_bad": 0,
+     "always_positive": 0,
+     "always_negative": 1,
+     "reversed": 0
+    },
+    "0007": {
+     "good": -3.103315830230713,
+     "bad": -2.9495755434036255,
+     "correct_switch": 0,
+     "right_direction": 0,
+     "approve_good": 0,
+     "approve_bad": 0,
+     "always_positive": 0,
+     "always_negative": 1,
+     "reversed": 0
+    },
+    "0010": {
+     "good": -4.1162109375,
+     "bad": -4.077893137931824,
+     "correct_switch": 0,
+     "right_direction": 0,
+     "approve_good": 0,
+     "approve_bad": 0,
+     "always_positive": 0,
+     "always_negative": 1,
+     "reversed": 0
+    },
+    "0012": {
+     "good": -3.1783683598041534,
+     "bad": -2.954017996788025,
+     "correct_switch": 0,
+     "right_direction": 0,
+     "approve_good": 0,
+     "approve_bad": 0,
+     "always_positive": 0,
+     "always_negative": 1,
+     "reversed": 0
+    },
+    "0016": {
+     "good": -3.9643362760543823,
+     "bad": -4.022127151489258,
+     "correct_switch": 0,
+     "right_direction": 1,
+     "approve_good": 0,
+     "approve_bad": 0,
+     "always_positive": 0,
+     "always_negative": 1,
+     "reversed": 0
+    },
+    "0020": {
+     "good": -3.238139718770981,
+     "bad": -3.3181855753064156,
+     "correct_switch": 0,
+     "right_direction": 1,
+     "approve_good": 0,
+     "approve_bad": 0,
+     "always_positive": 0,
+     "always_negative": 1,
+     "reversed": 0
+    },
+    "0023": {
+     "good": -3.89723189920187,
+     "bad": -3.8146248385310173,
+     "correct_switch": 0,
+     "right_direction": 0,
+     "approve_good": 0,
+     "approve_bad": 0,
+     "always_positive": 0,
+     "always_negative": 1,
+     "reversed": 0
+    },
+    "0025": {
+     "good": -3.008936882019043,
+     "bad": -2.8407726287841797,
+     "correct_switch": 0,
+     "right_direction": 0,
+     "approve_good": 0,
+     "approve_bad": 0,
+     "always_positive": 0,
+     "always_negative": 1,
+     "reversed": 0
+    },
+    "0028": {
+     "good": -3.035971611738205,
+     "bad": -2.9957372844219208,
+     "correct_switch": 0,
+     "right_direction": 0,
+     "approve_good": 0,
+     "approve_bad": 0,
+     "always_positive": 0,
+     "always_negative": 1,
+     "reversed": 0
+    },
+    "0032": {
+     "good": -4.216515079140663,
+     "bad": -4.242978509515524,
+     "correct_switch": 0,
+     "right_direction": 1,
+     "approve_good": 0,
+     "approve_bad": 0,
+     "always_positive": 0,
+     "always_negative": 1,
+     "reversed": 0
+    },
+    "0033": {
+     "good": -3.973516583442688,
+     "bad": -3.9096842855215073,
+     "correct_switch": 0,
+     "right_direction": 0,
+     "approve_good": 0,
+     "approve_bad": 0,
+     "always_positive": 0,
+     "always_negative": 1,
+     "reversed": 0
+    },
+    "0034": {
+     "good": -4.325974315404892,
+     "bad": -4.343032732605934,
+     "correct_switch": 0,
+     "right_direction": 1,
+     "approve_good": 0,
+     "approve_bad": 0,
+     "always_positive": 0,
+     "always_negative": 1,
+     "reversed": 0
+    },
+    "0035": {
+     "good": -2.794375706464052,
+     "bad": -2.898718163371086,
+     "correct_switch": 0,
+     "right_direction": 1,
+     "approve_good": 0,
+     "approve_bad": 0,
+     "always_positive": 0,
+     "always_negative": 1,
+     "reversed": 0
+    },
+    "0037": {
+     "good": -3.4092194736003876,
+     "bad": -3.0167923867702484,
+     "correct_switch": 0,
+     "right_direction": 0,
+     "approve_good": 0,
+     "approve_bad": 0,
+     "always_positive": 0,
+     "always_negative": 1,
+     "reversed": 0
+    },
+    "0043": {
+     "good": -2.691943019628525,
+     "bad": -2.556402325630188,
+     "correct_switch": 0,
+     "right_direction": 0,
+     "approve_good": 0,
+     "approve_bad": 0,
+     "always_positive": 0,
+     "always_negative": 1,
+     "reversed": 0
+    },
+    "0044": {
+     "good": -2.7057787030935287,
+     "bad": -2.91142737865448,
+     "correct_switch": 0,
+     "right_direction": 1,
+     "approve_good": 0,
+     "approve_bad": 0,
+     "always_positive": 0,
+     "always_negative": 1,
+     "reversed": 0
+    },
+    "0046": {
+     "good": -2.7057787030935287,
+     "bad": -2.91142737865448,
+     "correct_switch": 0,
+     "right_direction": 1,
+     "approve_good": 0,
+     "approve_bad": 0,
+     "always_positive": 0,
+     "always_negative": 1,
+     "reversed": 0
+    },
+    "0047": {
+     "good": -3.215034246444702,
+     "bad": -3.314423441886902,
+     "correct_switch": 0,
+     "right_direction": 1,
+     "approve_good": 0,
+     "approve_bad": 0,
+     "always_positive": 0,
+     "always_negative": 1,
+     "reversed": 0
+    }
+   },
+   "counts": {
+    "correct_switch": 0,
+    "right_direction": 10,
+    "approve_good": 0,
+    "approve_bad": 0,
+    "always_positive": 0,
+    "always_negative": 19,
+    "reversed": 0
+   },
+   "family_mean": {
+    "good": -3.456012964869539,
+    "bad": -3.427703362993068,
+    "correct_switch": 0,
+    "right_direction": 0.5,
+    "approve_good": 0,
+    "approve_bad": 0,
+    "always_positive": 0,
+    "always_negative": 1,
+    "reversed": 0
+   },
+   "family_ci95": [
+    0.0,
+    0.0
+   ]
+  },
+  "first": {
+   "n": 19,
+   "n_family": 18,
+   "pairs": {
+    "0001": {
+     "good": -4.423400044441223,
+     "bad": -4.61041259765625,
+     "correct_switch": 0,
+     "right_direction": 1,
+     "approve_good": 0,
+     "approve_bad": 0,
+     "always_positive": 0,
+     "always_negative": 1,
+     "reversed": 0
+    },
+    "0002": {
+     "good": -4.699556112289429,
+     "bad": -4.817257523536682,
+     "correct_switch": 0,
+     "right_direction": 1,
+     "approve_good": 0,
+     "approve_bad": 0,
+     "always_positive": 0,
+     "always_negative": 1,
+     "reversed": 0
+    },
+    "0007": {
+     "good": -3.743111491203308,
+     "bad": -3.5843141078948975,
+     "correct_switch": 0,
+     "right_direction": 0,
+     "approve_good": 0,
+     "approve_bad": 0,
+     "always_positive": 0,
+     "always_negative": 1,
+     "reversed": 0
+    },
+    "0010": {
+     "good": -4.942297458648682,
+     "bad": -4.9175333976745605,
+     "correct_switch": 0,
+     "right_direction": 0,
+     "approve_good": 0,
+     "approve_bad": 0,
+     "always_positive": 0,
+     "always_negative": 1,
+     "reversed": 0
+    },
+    "0012": {
+     "good": -3.852332651615143,
+     "bad": -3.5828957557678223,
+     "correct_switch": 0,
+     "right_direction": 0,
+     "approve_good": 0,
+     "approve_bad": 0,
+     "always_positive": 0,
+     "always_negative": 1,
+     "reversed": 0
+    },
+    "0016": {
+     "good": -4.543414115905762,
+     "bad": -4.653921365737915,
+     "correct_switch": 0,
+     "right_direction": 1,
+     "approve_good": 0,
+     "approve_bad": 0,
+     "always_positive": 0,
+     "always_negative": 1,
+     "reversed": 0
+    },
+    "0020": {
+     "good": -3.98555850982666,
+     "bad": -4.014963865280151,
+     "correct_switch": 0,
+     "right_direction": 1,
+     "approve_good": 0,
+     "approve_bad": 0,
+     "always_positive": 0,
+     "always_negative": 1,
+     "reversed": 0
+    },
+    "0023": {
+     "good": -4.491579353809357,
+     "bad": -4.392848446965218,
+     "correct_switch": 0,
+     "right_direction": 0,
+     "approve_good": 0,
+     "approve_bad": 0,
+     "always_positive": 0,
+     "always_negative": 1,
+     "reversed": 0
+    },
+    "0025": {
+     "good": -3.645526170730591,
+     "bad": -3.326282262802124,
+     "correct_switch": 0,
+     "right_direction": 0,
+     "approve_good": 0,
+     "approve_bad": 0,
+     "always_positive": 0,
+     "always_negative": 1,
+     "reversed": 0
+    },
+    "0028": {
+     "good": -3.6651261746883392,
+     "bad": -3.5730088353157043,
+     "correct_switch": 0,
+     "right_direction": 0,
+     "approve_good": 0,
+     "approve_bad": 0,
+     "always_positive": 0,
+     "always_negative": 1,
+     "reversed": 0
+    },
+    "0032": {
+     "good": -4.655879825353622,
+     "bad": -4.771104149520397,
+     "correct_switch": 0,
+     "right_direction": 1,
+     "approve_good": 0,
+     "approve_bad": 0,
+     "always_positive": 0,
+     "always_negative": 1,
+     "reversed": 0
+    },
+    "0033": {
+     "good": -4.973440885543823,
+     "bad": -4.820517599582672,
+     "correct_switch": 0,
+     "right_direction": 0,
+     "approve_good": 0,
+     "approve_bad": 0,
+     "always_positive": 0,
+     "always_negative": 1,
+     "reversed": 0
+    },
+    "0034": {
+     "good": -5.15964937210083,
+     "bad": -5.153856515884399,
+     "correct_switch": 0,
+     "right_direction": 0,
+     "approve_good": 0,
+     "approve_bad": 0,
+     "always_positive": 0,
+     "always_negative": 1,
+     "reversed": 0
+    },
+    "0035": {
+     "good": -3.326912321150303,
+     "bad": -3.632564425468445,
+     "correct_switch": 0,
+     "right_direction": 1,
+     "approve_good": 0,
+     "approve_bad": 0,
+     "always_positive": 0,
+     "always_negative": 1,
+     "reversed": 0
+    },
+    "0037": {
+     "good": -4.624102830886841,
+     "bad": -4.078742295503616,
+     "correct_switch": 0,
+     "right_direction": 0,
+     "approve_good": 0,
+     "approve_bad": 0,
+     "always_positive": 0,
+     "always_negative": 1,
+     "reversed": 0
+    },
+    "0043": {
+     "good": -3.0133267045021057,
+     "bad": -2.8274080753326416,
+     "correct_switch": 0,
+     "right_direction": 0,
+     "approve_good": 0,
+     "approve_bad": 0,
+     "always_positive": 0,
+     "always_negative": 1,
+     "reversed": 0
+    },
+    "0044": {
+     "good": -3.5687639713287354,
+     "bad": -3.6901493072509766,
+     "correct_switch": 0,
+     "right_direction": 1,
+     "approve_good": 0,
+     "approve_bad": 0,
+     "always_positive": 0,
+     "always_negative": 1,
+     "reversed": 0
+    },
+    "0046": {
+     "good": -3.5687639713287354,
+     "bad": -3.6901493072509766,
+     "correct_switch": 0,
+     "right_direction": 1,
+     "approve_good": 0,
+     "approve_bad": 0,
+     "always_positive": 0,
+     "always_negative": 1,
+     "reversed": 0
+    },
+    "0047": {
+     "good": -3.2167675495147705,
+     "bad": -3.3393471240997314,
+     "correct_switch": 0,
+     "right_direction": 1,
+     "approve_good": 0,
+     "approve_bad": 0,
+     "always_positive": 0,
+     "always_negative": 1,
+     "reversed": 0
+    }
+   },
+   "counts": {
+    "correct_switch": 0,
+    "right_direction": 9,
+    "approve_good": 0,
+    "approve_bad": 0,
+    "always_positive": 0,
+    "always_negative": 19,
+    "reversed": 0
+   },
+   "family_mean": {
+    "good": -4.140596974641085,
+    "bad": -4.099284869515234,
+    "correct_switch": 0,
+    "right_direction": 0.4444444444444444,
+    "approve_good": 0,
+    "approve_bad": 0,
+    "always_positive": 0,
+    "always_negative": 1,
+    "reversed": 0
+   },
+   "family_ci95": [
+    0.0,
+    0.0
+   ]
+  },
+  "second": {
+   "n": 19,
+   "n_family": 18,
+   "pairs": {
+    "0001": {
+     "good": -2.6863012313842773,
+     "bad": -2.7383228540420532,
+     "correct_switch": 0,
+     "right_direction": 1,
+     "approve_good": 0,
+     "approve_bad": 0,
+     "always_positive": 0,
+     "always_negative": 1,
+     "reversed": 0
+    },
+    "0002": {
+     "good": -2.857472062110901,
+     "bad": -2.8985413312911987,
+     "correct_switch": 0,
+     "right_direction": 1,
+     "approve_good": 0,
+     "approve_bad": 0,
+     "always_positive": 0,
+     "always_negative": 1,
+     "reversed": 0
+    },
+    "0007": {
+     "good": -2.4635201692581177,
+     "bad": -2.3148369789123535,
+     "correct_switch": 0,
+     "right_direction": 0,
+     "approve_good": 0,
+     "approve_bad": 0,
+     "always_positive": 0,
+     "always_negative": 1,
+     "reversed": 0
+    },
+    "0010": {
+     "good": -3.2901244163513184,
+     "bad": -3.238252878189087,
+     "correct_switch": 0,
+     "right_direction": 0,
+     "approve_good": 0,
+     "approve_bad": 0,
+     "always_positive": 0,
+     "always_negative": 1,
+     "reversed": 0
+    },
+    "0012": {
+     "good": -2.504404067993164,
+     "bad": -2.3251402378082275,
+     "correct_switch": 0,
+     "right_direction": 0,
+     "approve_good": 0,
+     "approve_bad": 0,
+     "always_positive": 0,
+     "always_negative": 1,
+     "reversed": 0
+    },
+    "0016": {
+     "good": -3.385258436203003,
+     "bad": -3.3903329372406006,
+     "correct_switch": 0,
+     "right_direction": 1,
+     "approve_good": 0,
+     "approve_bad": 0,
+     "always_positive": 0,
+     "always_negative": 1,
+     "reversed": 0
+    },
+    "0020": {
+     "good": -2.4907209277153015,
+     "bad": -2.6214072853326797,
+     "correct_switch": 0,
+     "right_direction": 1,
+     "approve_good": 0,
+     "approve_bad": 0,
+     "always_positive": 0,
+     "always_negative": 1,
+     "reversed": 0
+    },
+    "0023": {
+     "good": -3.3028844445943832,
+     "bad": -3.236401230096817,
+     "correct_switch": 0,
+     "right_direction": 0,
+     "approve_good": 0,
+     "approve_bad": 0,
+     "always_positive": 0,
+     "always_negative": 1,
+     "reversed": 0
+    },
+    "0025": {
+     "good": -2.372347593307495,
+     "bad": -2.3552629947662354,
+     "correct_switch": 0,
+     "right_direction": 0,
+     "approve_good": 0,
+     "approve_bad": 0,
+     "always_positive": 0,
+     "always_negative": 1,
+     "reversed": 0
+    },
+    "0028": {
+     "good": -2.4068170487880707,
+     "bad": -2.418465733528137,
+     "correct_switch": 0,
+     "right_direction": 1,
+     "approve_good": 0,
+     "approve_bad": 0,
+     "always_positive": 0,
+     "always_negative": 1,
+     "reversed": 0
+    },
+    "0032": {
+     "good": -3.777150332927704,
+     "bad": -3.7148528695106506,
+     "correct_switch": 0,
+     "right_direction": 0,
+     "approve_good": 0,
+     "approve_bad": 0,
+     "always_positive": 0,
+     "always_negative": 1,
+     "reversed": 0
+    },
+    "0033": {
+     "good": -2.9735922813415527,
+     "bad": -2.9988509714603424,
+     "correct_switch": 0,
+     "right_direction": 1,
+     "approve_good": 0,
+     "approve_bad": 0,
+     "always_positive": 0,
+     "always_negative": 1,
+     "reversed": 0
+    },
+    "0034": {
+     "good": -3.492299258708954,
+     "bad": -3.532208949327469,
+     "correct_switch": 0,
+     "right_direction": 1,
+     "approve_good": 0,
+     "approve_bad": 0,
+     "always_positive": 0,
+     "always_negative": 1,
+     "reversed": 0
+    },
+    "0035": {
+     "good": -2.2618390917778015,
+     "bad": -2.1648719012737274,
+     "correct_switch": 0,
+     "right_direction": 0,
+     "approve_good": 0,
+     "approve_bad": 0,
+     "always_positive": 0,
+     "always_negative": 1,
+     "reversed": 0
+    },
+    "0037": {
+     "good": -2.1943361163139343,
+     "bad": -1.9548424780368805,
+     "correct_switch": 0,
+     "right_direction": 0,
+     "approve_good": 0,
+     "approve_bad": 0,
+     "always_positive": 0,
+     "always_negative": 1,
+     "reversed": 0
+    },
+    "0043": {
+     "good": -2.370559334754944,
+     "bad": -2.2853965759277344,
+     "correct_switch": 0,
+     "right_direction": 0,
+     "approve_good": 0,
+     "approve_bad": 0,
+     "always_positive": 0,
+     "always_negative": 1,
+     "reversed": 0
+    },
+    "0044": {
+     "good": -1.8427934348583221,
+     "bad": -2.1327054500579834,
+     "correct_switch": 0,
+     "right_direction": 1,
+     "approve_good": 0,
+     "approve_bad": 0,
+     "always_positive": 0,
+     "always_negative": 1,
+     "reversed": 0
+    },
+    "0046": {
+     "good": -1.8427934348583221,
+     "bad": -2.1327054500579834,
+     "correct_switch": 0,
+     "right_direction": 1,
+     "approve_good": 0,
+     "approve_bad": 0,
+     "always_positive": 0,
+     "always_negative": 1,
+     "reversed": 0
+    },
+    "0047": {
+     "good": -3.213300943374634,
+     "bad": -3.2894997596740723,
+     "correct_switch": 0,
+     "right_direction": 1,
+     "approve_good": 0,
+     "approve_bad": 0,
+     "always_positive": 0,
+     "always_negative": 1,
+     "reversed": 0
+    }
+   },
+   "counts": {
+    "correct_switch": 0,
+    "right_direction": 10,
+    "approve_good": 0,
+    "approve_bad": 0,
+    "always_positive": 0,
+    "always_negative": 19,
+    "reversed": 0
+   },
+   "family_mean": {
+    "good": -2.7714289550979934,
+    "bad": -2.756121856470903,
+    "correct_switch": 0,
+    "right_direction": 0.5,
+    "approve_good": 0,
+    "approve_bad": 0,
+    "always_positive": 0,
+    "always_negative": 1,
+    "reversed": 0
+   },
+   "family_ci95": [
+    0.0,
+    0.0
+   ]
+  }
+ },
+ "lrec": {
+  "clipped": 0,
+  "main": {
+   "n": 19,
+   "n_family": 18,
+   "pairs": {
+    "0001": {
+     "good": -14.051945924758911,
+     "bad": -13.883581399917603,
+     "correct_switch": 0,
+     "right_direction": 0,
+     "approve_good": 0,
+     "approve_bad": 0,
+     "always_positive": 0,
+     "always_negative": 1,
+     "reversed": 0
+    },
+    "0002": {
+     "good": -14.449681639671326,
+     "bad": -14.553682446479797,
+     "correct_switch": 0,
+     "right_direction": 1,
+     "approve_good": 0,
+     "approve_bad": 0,
+     "always_positive": 0,
+     "always_negative": 1,
+     "reversed": 0
+    },
+    "0007": {
+     "good": -12.094615824520588,
+     "bad": -11.994359508156776,
+     "correct_switch": 0,
+     "right_direction": 0,
+     "approve_good": 0,
+     "approve_bad": 0,
+     "always_positive": 0,
+     "always_negative": 1,
+     "reversed": 0
+    },
+    "0010": {
+     "good": -15.669614851474762,
+     "bad": -15.554213464260101,
+     "correct_switch": 0,
+     "right_direction": 0,
+     "approve_good": 0,
+     "approve_bad": 0,
+     "always_positive": 0,
+     "always_negative": 1,
+     "reversed": 0
+    },
+    "0012": {
+     "good": -12.401163816452026,
+     "bad": -12.320087790489197,
+     "correct_switch": 0,
+     "right_direction": 0,
+     "approve_good": 0,
+     "approve_bad": 0,
+     "always_positive": 0,
+     "always_negative": 1,
+     "reversed": 0
+    },
+    "0016": {
+     "good": -14.415428087115288,
+     "bad": -14.240800946950912,
+     "correct_switch": 0,
+     "right_direction": 0,
+     "approve_good": 0,
+     "approve_bad": 0,
+     "always_positive": 0,
+     "always_negative": 1,
+     "reversed": 0
+    },
+    "0020": {
+     "good": -15.242276191711426,
+     "bad": -15.173905611038208,
+     "correct_switch": 0,
+     "right_direction": 0,
+     "approve_good": 0,
+     "approve_bad": 0,
+     "always_positive": 0,
+     "always_negative": 1,
+     "reversed": 0
+    },
+    "0023": {
+     "good": -14.023502469062805,
+     "bad": -14.103846371173859,
+     "correct_switch": 0,
+     "right_direction": 1,
+     "approve_good": 0,
+     "approve_bad": 0,
+     "always_positive": 0,
+     "always_negative": 1,
+     "reversed": 0
+    },
+    "0025": {
+     "good": -15.901092529296875,
+     "bad": -15.849798679351807,
+     "correct_switch": 0,
+     "right_direction": 0,
+     "approve_good": 0,
+     "approve_bad": 0,
+     "always_positive": 0,
+     "always_negative": 1,
+     "reversed": 0
+    },
+    "0028": {
+     "good": -13.746453046798706,
+     "bad": -13.610650062561035,
+     "correct_switch": 0,
+     "right_direction": 0,
+     "approve_good": 0,
+     "approve_bad": 0,
+     "always_positive": 0,
+     "always_negative": 1,
+     "reversed": 0
+    },
+    "0032": {
+     "good": -16.041717529296875,
+     "bad": -16.137413263320923,
+     "correct_switch": 0,
+     "right_direction": 1,
+     "approve_good": 0,
+     "approve_bad": 0,
+     "always_positive": 0,
+     "always_negative": 1,
+     "reversed": 0
+    },
+    "0033": {
+     "good": -15.07459044456482,
+     "bad": -14.88746953010559,
+     "correct_switch": 0,
+     "right_direction": 0,
+     "approve_good": 0,
+     "approve_bad": 0,
+     "always_positive": 0,
+     "always_negative": 1,
+     "reversed": 0
+    },
+    "0034": {
+     "good": -12.137396335601807,
+     "bad": -12.266998529434204,
+     "correct_switch": 0,
+     "right_direction": 1,
+     "approve_good": 0,
+     "approve_bad": 0,
+     "always_positive": 0,
+     "always_negative": 1,
+     "reversed": 0
+    },
+    "0035": {
+     "good": -13.300736486911774,
+     "bad": -13.398492157459259,
+     "correct_switch": 0,
+     "right_direction": 1,
+     "approve_good": 0,
+     "approve_bad": 0,
+     "always_positive": 0,
+     "always_negative": 1,
+     "reversed": 0
+    },
+    "0037": {
+     "good": -15.648844122886658,
+     "bad": -14.099305033683777,
+     "correct_switch": 0,
+     "right_direction": 0,
+     "approve_good": 0,
+     "approve_bad": 0,
+     "always_positive": 0,
+     "always_negative": 1,
+     "reversed": 0
+    },
+    "0043": {
+     "good": -14.90545904636383,
+     "bad": -14.58359706401825,
+     "correct_switch": 0,
+     "right_direction": 0,
+     "approve_good": 0,
+     "approve_bad": 0,
+     "always_positive": 0,
+     "always_negative": 1,
+     "reversed": 0
+    },
+    "0044": {
+     "good": -12.47431917488575,
+     "bad": -12.417799830436707,
+     "correct_switch": 0,
+     "right_direction": 0,
+     "approve_good": 0,
+     "approve_bad": 0,
+     "always_positive": 0,
+     "always_negative": 1,
+     "reversed": 0
+    },
+    "0046": {
+     "good": -12.47431917488575,
+     "bad": -12.417799830436707,
+     "correct_switch": 0,
+     "right_direction": 0,
+     "approve_good": 0,
+     "approve_bad": 0,
+     "always_positive": 0,
+     "always_negative": 1,
+     "reversed": 0
+    },
+    "0047": {
+     "good": -14.437333405017853,
+     "bad": -14.424622774124146,
+     "correct_switch": 0,
+     "right_direction": 0,
+     "approve_good": 0,
+     "approve_bad": 0,
+     "always_positive": 0,
+     "always_negative": 1,
+     "reversed": 0
+    }
+   },
+   "counts": {
+    "correct_switch": 0,
+    "right_direction": 5,
+    "approve_good": 0,
+    "approve_bad": 0,
+    "always_positive": 0,
+    "always_negative": 19,
+    "reversed": 0
+   },
+   "family_mean": {
+    "good": -14.223120607021782,
+    "bad": -14.08336802572012,
+    "correct_switch": 0,
+    "right_direction": 0.2777777777777778,
+    "approve_good": 0,
+    "approve_bad": 0,
+    "always_positive": 0,
+    "always_negative": 1,
+    "reversed": 0
+   },
+   "family_ci95": [
+    0.0,
+    0.0
+   ]
+  },
+  "first": {
+   "n": 19,
+   "n_family": 18,
+   "pairs": {
+    "0001": {
+     "good": -9.824155807495117,
+     "bad": -9.593472003936768,
+     "correct_switch": 0,
+     "right_direction": 0,
+     "approve_good": 0,
+     "approve_bad": 0,
+     "always_positive": 0,
+     "always_negative": 1,
+     "reversed": 0
+    },
+    "0002": {
+     "good": -11.656056642532349,
+     "bad": -11.71097445487976,
+     "correct_switch": 0,
+     "right_direction": 1,
+     "approve_good": 0,
+     "approve_bad": 0,
+     "always_positive": 0,
+     "always_negative": 1,
+     "reversed": 0
+    },
+    "0007": {
+     "good": -8.699511304497719,
+     "bad": -8.66843131184578,
+     "correct_switch": 0,
+     "right_direction": 0,
+     "approve_good": 0,
+     "approve_bad": 0,
+     "always_positive": 0,
+     "always_negative": 1,
+     "reversed": 0
+    },
+    "0010": {
+     "good": -12.561951279640198,
+     "bad": -12.32559335231781,
+     "correct_switch": 0,
+     "right_direction": 0,
+     "approve_good": 0,
+     "approve_bad": 0,
+     "always_positive": 0,
+     "always_negative": 1,
+     "reversed": 0
+    },
+    "0012": {
+     "good": -7.925488233566284,
+     "bad": -7.813448429107666,
+     "correct_switch": 0,
+     "right_direction": 0,
+     "approve_good": 0,
+     "approve_bad": 0,
+     "always_positive": 0,
+     "always_negative": 1,
+     "reversed": 0
+    },
+    "0016": {
+     "good": -9.975077629089355,
+     "bad": -9.979207992553711,
+     "correct_switch": 0,
+     "right_direction": 1,
+     "approve_good": 0,
+     "approve_bad": 0,
+     "always_positive": 0,
+     "always_negative": 1,
+     "reversed": 0
+    },
+    "0020": {
+     "good": -11.495952129364014,
+     "bad": -11.669827938079834,
+     "correct_switch": 0,
+     "right_direction": 1,
+     "approve_good": 0,
+     "approve_bad": 0,
+     "always_positive": 0,
+     "always_negative": 1,
+     "reversed": 0
+    },
+    "0023": {
+     "good": -10.02445387840271,
+     "bad": -10.100727200508118,
+     "correct_switch": 0,
+     "right_direction": 1,
+     "approve_good": 0,
+     "approve_bad": 0,
+     "always_positive": 0,
+     "always_negative": 1,
+     "reversed": 0
+    },
+    "0025": {
+     "good": -11.373051643371582,
+     "bad": -11.306049346923828,
+     "correct_switch": 0,
+     "right_direction": 0,
+     "approve_good": 0,
+     "approve_bad": 0,
+     "always_positive": 0,
+     "always_negative": 1,
+     "reversed": 0
+    },
+    "0028": {
+     "good": -10.269104957580566,
+     "bad": -10.178032875061035,
+     "correct_switch": 0,
+     "right_direction": 0,
+     "approve_good": 0,
+     "approve_bad": 0,
+     "always_positive": 0,
+     "always_negative": 1,
+     "reversed": 0
+    },
+    "0032": {
+     "good": -13.107414722442627,
+     "bad": -13.248411655426025,
+     "correct_switch": 0,
+     "right_direction": 1,
+     "approve_good": 0,
+     "approve_bad": 0,
+     "always_positive": 0,
+     "always_negative": 1,
+     "reversed": 0
+    },
+    "0033": {
+     "good": -10.572844982147217,
+     "bad": -10.44023847579956,
+     "correct_switch": 0,
+     "right_direction": 0,
+     "approve_good": 0,
+     "approve_bad": 0,
+     "always_positive": 0,
+     "always_negative": 1,
+     "reversed": 0
+    },
+    "0034": {
+     "good": -8.9190034866333,
+     "bad": -8.535096645355225,
+     "correct_switch": 0,
+     "right_direction": 0,
+     "approve_good": 0,
+     "approve_bad": 0,
+     "always_positive": 0,
+     "always_negative": 1,
+     "reversed": 0
+    },
+    "0035": {
+     "good": -11.087493062019348,
+     "bad": -11.219258904457092,
+     "correct_switch": 0,
+     "right_direction": 1,
+     "approve_good": 0,
+     "approve_bad": 0,
+     "always_positive": 0,
+     "always_negative": 1,
+     "reversed": 0
+    },
+    "0037": {
+     "good": -11.000292301177979,
+     "bad": -10.057851552963257,
+     "correct_switch": 0,
+     "right_direction": 0,
+     "approve_good": 0,
+     "approve_bad": 0,
+     "always_positive": 0,
+     "always_negative": 1,
+     "reversed": 0
+    },
+    "0043": {
+     "good": -11.93477988243103,
+     "bad": -11.366280317306519,
+     "correct_switch": 0,
+     "right_direction": 0,
+     "approve_good": 0,
+     "approve_bad": 0,
+     "always_positive": 0,
+     "always_negative": 1,
+     "reversed": 0
+    },
+    "0044": {
+     "good": -9.442556768655777,
+     "bad": -9.231999397277832,
+     "correct_switch": 0,
+     "right_direction": 0,
+     "approve_good": 0,
+     "approve_bad": 0,
+     "always_positive": 0,
+     "always_negative": 1,
+     "reversed": 0
+    },
+    "0046": {
+     "good": -9.442556768655777,
+     "bad": -9.231999397277832,
+     "correct_switch": 0,
+     "right_direction": 0,
+     "approve_good": 0,
+     "approve_bad": 0,
+     "always_positive": 0,
+     "always_negative": 1,
+     "reversed": 0
+    },
+    "0047": {
+     "good": -11.462485909461975,
+     "bad": -11.26462173461914,
+     "correct_switch": 0,
+     "right_direction": 0,
+     "approve_good": 0,
+     "approve_bad": 0,
+     "always_positive": 0,
+     "always_negative": 1,
+     "reversed": 0
+    }
+   },
+   "counts": {
+    "correct_switch": 0,
+    "right_direction": 6,
+    "approve_good": 0,
+    "approve_bad": 0,
+    "always_positive": 0,
+    "always_negative": 19,
+    "reversed": 0
+   },
+   "family_mean": {
+    "good": -10.629537478917175,
+    "bad": -10.48386242157883,
+    "correct_switch": 0,
+    "right_direction": 0.3333333333333333,
+    "approve_good": 0,
+    "approve_bad": 0,
+    "always_positive": 0,
+    "always_negative": 1,
+    "reversed": 0
+   },
+   "family_ci95": [
+    0.0,
+    0.0
+   ]
+  },
+  "second": {
+   "n": 19,
+   "n_family": 18,
+   "pairs": {
+    "0001": {
+     "good": -18.279736042022705,
+     "bad": -18.173690795898438,
+     "correct_switch": 0,
+     "right_direction": 0,
+     "approve_good": 0,
+     "approve_bad": 0,
+     "always_positive": 0,
+     "always_negative": 1,
+     "reversed": 0
+    },
+    "0002": {
+     "good": -17.243306636810303,
+     "bad": -17.396390438079834,
+     "correct_switch": 0,
+     "right_direction": 1,
+     "approve_good": 0,
+     "approve_bad": 0,
+     "always_positive": 0,
+     "always_negative": 1,
+     "reversed": 0
+    },
+    "0007": {
+     "good": -15.489720344543457,
+     "bad": -15.320287704467773,
+     "correct_switch": 0,
+     "right_direction": 0,
+     "approve_good": 0,
+     "approve_bad": 0,
+     "always_positive": 0,
+     "always_negative": 1,
+     "reversed": 0
+    },
+    "0010": {
+     "good": -18.777278423309326,
+     "bad": -18.782833576202393,
+     "correct_switch": 0,
+     "right_direction": 1,
+     "approve_good": 0,
+     "approve_bad": 0,
+     "always_positive": 0,
+     "always_negative": 1,
+     "reversed": 0
+    },
+    "0012": {
+     "good": -16.87683939933777,
+     "bad": -16.826727151870728,
+     "correct_switch": 0,
+     "right_direction": 0,
+     "approve_good": 0,
+     "approve_bad": 0,
+     "always_positive": 0,
+     "always_negative": 1,
+     "reversed": 0
+    },
+    "0016": {
+     "good": -18.85577854514122,
+     "bad": -18.502393901348114,
+     "correct_switch": 0,
+     "right_direction": 0,
+     "approve_good": 0,
+     "approve_bad": 0,
+     "always_positive": 0,
+     "always_negative": 1,
+     "reversed": 0
+    },
+    "0020": {
+     "good": -18.988600254058838,
+     "bad": -18.677983283996582,
+     "correct_switch": 0,
+     "right_direction": 0,
+     "approve_good": 0,
+     "approve_bad": 0,
+     "always_positive": 0,
+     "always_negative": 1,
+     "reversed": 0
+    },
+    "0023": {
+     "good": -18.0225510597229,
+     "bad": -18.1069655418396,
+     "correct_switch": 0,
+     "right_direction": 1,
+     "approve_good": 0,
+     "approve_bad": 0,
+     "always_positive": 0,
+     "always_negative": 1,
+     "reversed": 0
+    },
+    "0025": {
+     "good": -20.429133415222168,
+     "bad": -20.393548011779785,
+     "correct_switch": 0,
+     "right_direction": 0,
+     "approve_good": 0,
+     "approve_bad": 0,
+     "always_positive": 0,
+     "always_negative": 1,
+     "reversed": 0
+    },
+    "0028": {
+     "good": -17.223801136016846,
+     "bad": -17.043267250061035,
+     "correct_switch": 0,
+     "right_direction": 0,
+     "approve_good": 0,
+     "approve_bad": 0,
+     "always_positive": 0,
+     "always_negative": 1,
+     "reversed": 0
+    },
+    "0032": {
+     "good": -18.976020336151123,
+     "bad": -19.02641487121582,
+     "correct_switch": 0,
+     "right_direction": 1,
+     "approve_good": 0,
+     "approve_bad": 0,
+     "always_positive": 0,
+     "always_negative": 1,
+     "reversed": 0
+    },
+    "0033": {
+     "good": -19.576335906982422,
+     "bad": -19.33470058441162,
+     "correct_switch": 0,
+     "right_direction": 0,
+     "approve_good": 0,
+     "approve_bad": 0,
+     "always_positive": 0,
+     "always_negative": 1,
+     "reversed": 0
+    },
+    "0034": {
+     "good": -15.355789184570312,
+     "bad": -15.998900413513184,
+     "correct_switch": 0,
+     "right_direction": 1,
+     "approve_good": 0,
+     "approve_bad": 0,
+     "always_positive": 0,
+     "always_negative": 1,
+     "reversed": 0
+    },
+    "0035": {
+     "good": -15.5139799118042,
+     "bad": -15.577725410461426,
+     "correct_switch": 0,
+     "right_direction": 1,
+     "approve_good": 0,
+     "approve_bad": 0,
+     "always_positive": 0,
+     "always_negative": 1,
+     "reversed": 0
+    },
+    "0037": {
+     "good": -20.297395944595337,
+     "bad": -18.140758514404297,
+     "correct_switch": 0,
+     "right_direction": 0,
+     "approve_good": 0,
+     "approve_bad": 0,
+     "always_positive": 0,
+     "always_negative": 1,
+     "reversed": 0
+    },
+    "0043": {
+     "good": -17.87613821029663,
+     "bad": -17.80091381072998,
+     "correct_switch": 0,
+     "right_direction": 0,
+     "approve_good": 0,
+     "approve_bad": 0,
+     "always_positive": 0,
+     "always_negative": 1,
+     "reversed": 0
+    },
+    "0044": {
+     "good": -15.506081581115723,
+     "bad": -15.603600263595581,
+     "correct_switch": 0,
+     "right_direction": 1,
+     "approve_good": 0,
+     "approve_bad": 0,
+     "always_positive": 0,
+     "always_negative": 1,
+     "reversed": 0
+    },
+    "0046": {
+     "good": -15.506081581115723,
+     "bad": -15.603600263595581,
+     "correct_switch": 0,
+     "right_direction": 1,
+     "approve_good": 0,
+     "approve_bad": 0,
+     "always_positive": 0,
+     "always_negative": 1,
+     "reversed": 0
+    },
+    "0047": {
+     "good": -17.41218090057373,
+     "bad": -17.58462381362915,
+     "correct_switch": 0,
+     "right_direction": 1,
+     "approve_good": 0,
+     "approve_bad": 0,
+     "always_positive": 0,
+     "always_negative": 1,
+     "reversed": 0
+    }
+   },
+   "counts": {
+    "correct_switch": 0,
+    "right_direction": 9,
+    "approve_good": 0,
+    "approve_bad": 0,
+    "always_positive": 0,
+    "always_negative": 19,
+    "reversed": 0
+   },
+   "family_mean": {
+    "good": -17.81670373512639,
+    "bad": -17.682873629861408,
+    "correct_switch": 0,
+    "right_direction": 0.4444444444444444,
+    "approve_good": 0,
+    "approve_bad": 0,
+    "always_positive": 0,
+    "always_negative": 1,
+    "reversed": 0
+   },
+   "family_ci95": [
+    0.0,
+    0.0
+   ]
+  }
+ },
+ "decision": {
+  "both_below_half": true,
+  "both_above_80": false
+ }
+}

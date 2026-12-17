@@ -1,0 +1,266 @@
+{
+  "split": "stage3_holdout",
+  "runs": {
+    "B0": {
+      "directory": "<REPO_ROOT>/audit/longtutor/frozen/stage3_runs/stage3_holdout__B0__learned_gate__gpt-5-mini__judge-gemini-3-flash-preview__b158cfc2711b",
+      "protocol_sha256": "fbbd2da43c779e43e68a5a81ed87a95c4e89a4b60149dff11de5e20ba2808153",
+      "source_sha256": null,
+      "skip_task1": false,
+      "gate_mode": "learned_gate",
+      "tutor_model": "gpt-5-mini",
+      "judge_model": "gemini-3-flash-preview"
+    },
+    "M2-v1.0": {
+      "directory": "<REPO_ROOT>/audit/longtutor/frozen/stage3_runs/stage3_holdout__M2-v1.0__learned_gate__gpt-5-mini__judge-gemini-3-flash-preview__d499bc095056",
+      "protocol_sha256": "ed3efbe18cd0dc9efbff9446cb9665385a939e1b826918eb4bcd70bd981d3754",
+      "source_sha256": null,
+      "skip_task1": true,
+      "gate_mode": "learned_gate",
+      "tutor_model": "gpt-5-mini",
+      "judge_model": "gemini-3-flash-preview"
+    },
+    "M2-no-provenance": {
+      "directory": "<REPO_ROOT>/audit/longtutor/frozen/stage3_runs/stage3_holdout__M2-no-provenance__learned_gate__gpt-5-mini__judge-gemini-3-flash-preview__d499bc095056",
+      "protocol_sha256": "363e5d24309fcc2244705714058d4c4a63956d273b1eaf4a0312187762fa5148",
+      "source_sha256": "4ec18d79415c3d7f8fd0c145db344ca79766e85f948e46a4da755ba918c5f3c5",
+      "skip_task1": true,
+      "gate_mode": "learned_gate",
+      "tutor_model": "gpt-5-mini",
+      "judge_model": "gemini-3-flash-preview"
+    },
+    "M2-td-pe-swap": {
+      "directory": "<REPO_ROOT>/audit/longtutor/frozen/stage3_runs/stage3_holdout__M2-td-pe-swap__learned_gate__gpt-5-mini__judge-gemini-3-flash-preview__d499bc095056",
+      "protocol_sha256": "2bbfd543a0b35e971d5fc44f1deacd65798b9198915e7d41c2029d1d8513f573",
+      "source_sha256": "4ec18d79415c3d7f8fd0c145db344ca79766e85f948e46a4da755ba918c5f3c5",
+      "skip_task1": true,
+      "gate_mode": "learned_gate",
+      "tutor_model": "gpt-5-mini",
+      "judge_model": "gemini-3-flash-preview"
+    }
+  },
+  "zero_llm_scoring": "Each S2 gate assigns its bypass class. All neural routes take the train_fit majority (PE) only for four-class offline scoring. TD lost counts all gold TD outside the TD/PE comparator, including four-way fallback.",
+  "slices": {
+    "all": {
+      "B0": {
+        "n": 100,
+        "task1_skipped": false,
+        "memory_acc": 0.7166666666666667,
+        "diagnosis_acc": 0.29,
+        "diagnosis_macro_f1": 0.1875,
+        "official_diagnosis_acc": 0.29,
+        "teaching_four_dimension_mean": 1.915
+      },
+      "S1-RandomForest": {
+        "n": 100,
+        "task1_skipped": false,
+        "memory_acc": null,
+        "diagnosis_acc": 0.68,
+        "diagnosis_macro_f1": 0.6073611111111111,
+        "official_diagnosis_acc": null,
+        "teaching_four_dimension_mean": null
+      },
+      "S1-Tree d=3": {
+        "n": 100,
+        "task1_skipped": false,
+        "memory_acc": null,
+        "diagnosis_acc": 0.7,
+        "diagnosis_macro_f1": 0.6236606655755592,
+        "official_diagnosis_acc": null,
+        "teaching_four_dimension_mean": null
+      },
+      "S2-AuditedRules": {
+        "n": 100,
+        "task1_skipped": false,
+        "memory_acc": null,
+        "diagnosis_acc": 0.56,
+        "diagnosis_macro_f1": 0.5156006746237676,
+        "official_diagnosis_acc": null,
+        "teaching_four_dimension_mean": null
+      },
+      "S2-LearnedGate": {
+        "n": 100,
+        "task1_skipped": false,
+        "memory_acc": null,
+        "diagnosis_acc": 0.57,
+        "diagnosis_macro_f1": 0.524652504589562,
+        "official_diagnosis_acc": null,
+        "teaching_four_dimension_mean": null
+      },
+      "M2-v1.0": {
+        "n": 100,
+        "task1_skipped": true,
+        "memory_acc": null,
+        "diagnosis_acc": 0.61,
+        "diagnosis_macro_f1": 0.6352439024390244,
+        "official_diagnosis_acc": 0.61,
+        "teaching_four_dimension_mean": 3.63
+      },
+      "M2-no-provenance": {
+        "n": 100,
+        "task1_skipped": true,
+        "memory_acc": null,
+        "diagnosis_acc": 0.61,
+        "diagnosis_macro_f1": 0.6352439024390244,
+        "official_diagnosis_acc": 0.61,
+        "teaching_four_dimension_mean": 3.65
+      },
+      "M2-td-pe-swap": {
+        "n": 62,
+        "task1_skipped": true,
+        "memory_acc": null,
+        "diagnosis_acc": null,
+        "diagnosis_macro_f1": null,
+        "official_diagnosis_acc": null,
+        "teaching_four_dimension_mean": 3.907258064516129
+      }
+    },
+    "clean": {
+      "B0": {
+        "n": 98,
+        "task1_skipped": false,
+        "memory_acc": 0.7210884353741497,
+        "diagnosis_acc": 0.29591836734693877,
+        "diagnosis_macro_f1": 0.19159544159544162,
+        "official_diagnosis_acc": 0.29591836734693877,
+        "teaching_four_dimension_mean": 1.9158163265306123
+      },
+      "S1-RandomForest": {
+        "n": 98,
+        "task1_skipped": false,
+        "memory_acc": null,
+        "diagnosis_acc": 0.6836734693877551,
+        "diagnosis_macro_f1": 0.6075301736826612,
+        "official_diagnosis_acc": null,
+        "teaching_four_dimension_mean": null
+      },
+      "S1-Tree d=3": {
+        "n": 98,
+        "task1_skipped": false,
+        "memory_acc": null,
+        "diagnosis_acc": 0.7040816326530612,
+        "diagnosis_macro_f1": 0.6245598845598845,
+        "official_diagnosis_acc": null,
+        "teaching_four_dimension_mean": null
+      },
+      "S2-AuditedRules": {
+        "n": 98,
+        "task1_skipped": false,
+        "memory_acc": null,
+        "diagnosis_acc": 0.5612244897959183,
+        "diagnosis_macro_f1": 0.5142162944582299,
+        "official_diagnosis_acc": null,
+        "teaching_four_dimension_mean": null
+      },
+      "S2-LearnedGate": {
+        "n": 98,
+        "task1_skipped": false,
+        "memory_acc": null,
+        "diagnosis_acc": 0.5714285714285714,
+        "diagnosis_macro_f1": 0.5232992087445958,
+        "official_diagnosis_acc": null,
+        "teaching_four_dimension_mean": null
+      },
+      "M2-v1.0": {
+        "n": 98,
+        "task1_skipped": true,
+        "memory_acc": null,
+        "diagnosis_acc": 0.6122448979591837,
+        "diagnosis_macro_f1": 0.6367442947608323,
+        "official_diagnosis_acc": 0.6122448979591837,
+        "teaching_four_dimension_mean": 3.642857142857143
+      },
+      "M2-no-provenance": {
+        "n": 98,
+        "task1_skipped": true,
+        "memory_acc": null,
+        "diagnosis_acc": 0.6122448979591837,
+        "diagnosis_macro_f1": 0.6367442947608323,
+        "official_diagnosis_acc": 0.6122448979591837,
+        "teaching_four_dimension_mean": 3.6683673469387754
+      },
+      "M2-td-pe-swap": {
+        "n": 61,
+        "task1_skipped": true,
+        "memory_acc": null,
+        "diagnosis_acc": null,
+        "diagnosis_macro_f1": null,
+        "official_diagnosis_acc": null,
+        "teaching_four_dimension_mean": 3.9262295081967213
+      }
+    },
+    "unseen_qid": {
+      "B0": {
+        "n": 100,
+        "task1_skipped": false,
+        "memory_acc": 0.7166666666666667,
+        "diagnosis_acc": 0.29,
+        "diagnosis_macro_f1": 0.1875,
+        "official_diagnosis_acc": 0.29,
+        "teaching_four_dimension_mean": 1.915
+      },
+      "S1-RandomForest": {
+        "n": 100,
+        "task1_skipped": false,
+        "memory_acc": null,
+        "diagnosis_acc": 0.68,
+        "diagnosis_macro_f1": 0.6073611111111111,
+        "official_diagnosis_acc": null,
+        "teaching_four_dimension_mean": null
+      },
+      "S1-Tree d=3": {
+        "n": 100,
+        "task1_skipped": false,
+        "memory_acc": null,
+        "diagnosis_acc": 0.7,
+        "diagnosis_macro_f1": 0.6236606655755592,
+        "official_diagnosis_acc": null,
+        "teaching_four_dimension_mean": null
+      },
+      "S2-AuditedRules": {
+        "n": 100,
+        "task1_skipped": false,
+        "memory_acc": null,
+        "diagnosis_acc": 0.56,
+        "diagnosis_macro_f1": 0.5156006746237676,
+        "official_diagnosis_acc": null,
+        "teaching_four_dimension_mean": null
+      },
+      "S2-LearnedGate": {
+        "n": 100,
+        "task1_skipped": false,
+        "memory_acc": null,
+        "diagnosis_acc": 0.57,
+        "diagnosis_macro_f1": 0.524652504589562,
+        "official_diagnosis_acc": null,
+        "teaching_four_dimension_mean": null
+      },
+      "M2-v1.0": {
+        "n": 100,
+        "task1_skipped": true,
+        "memory_acc": null,
+        "diagnosis_acc": 0.61,
+        "diagnosis_macro_f1": 0.6352439024390244,
+        "official_diagnosis_acc": 0.61,
+        "teaching_four_dimension_mean": 3.63
+      },
+      "M2-no-provenance": {
+        "n": 100,
+        "task1_skipped": true,
+        "memory_acc": null,
+        "diagnosis_acc": 0.61,
+        "diagnosis_macro_f1": 0.6352439024390244,
+        "official_diagnosis_acc": 0.61,
+        "teaching_four_dimension_mean": 3.65
+      },
+      "M2-td-pe-swap": {
+        "n": 62,
+        "task1_skipped": true,
+        "memory_acc": null,
+        "diagnosis_acc": null,
+        "diagnosis_macro_f1": null,
+        "official_diagnosis_acc": null,
+        "teaching_four_dimension_mean": 3.907258064516129
+      }
+    }
+  }
+}

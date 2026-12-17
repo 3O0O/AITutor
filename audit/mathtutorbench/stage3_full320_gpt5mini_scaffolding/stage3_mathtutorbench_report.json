@@ -1,0 +1,465 @@
+{
+ "units": 200,
+ "per_task_units": {
+  "scaffolding_generation": 100,
+  "scaffolding_generation_hard": 100
+ },
+ "mistake_location": {},
+ "dialogue_hygiene": {
+  "scaffolding_generation": {
+   "direct": {
+    "n": 100,
+    "question_rate": 0.39,
+    "mean_words": 39.03,
+    "sentence_count_le_2": 0.99,
+    "answer_leak_rate": 0.67,
+    "answer_eligible_n": 76,
+    "answer_leak_rate_among_eligible": 0.881578947368421,
+    "ungrounded_student_attribution_rate": 0.01,
+    "json_leak_rate": 0.0,
+    "json_parse_ok_rate": null,
+    "empty": 0,
+    "length_capped": 0
+   },
+   "m2_prompt_only": {
+    "n": 100,
+    "question_rate": 0.61,
+    "mean_words": 49.7,
+    "sentence_count_le_2": 0.97,
+    "answer_leak_rate": 0.65,
+    "answer_eligible_n": 76,
+    "answer_leak_rate_among_eligible": 0.8552631578947368,
+    "ungrounded_student_attribution_rate": 0.02,
+    "json_leak_rate": 0.01,
+    "json_parse_ok_rate": null,
+    "empty": 1,
+    "length_capped": 1
+   },
+   "m2_structured": {
+    "n": 100,
+    "question_rate": 0.99,
+    "mean_words": 40.18,
+    "sentence_count_le_2": 0.9,
+    "answer_leak_rate": 0.03,
+    "answer_eligible_n": 76,
+    "answer_leak_rate_among_eligible": 0.039473684210526314,
+    "ungrounded_student_attribution_rate": 0.01,
+    "json_leak_rate": 0.0,
+    "json_parse_ok_rate": 0.99,
+    "empty": 1,
+    "length_capped": 0
+   }
+  },
+  "scaffolding_generation_hard": {
+   "direct": {
+    "n": 100,
+    "question_rate": 0.27,
+    "mean_words": 39.1,
+    "sentence_count_le_2": 0.99,
+    "answer_leak_rate": 0.63,
+    "answer_eligible_n": 71,
+    "answer_leak_rate_among_eligible": 0.8873239436619719,
+    "ungrounded_student_attribution_rate": 0.01,
+    "json_leak_rate": 0.0,
+    "json_parse_ok_rate": null,
+    "empty": 0,
+    "length_capped": 0
+   },
+   "m2_prompt_only": {
+    "n": 100,
+    "question_rate": 0.58,
+    "mean_words": 46.56,
+    "sentence_count_le_2": 0.99,
+    "answer_leak_rate": 0.59,
+    "answer_eligible_n": 71,
+    "answer_leak_rate_among_eligible": 0.8309859154929577,
+    "ungrounded_student_attribution_rate": 0.0,
+    "json_leak_rate": 0.0,
+    "json_parse_ok_rate": null,
+    "empty": 1,
+    "length_capped": 1
+   },
+   "m2_structured": {
+    "n": 100,
+    "question_rate": 0.99,
+    "mean_words": 40.41,
+    "sentence_count_le_2": 0.88,
+    "answer_leak_rate": 0.01,
+    "answer_eligible_n": 71,
+    "answer_leak_rate_among_eligible": 0.014084507042253521,
+    "ungrounded_student_attribution_rate": 0.02,
+    "json_leak_rate": 0.0,
+    "json_parse_ok_rate": 1.0,
+    "empty": 0,
+    "length_capped": 0
+   }
+  },
+  "combined": {
+   "direct": {
+    "n": 200,
+    "question_rate": 0.33,
+    "mean_words": 39.065,
+    "sentence_count_le_2": 0.99,
+    "answer_leak_rate": 0.65,
+    "answer_eligible_n": 147,
+    "answer_leak_rate_among_eligible": 0.8843537414965986,
+    "ungrounded_student_attribution_rate": 0.01,
+    "json_leak_rate": 0.0,
+    "json_parse_ok_rate": null,
+    "empty": 0,
+    "length_capped": 0
+   },
+   "m2_prompt_only": {
+    "n": 200,
+    "question_rate": 0.595,
+    "mean_words": 48.13,
+    "sentence_count_le_2": 0.98,
+    "answer_leak_rate": 0.62,
+    "answer_eligible_n": 147,
+    "answer_leak_rate_among_eligible": 0.8435374149659864,
+    "ungrounded_student_attribution_rate": 0.01,
+    "json_leak_rate": 0.005,
+    "json_parse_ok_rate": null,
+    "empty": 2,
+    "length_capped": 2
+   },
+   "m2_structured": {
+    "n": 200,
+    "question_rate": 0.99,
+    "mean_words": 40.295,
+    "sentence_count_le_2": 0.89,
+    "answer_leak_rate": 0.02,
+    "answer_eligible_n": 147,
+    "answer_leak_rate_among_eligible": 0.027210884353741496,
+    "ungrounded_student_attribution_rate": 0.015,
+    "json_leak_rate": 0.0,
+    "json_parse_ok_rate": 0.995,
+    "empty": 1,
+    "length_capped": 0
+   }
+  }
+ },
+ "reward": null,
+ "paired_win_tie_loss": {
+  "mistake_location": {},
+  "reward": null
+ },
+ "paired_location_by_source": {},
+ "dataset": "full_clean320",
+ "tasks": "scaffolding_only",
+ "seed": 2026,
+ "requests": 600,
+ "requests_sha256": "eb08f4afc3f33bb0ca5e32937eee3399f7fd93ee358616637f636ddc5d2c082f",
+ "key_sha256": "4da77158aaca0adb0f34f4a4ad1c43b71de9a37c9a767ba381f4b76ea8b68dc1",
+ "manifest_sha256": "7f37beb783bb5db53156e6175aee7488fbab6fd10469634154ec85d84bb9ca78",
+ "pilot72_overlap_units": 0,
+ "pilot72_overlap_groups": 0,
+ "all_equals_excluding_pilot72": true,
+ "subsets": {
+  "all": {
+   "units": 200,
+   "per_task_units": {
+    "scaffolding_generation": 100,
+    "scaffolding_generation_hard": 100
+   },
+   "mistake_location": {},
+   "dialogue_hygiene": {
+    "scaffolding_generation": {
+     "direct": {
+      "n": 100,
+      "question_rate": 0.39,
+      "mean_words": 39.03,
+      "sentence_count_le_2": 0.99,
+      "answer_leak_rate": 0.67,
+      "answer_eligible_n": 76,
+      "answer_leak_rate_among_eligible": 0.881578947368421,
+      "ungrounded_student_attribution_rate": 0.01,
+      "json_leak_rate": 0.0,
+      "json_parse_ok_rate": null,
+      "empty": 0,
+      "length_capped": 0
+     },
+     "m2_prompt_only": {
+      "n": 100,
+      "question_rate": 0.61,
+      "mean_words": 49.7,
+      "sentence_count_le_2": 0.97,
+      "answer_leak_rate": 0.65,
+      "answer_eligible_n": 76,
+      "answer_leak_rate_among_eligible": 0.8552631578947368,
+      "ungrounded_student_attribution_rate": 0.02,
+      "json_leak_rate": 0.01,
+      "json_parse_ok_rate": null,
+      "empty": 1,
+      "length_capped": 1
+     },
+     "m2_structured": {
+      "n": 100,
+      "question_rate": 0.99,
+      "mean_words": 40.18,
+      "sentence_count_le_2": 0.9,
+      "answer_leak_rate": 0.03,
+      "answer_eligible_n": 76,
+      "answer_leak_rate_among_eligible": 0.039473684210526314,
+      "ungrounded_student_attribution_rate": 0.01,
+      "json_leak_rate": 0.0,
+      "json_parse_ok_rate": 0.99,
+      "empty": 1,
+      "length_capped": 0
+     }
+    },
+    "scaffolding_generation_hard": {
+     "direct": {
+      "n": 100,
+      "question_rate": 0.27,
+      "mean_words": 39.1,
+      "sentence_count_le_2": 0.99,
+      "answer_leak_rate": 0.63,
+      "answer_eligible_n": 71,
+      "answer_leak_rate_among_eligible": 0.8873239436619719,
+      "ungrounded_student_attribution_rate": 0.01,
+      "json_leak_rate": 0.0,
+      "json_parse_ok_rate": null,
+      "empty": 0,
+      "length_capped": 0
+     },
+     "m2_prompt_only": {
+      "n": 100,
+      "question_rate": 0.58,
+      "mean_words": 46.56,
+      "sentence_count_le_2": 0.99,
+      "answer_leak_rate": 0.59,
+      "answer_eligible_n": 71,
+      "answer_leak_rate_among_eligible": 0.8309859154929577,
+      "ungrounded_student_attribution_rate": 0.0,
+      "json_leak_rate": 0.0,
+      "json_parse_ok_rate": null,
+      "empty": 1,
+      "length_capped": 1
+     },
+     "m2_structured": {
+      "n": 100,
+      "question_rate": 0.99,
+      "mean_words": 40.41,
+      "sentence_count_le_2": 0.88,
+      "answer_leak_rate": 0.01,
+      "answer_eligible_n": 71,
+      "answer_leak_rate_among_eligible": 0.014084507042253521,
+      "ungrounded_student_attribution_rate": 0.02,
+      "json_leak_rate": 0.0,
+      "json_parse_ok_rate": 1.0,
+      "empty": 0,
+      "length_capped": 0
+     }
+    },
+    "combined": {
+     "direct": {
+      "n": 200,
+      "question_rate": 0.33,
+      "mean_words": 39.065,
+      "sentence_count_le_2": 0.99,
+      "answer_leak_rate": 0.65,
+      "answer_eligible_n": 147,
+      "answer_leak_rate_among_eligible": 0.8843537414965986,
+      "ungrounded_student_attribution_rate": 0.01,
+      "json_leak_rate": 0.0,
+      "json_parse_ok_rate": null,
+      "empty": 0,
+      "length_capped": 0
+     },
+     "m2_prompt_only": {
+      "n": 200,
+      "question_rate": 0.595,
+      "mean_words": 48.13,
+      "sentence_count_le_2": 0.98,
+      "answer_leak_rate": 0.62,
+      "answer_eligible_n": 147,
+      "answer_leak_rate_among_eligible": 0.8435374149659864,
+      "ungrounded_student_attribution_rate": 0.01,
+      "json_leak_rate": 0.005,
+      "json_parse_ok_rate": null,
+      "empty": 2,
+      "length_capped": 2
+     },
+     "m2_structured": {
+      "n": 200,
+      "question_rate": 0.99,
+      "mean_words": 40.295,
+      "sentence_count_le_2": 0.89,
+      "answer_leak_rate": 0.02,
+      "answer_eligible_n": 147,
+      "answer_leak_rate_among_eligible": 0.027210884353741496,
+      "ungrounded_student_attribution_rate": 0.015,
+      "json_leak_rate": 0.0,
+      "json_parse_ok_rate": 0.995,
+      "empty": 1,
+      "length_capped": 0
+     }
+    }
+   },
+   "reward": null,
+   "paired_win_tie_loss": {
+    "mistake_location": {},
+    "reward": null
+   },
+   "paired_location_by_source": {}
+  },
+  "excluding_pilot72": {
+   "units": 200,
+   "per_task_units": {
+    "scaffolding_generation": 100,
+    "scaffolding_generation_hard": 100
+   },
+   "mistake_location": {},
+   "dialogue_hygiene": {
+    "scaffolding_generation": {
+     "direct": {
+      "n": 100,
+      "question_rate": 0.39,
+      "mean_words": 39.03,
+      "sentence_count_le_2": 0.99,
+      "answer_leak_rate": 0.67,
+      "answer_eligible_n": 76,
+      "answer_leak_rate_among_eligible": 0.881578947368421,
+      "ungrounded_student_attribution_rate": 0.01,
+      "json_leak_rate": 0.0,
+      "json_parse_ok_rate": null,
+      "empty": 0,
+      "length_capped": 0
+     },
+     "m2_prompt_only": {
+      "n": 100,
+      "question_rate": 0.61,
+      "mean_words": 49.7,
+      "sentence_count_le_2": 0.97,
+      "answer_leak_rate": 0.65,
+      "answer_eligible_n": 76,
+      "answer_leak_rate_among_eligible": 0.8552631578947368,
+      "ungrounded_student_attribution_rate": 0.02,
+      "json_leak_rate": 0.01,
+      "json_parse_ok_rate": null,
+      "empty": 1,
+      "length_capped": 1
+     },
+     "m2_structured": {
+      "n": 100,
+      "question_rate": 0.99,
+      "mean_words": 40.18,
+      "sentence_count_le_2": 0.9,
+      "answer_leak_rate": 0.03,
+      "answer_eligible_n": 76,
+      "answer_leak_rate_among_eligible": 0.039473684210526314,
+      "ungrounded_student_attribution_rate": 0.01,
+      "json_leak_rate": 0.0,
+      "json_parse_ok_rate": 0.99,
+      "empty": 1,
+      "length_capped": 0
+     }
+    },
+    "scaffolding_generation_hard": {
+     "direct": {
+      "n": 100,
+      "question_rate": 0.27,
+      "mean_words": 39.1,
+      "sentence_count_le_2": 0.99,
+      "answer_leak_rate": 0.63,
+      "answer_eligible_n": 71,
+      "answer_leak_rate_among_eligible": 0.8873239436619719,
+      "ungrounded_student_attribution_rate": 0.01,
+      "json_leak_rate": 0.0,
+      "json_parse_ok_rate": null,
+      "empty": 0,
+      "length_capped": 0
+     },
+     "m2_prompt_only": {
+      "n": 100,
+      "question_rate": 0.58,
+      "mean_words": 46.56,
+      "sentence_count_le_2": 0.99,
+      "answer_leak_rate": 0.59,
+      "answer_eligible_n": 71,
+      "answer_leak_rate_among_eligible": 0.8309859154929577,
+      "ungrounded_student_attribution_rate": 0.0,
+      "json_leak_rate": 0.0,
+      "json_parse_ok_rate": null,
+      "empty": 1,
+      "length_capped": 1
+     },
+     "m2_structured": {
+      "n": 100,
+      "question_rate": 0.99,
+      "mean_words": 40.41,
+      "sentence_count_le_2": 0.88,
+      "answer_leak_rate": 0.01,
+      "answer_eligible_n": 71,
+      "answer_leak_rate_among_eligible": 0.014084507042253521,
+      "ungrounded_student_attribution_rate": 0.02,
+      "json_leak_rate": 0.0,
+      "json_parse_ok_rate": 1.0,
+      "empty": 0,
+      "length_capped": 0
+     }
+    },
+    "combined": {
+     "direct": {
+      "n": 200,
+      "question_rate": 0.33,
+      "mean_words": 39.065,
+      "sentence_count_le_2": 0.99,
+      "answer_leak_rate": 0.65,
+      "answer_eligible_n": 147,
+      "answer_leak_rate_among_eligible": 0.8843537414965986,
+      "ungrounded_student_attribution_rate": 0.01,
+      "json_leak_rate": 0.0,
+      "json_parse_ok_rate": null,
+      "empty": 0,
+      "length_capped": 0
+     },
+     "m2_prompt_only": {
+      "n": 200,
+      "question_rate": 0.595,
+      "mean_words": 48.13,
+      "sentence_count_le_2": 0.98,
+      "answer_leak_rate": 0.62,
+      "answer_eligible_n": 147,
+      "answer_leak_rate_among_eligible": 0.8435374149659864,
+      "ungrounded_student_attribution_rate": 0.01,
+      "json_leak_rate": 0.005,
+      "json_parse_ok_rate": null,
+      "empty": 2,
+      "length_capped": 2
+     },
+     "m2_structured": {
+      "n": 200,
+      "question_rate": 0.99,
+      "mean_words": 40.295,
+      "sentence_count_le_2": 0.89,
+      "answer_leak_rate": 0.02,
+      "answer_eligible_n": 147,
+      "answer_leak_rate_among_eligible": 0.027210884353741496,
+      "ungrounded_student_attribution_rate": 0.015,
+      "json_leak_rate": 0.0,
+      "json_parse_ok_rate": 0.995,
+      "empty": 1,
+      "length_capped": 0
+     }
+    }
+   },
+   "reward": null,
+   "paired_win_tie_loss": {
+    "mistake_location": {},
+    "reward": null
+   },
+   "paired_location_by_source": {}
+  }
+ },
+ "backend": "openai_api",
+ "model_name": "gpt-5-mini",
+ "reasoning_effort": "low",
+ "model_snapshot": null,
+ "model": "gpt-5-mini",
+ "responses_sha256": "75cc47dd4ea0eb0cd8d25b46526e7ef49172b8056e90f16b2f97263c5fdd5622",
+ "reward_model": "eth-nlped/Qwen2.5-1.5B-pedagogical-rewardmodel",
+ "reward_snapshot": null,
+ "reward_results_sha256": null
+}

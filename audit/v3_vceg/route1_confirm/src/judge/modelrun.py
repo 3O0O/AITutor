@@ -1,0 +1,53 @@
+"""Check the exact registered shards and seal them in memory for one worker."""
+import os
+import time
+from pathlib import Path
+from concurrent.futures import ThreadPoolExecutor
+import hashlib
+import fcntl
+import shutil
+
+WEIGHTS = {
+    "<MODEL_ROOT>/Qwen3-32B/model-00001-of-00017.safetensors": "52562b2ff97b61764260273e71bf5b4cf8a66f569399398f26dec0300fcf1316",
+    "<MODEL_ROOT>/Qwen3-32B/model-00002-of-00017.safetensors": "e26764b2c6878e3fb7198895fa833ec62838d84a19665e6abfbae43c6daf02b3",
+    "<MODEL_ROOT>/Qwen3-32B/model-00003-of-00017.safetensors": "6c5ba7bed9c52bc121e75cbe8a7be46936d0006cc80f42a6d5886ed40b4c2a62",
+    "<MODEL_ROOT>/Qwen3-32B/model-00004-of-00017.safetensors": "f736f6ac4d8c30866107fb1185a05b3c3cfce9717720082f466fa44e691bcec8",
+    "<MODEL_ROOT>/Qwen3-32B/model-00005-of-00017.safetensors": "a52ed375c083209c54d42ac510afeb1fbb5af4f193be2dc7d103f665a0f212d3",
+    "<MODEL_ROOT>/Qwen3-32B/model-00006-of-00017.safetensors": "37fae28990b0e4a70228549d040c0393e87bee3820d59e58e47844974d8dff5b",
+    "<MODEL_ROOT>/Qwen3-32B/model-00007-of-00017.safetensors": "37776006aeaba29eca8bc73b2b963fe3477e1c2e3f6a27cb9527be75b905e1bf",
+    "<MODEL_ROOT>/Qwen3-32B/model-00008-of-00017.safetensors": "73e74e9129674fe330948005075d70ab4fa0b92b68fb220c5a693f9cea553730",
+    "<MODEL_ROOT>/Qwen3-32B/model-00009-of-00017.safetensors": "a044b3602a01bd8ea62ff51badf9cc038ab1d73d97399480e6a55b4c86fa7fa6",
+    "<MODEL_ROOT>/Qwen3-32B/model-00010-of-00017.safetensors": "9966612ba7ecfc2cd2e592fb95224b86d743271ff88e172cc272a4b26382aa75",
+    "<MODEL_ROOT>/Qwen3-32B/model-00011-of-00017.safetensors": "e2a058a0ac7d4b992b731c29221ecfb4b76b8a48d9004d0e8a62ba44f699845c",
+    "<MODEL_ROOT>/Qwen3-32B/model-00012-of-00017.safetensors": "58a1aa89093fea07325f787072a468e3482a470ff4b7fe5ead5f749683907c40",
+    "<MODEL_ROOT>/Qwen3-32B/model-00013-of-00017.safetensors": "35f3381bab31a23370c37d922290aeecdf603418336058fb86fe42d8f51ac40c",
+    "<MODEL_ROOT>/Qwen3-32B/model-00014-of-00017.safetensors": "8713b062ddc178acf5917610b7f4b64eede833b2ea4aa37bd562dcf2f3a3339d",
+    "<MODEL_ROOT>/Qwen3-32B/model-00015-of-00017.safetensors": "bec439d23931821a236d8f62fa79deecf5551bd25602278aa2ae0ce432b378cf",
+    "<MODEL_ROOT>/Qwen3-32B/model-00016-of-00017.safetensors": "e569139fadd61fe7c8f9eb1c976d9a627cae48c57ddf228cfbd0593c59c64ff7",
+    "<MODEL_ROOT>/Qwen3-32B/model-00017-of-00017.safetensors": "1f47c318fcd7797c0f85b4233cb754438b10e795b8bc874889090c416a94bd38"
+}
+
+
+def stage_memory(source,shards):
+ out=Path(os. environ["TMPDIR"])/source.name
+ out.mkdir()
+ for f in source.iterdir():
+  if f.is_file() and f.suffix in ('.json','.jinja','.txt','.model') and f.stat().st_size<100*(1<<20):
+   shutil.copyfile(f,out/f.name)
+ def copy(f):
+  fd=os.memfd_create(f.name,flags=os.MFD_ALLOW_SEALING)
+  dig=hashlib.sha256()
+  with f.open("rb")as src,os.fdopen(fd,"wb",closefd=False)as dst:
+   while True:
+    block=src.read(8<<20)
+    if not block:break
+    dig.update(block)
+    assert dst.write(block)==len(block)
+  assert dig.hexdigest()==WEIGHTS[str(f)]
+  fcntl.fcntl(fd,fcntl.F_ADD_SEALS,fcntl.F_SEAL_SHRINK|fcntl.F_SEAL_GROW|fcntl.F_SEAL_WRITE|fcntl.F_SEAL_SEAL)
+  os.lseek(fd,0,0)
+  (out/f.name).symlink_to("/proc/self/fd/"+str(fd))
+  return fd
+ with ThreadPoolExecutor(5)as pool:fds=tuple(pool.map(copy,shards))
+ print("STAGED_LOCKED",source.name,len(fds),time.time(),flush=True)
+ return str(out),fds

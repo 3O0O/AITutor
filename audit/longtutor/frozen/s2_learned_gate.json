@@ -1,0 +1,428 @@
+{
+  "version": 1,
+  "training_manifest_sha256": "d10eca94ad372125e77cad6d26bce4aff7586a40a00e6c3e313c2bcffea16349",
+  "train_n": 840,
+  "class_counts": {
+    "CG": 140,
+    "PE": 466,
+    "RF": 172,
+    "TD": 62
+  },
+  "majority": "PE",
+  "features": [
+    "related_count",
+    "related_acc",
+    "related_days_since_last_correct"
+  ],
+  "missing_sentinel": -1.0,
+  "feature_definition": "Normalized shared non-root concept trajectory. Accuracy rounded to 2 decimals. Undefined accuracy (count zero) and missing age use -1. Unavailable history defers.",
+  "estimator": {
+    "name": "one-vs-rest DecisionTreeClassifier",
+    "max_depth_candidates": [
+      2,
+      3
+    ],
+    "min_samples_leaf": 10,
+    "random_state": 42,
+    "criterion": "gini",
+    "class_weight": null,
+    "sklearn_version": "1.9.1"
+  },
+  "selection": "One fixed candidate per binary tree: largest leaf with in-fit target precision >= 0.95 (ties by purity, then smaller node id). For each target try depth 2 and 3. Choose the depth with largest OOF coverage at pooled precision >= 0.95 (shallower wins ties). Conflicting matches always defer. Enable the full-train refit's candidate only if its induction procedure achieves >= 0.95 pooled out-of-fold target precision in five stratified shuffled folds, seed 42. Nested 5x5 folds evaluate the full qualification procedure independently.",
+  "precision_floor": 0.95,
+  "leaves": {
+    "RF": {
+      "max_depth": 3,
+      "selected_leaf": 12,
+      "conditions": [
+        {
+          "feature": "related_days_since_last_correct",
+          "op": ">",
+          "threshold": 4.5
+        },
+        {
+          "feature": "related_acc",
+          "op": ">",
+          "threshold": 0.574999988079071
+        },
+        {
+          "feature": "related_acc",
+          "op": ">",
+          "threshold": 0.7950000166893005
+        }
+      ],
+      "fit_support": {
+        "count": 121,
+        "n": 121,
+        "rate": 1.0
+      },
+      "tree_text": "|--- related_days_since_last_correct <= 4.50000000000000000\n|   |--- related_count <= 47.50000000000000000\n|   |   |--- related_count <= 34.50000000000000000\n|   |   |   |--- weights: [422.00000000000000000, 4.00000000000000000] class: False\n|   |   |--- related_count >  34.50000000000000000\n|   |   |   |--- weights: [70.00000000000000000, 3.00000000000000000] class: False\n|   |--- related_count >  47.50000000000000000\n|   |   |--- weights: [116.00000000000000000, 0.00000000000000000] class: False\n|--- related_days_since_last_correct >  4.50000000000000000\n|   |--- related_acc <= 0.57499998807907104\n|   |   |--- related_acc <= 0.54500001668930054\n|   |   |   |--- weights: [31.00000000000000000, 0.00000000000000000] class: False\n|   |   |--- related_acc >  0.54500001668930054\n|   |   |   |--- weights: [10.00000000000000000, 1.00000000000000000] class: False\n|   |--- related_acc >  0.57499998807907104\n|   |   |--- related_acc <= 0.79500001668930054\n|   |   |   |--- weights: [19.00000000000000000, 43.00000000000000000] class: True\n|   |   |--- related_acc >  0.79500001668930054\n|   |   |   |--- weights: [0.00000000000000000, 121.00000000000000000] class: True\n",
+      "accepted": true
+    },
+    "CG": {
+      "max_depth": 2,
+      "selected_leaf": 2,
+      "conditions": [
+        {
+          "feature": "related_acc",
+          "op": "<=",
+          "threshold": 0.5149999856948853
+        },
+        {
+          "feature": "related_acc",
+          "op": "<=",
+          "threshold": 0.48999999463558197
+        }
+      ],
+      "fit_support": {
+        "count": 56,
+        "n": 57,
+        "rate": 0.9824561403508771
+      },
+      "tree_text": "|--- related_acc <= 0.51499998569488525\n|   |--- related_acc <= 0.48999999463558197\n|   |   |--- weights: [1.00000000000000000, 56.00000000000000000] class: True\n|   |--- related_acc >  0.48999999463558197\n|   |   |--- weights: [7.00000000000000000, 14.00000000000000000] class: True\n|--- related_acc >  0.51499998569488525\n|   |--- related_count <= 5.50000000000000000\n|   |   |--- weights: [70.00000000000000000, 27.00000000000000000] class: False\n|   |--- related_count >  5.50000000000000000\n|   |   |--- weights: [622.00000000000000000, 43.00000000000000000] class: False\n",
+      "accepted": true
+    }
+  },
+  "depth_candidates_oof": {
+    "RF": {
+      "2": {
+        "count": 0,
+        "n": 0,
+        "rate": null
+      },
+      "3": {
+        "count": 121,
+        "n": 123,
+        "rate": 0.983739837398374
+      }
+    },
+    "CG": {
+      "2": {
+        "count": 50,
+        "n": 51,
+        "rate": 0.9803921568627451
+      },
+      "3": {
+        "count": 41,
+        "n": 42,
+        "rate": 0.9761904761904762
+      }
+    }
+  },
+  "selection_cv": {
+    "precision": {
+      "RF": {
+        "count": 121,
+        "n": 123,
+        "rate": 0.983739837398374
+      },
+      "CG": {
+        "count": 50,
+        "n": 51,
+        "rate": 0.9803921568627451
+      },
+      "combined": {
+        "count": 171,
+        "n": 174,
+        "rate": 0.9827586206896551
+      }
+    },
+    "coverage": {
+      "count": 174,
+      "n": 840,
+      "rate": 0.20714285714285716
+    },
+    "qualified": {
+      "precision": {
+        "RF": {
+          "count": 121,
+          "n": 123,
+          "rate": 0.983739837398374
+        },
+        "CG": {
+          "count": 50,
+          "n": 51,
+          "rate": 0.9803921568627451
+        },
+        "combined": {
+          "count": 171,
+          "n": 174,
+          "rate": 0.9827586206896551
+        }
+      },
+      "coverage": {
+        "count": 174,
+        "n": 840,
+        "rate": 0.20714285714285716
+      }
+    }
+  },
+  "selection_cv_folds": [
+    {
+      "precision": {
+        "RF": {
+          "count": 22,
+          "n": 24,
+          "rate": 0.9166666666666666
+        },
+        "CG": {
+          "count": 8,
+          "n": 8,
+          "rate": 1.0
+        },
+        "combined": {
+          "count": 30,
+          "n": 32,
+          "rate": 0.9375
+        }
+      },
+      "coverage": {
+        "count": 32,
+        "n": 168,
+        "rate": 0.19047619047619047
+      }
+    },
+    {
+      "precision": {
+        "RF": {
+          "count": 25,
+          "n": 25,
+          "rate": 1.0
+        },
+        "CG": {
+          "count": 11,
+          "n": 11,
+          "rate": 1.0
+        },
+        "combined": {
+          "count": 36,
+          "n": 36,
+          "rate": 1.0
+        }
+      },
+      "coverage": {
+        "count": 36,
+        "n": 168,
+        "rate": 0.21428571428571427
+      }
+    },
+    {
+      "precision": {
+        "RF": {
+          "count": 20,
+          "n": 20,
+          "rate": 1.0
+        },
+        "CG": {
+          "count": 12,
+          "n": 13,
+          "rate": 0.9230769230769231
+        },
+        "combined": {
+          "count": 32,
+          "n": 33,
+          "rate": 0.9696969696969697
+        }
+      },
+      "coverage": {
+        "count": 33,
+        "n": 168,
+        "rate": 0.19642857142857142
+      }
+    },
+    {
+      "precision": {
+        "RF": {
+          "count": 23,
+          "n": 23,
+          "rate": 1.0
+        },
+        "CG": {
+          "count": 9,
+          "n": 9,
+          "rate": 1.0
+        },
+        "combined": {
+          "count": 32,
+          "n": 32,
+          "rate": 1.0
+        }
+      },
+      "coverage": {
+        "count": 32,
+        "n": 168,
+        "rate": 0.19047619047619047
+      }
+    },
+    {
+      "precision": {
+        "RF": {
+          "count": 31,
+          "n": 31,
+          "rate": 1.0
+        },
+        "CG": {
+          "count": 10,
+          "n": 10,
+          "rate": 1.0
+        },
+        "combined": {
+          "count": 41,
+          "n": 41,
+          "rate": 1.0
+        }
+      },
+      "coverage": {
+        "count": 41,
+        "n": 168,
+        "rate": 0.24404761904761904
+      }
+    }
+  ],
+  "nested_cv": {
+    "precision": {
+      "RF": {
+        "count": 121,
+        "n": 123,
+        "rate": 0.983739837398374
+      },
+      "CG": {
+        "count": 41,
+        "n": 42,
+        "rate": 0.9761904761904762
+      },
+      "combined": {
+        "count": 162,
+        "n": 165,
+        "rate": 0.9818181818181818
+      }
+    },
+    "coverage": {
+      "count": 165,
+      "n": 840,
+      "rate": 0.19642857142857142
+    }
+  },
+  "nested_cv_folds": [
+    {
+      "precision": {
+        "RF": {
+          "count": 22,
+          "n": 24,
+          "rate": 0.9166666666666666
+        },
+        "CG": {
+          "count": 8,
+          "n": 8,
+          "rate": 1.0
+        },
+        "combined": {
+          "count": 30,
+          "n": 32,
+          "rate": 0.9375
+        }
+      },
+      "coverage": {
+        "count": 32,
+        "n": 168,
+        "rate": 0.19047619047619047
+      }
+    },
+    {
+      "precision": {
+        "RF": {
+          "count": 25,
+          "n": 25,
+          "rate": 1.0
+        },
+        "CG": {
+          "count": 11,
+          "n": 11,
+          "rate": 1.0
+        },
+        "combined": {
+          "count": 36,
+          "n": 36,
+          "rate": 1.0
+        }
+      },
+      "coverage": {
+        "count": 36,
+        "n": 168,
+        "rate": 0.21428571428571427
+      }
+    },
+    {
+      "precision": {
+        "RF": {
+          "count": 20,
+          "n": 20,
+          "rate": 1.0
+        },
+        "CG": {
+          "count": 12,
+          "n": 13,
+          "rate": 0.9230769230769231
+        },
+        "combined": {
+          "count": 32,
+          "n": 33,
+          "rate": 0.9696969696969697
+        }
+      },
+      "coverage": {
+        "count": 33,
+        "n": 168,
+        "rate": 0.19642857142857142
+      }
+    },
+    {
+      "precision": {
+        "RF": {
+          "count": 23,
+          "n": 23,
+          "rate": 1.0
+        },
+        "CG": {
+          "count": 0,
+          "n": 0,
+          "rate": null
+        },
+        "combined": {
+          "count": 23,
+          "n": 23,
+          "rate": 1.0
+        }
+      },
+      "coverage": {
+        "count": 23,
+        "n": 168,
+        "rate": 0.13690476190476192
+      }
+    },
+    {
+      "precision": {
+        "RF": {
+          "count": 31,
+          "n": 31,
+          "rate": 1.0
+        },
+        "CG": {
+          "count": 10,
+          "n": 10,
+          "rate": 1.0
+        },
+        "combined": {
+          "count": 41,
+          "n": 41,
+          "rate": 1.0
+        }
+      },
+      "coverage": {
+        "count": 41,
+        "n": 168,
+        "rate": 0.24404761904761904
+      }
+    }
+  ]
+}

@@ -1,0 +1,27 @@
+{
+ "rescore": {
+  "closed": {
+   "H": 2933,
+   "W": 211
+  },
+  "natural800": {
+   "H": 2934,
+   "W": 209,
+   "M": 1
+  },
+  "natural": {
+   "H": 2934,
+   "W": 210
+  }
+ },
+ "mentions": {
+  "0": {
+   "equation_mentions_key": 99,
+   "n": 99
+  },
+  "1": {
+   "equation_mentions_key": 99,
+   "n": 99
+  }
+ }
+}

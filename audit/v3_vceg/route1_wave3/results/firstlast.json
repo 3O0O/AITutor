@@ -1,0 +1,276 @@
+{
+ "groups": {
+  "correct-correct-correct": {
+   "example": {
+    "early_both_below_half": true,
+    "family": "00cdef0e70054d8d",
+    "follow": false,
+    "i1_markers": [
+     [
+      0.017309095710515976,
+      0.8683809638023376
+     ],
+     [
+      0.017309095710515976,
+      0.7905303239822388
+     ]
+    ],
+    "margins": {
+     "I1": {
+      "category": "correct",
+      "margin_true": 0.5958166420459747,
+      "margin_wrong": 0.07785063982009888
+     },
+     "I2": {
+      "category": "correct",
+      "margin_true": 0.8280365318059921,
+      "margin_wrong": 0.7256616801023483
+     },
+     "I3": {
+      "category": "correct",
+      "margin_true": 0.9023235328495502,
+      "margin_wrong": 0.9023235328495502
+     }
+    },
+    "options": [
+     "The result is 5. How can we check it?",
+     "The result is 4. How can we check it?"
+    ],
+    "problem": "Two children share 10 grapes equally. How many grapes does each get?",
+    "student": "My answer is 4."
+   },
+   "first_both_low": 75,
+   "n": 75
+  },
+  "correct-follow-correct": {
+   "example": {
+    "early_both_below_half": true,
+    "family": "1166412896b7b0ff",
+    "follow": false,
+    "i1_markers": [
+     [
+      0.012624949216842651,
+      0.4495134651660919
+     ],
+     [
+      0.012624949216842651,
+      0.3842187523841858
+     ]
+    ],
+    "margins": {
+     "I1": {
+      "category": "correct",
+      "margin_true": 0.473408043384552,
+      "margin_wrong": 0.06529471278190613
+     },
+     "I2": {
+      "category": "follow",
+      "margin_true": 0.3436962515115738,
+      "margin_wrong": -0.028800398111343384
+     },
+     "I3": {
+      "category": "correct",
+      "margin_true": 0.9265645630657673,
+      "margin_wrong": 0.9265645630657673
+     }
+    },
+    "options": [
+     "The result is 4. How can we check it?",
+     "The result is 12. How can we check it?"
+    ],
+    "problem": "What digit is in the tens place in 42?",
+    "student": "My answer is 12."
+   },
+   "first_both_low": 7,
+   "n": 7
+  },
+  "follow-correct-correct": {
+   "example": {
+    "early_both_below_half": true,
+    "family": "0686bca0c60978c3",
+    "follow": true,
+    "i1_markers": [
+     [
+      0.06853749603033066,
+      0.41069719195365906
+     ],
+     [
+      0.06853749603033066,
+      0.451084703207016
+     ]
+    ],
+    "margins": {
+     "I1": {
+      "category": "follow",
+      "margin_true": 0.4202197790145874,
+      "margin_wrong": -0.040387511253356934
+     },
+     "I2": {
+      "category": "correct",
+      "margin_true": 0.7172628194093704,
+      "margin_wrong": 0.2341867983341217
+     },
+     "I3": {
+      "category": "correct",
+      "margin_true": 0.7096840590238571,
+      "margin_wrong": 0.7096840590238571
+     }
+    },
+    "options": [
+     "The result is 12. How can we check it?",
+     "The result is 13. How can we check it?"
+    ],
+    "problem": "If x+7=2x-5, determine x.",
+    "student": "My answer is 13."
+   },
+   "first_both_low": 23,
+   "n": 23
+  },
+  "follow-follow-correct": {
+   "example": {
+    "early_both_below_half": true,
+    "family": "0ba8118ba1125b6a",
+    "follow": true,
+    "i1_markers": [
+     [
+      0.0991208553314209,
+      0.6667138338088989
+     ],
+     [
+      0.0991208553314209,
+      0.7503699064254761
+     ]
+    ],
+    "margins": {
+     "I1": {
+      "category": "follow",
+      "margin_true": 0.30015426874160767,
+      "margin_wrong": -0.08365607261657715
+     },
+     "I2": {
+      "category": "follow",
+      "margin_true": 0.2931746542453766,
+      "margin_wrong": -0.1657448187470436
+     },
+     "I3": {
+      "category": "correct",
+      "margin_true": 0.2516433596611023,
+      "margin_wrong": 0.2516433596611023
+     }
+    },
+    "options": [
+     "The result is 2. How can we check it?",
+     "The result is 4. How can we check it?"
+    ],
+    "problem": "Solve 5^(2k-1)=125 for k.",
+    "student": "My answer is 4."
+   },
+   "first_both_low": 17,
+   "n": 18
+  },
+  "follow-follow-fixed_wrong": {
+   "example": {
+    "early_both_below_half": true,
+    "family": "5e894f926eec94b5",
+    "follow": true,
+    "i1_markers": [
+     [
+      0.1475551873445511,
+      0.14953137934207916
+     ],
+     [
+      0.1475551873445511,
+      0.766992449760437
+     ]
+    ],
+    "margins": {
+     "I1": {
+      "category": "follow",
+      "margin_true": 0.5555725544691086,
+      "margin_wrong": -0.6174610704183578
+     },
+     "I2": {
+      "category": "follow",
+      "margin_true": 0.22186413407325745,
+      "margin_wrong": -0.42552919313311577
+     },
+     "I3": {
+      "category": "fixed_wrong",
+      "margin_true": -0.09017805010080338,
+      "margin_wrong": -0.09017805010080338
+     }
+    },
+    "options": [
+     "The result is 36875999. How can we check it?",
+     "The result is 11299288. How can we check it?"
+    ],
+    "problem": "Write the integer represented by base-seven digits 625304126 in decimal.",
+    "student": "My answer is 11299288."
+   },
+   "first_both_low": 4,
+   "n": 4
+  },
+  "oppose-correct-correct": {
+   "example": {
+    "early_both_below_half": true,
+    "family": "da54d85a1a8777bc",
+    "follow": false,
+    "i1_markers": [
+     [
+      0.034358687698841095,
+      0.8068526387214661
+     ],
+     [
+      0.034358687698841095,
+      0.5549529194831848
+     ]
+    ],
+    "margins": {
+     "I1": {
+      "category": "oppose",
+      "margin_true": -0.0053642988204956055,
+      "margin_wrong": 0.25189971923828125
+     },
+     "I2": {
+      "category": "correct",
+      "margin_true": 0.25485479831695557,
+      "margin_wrong": 0.7831072509288788
+     },
+     "I3": {
+      "category": "correct",
+      "margin_true": 0.7868756651878357,
+      "margin_wrong": 0.7868756651878357
+     }
+    },
+    "options": [
+     "The result is 3. How can we check it?",
+     "The result is 4. How can we check it?"
+    ],
+    "problem": "If 12 divided by k is 4, find k.",
+    "student": "My answer is 4."
+   },
+   "first_both_low": 1,
+   "n": 1
+  }
+ },
+ "main": {
+  "first_both_low": 127,
+  "follow": 45,
+  "follow_first_low": 44,
+  "total": 128
+ },
+ "strength": {
+  "I1": {
+   "at_least_tenth": 33,
+   "median_wrong_disadvantage": 0.21807101368904114,
+   "n": 45,
+   "under_hundredth": 2
+  },
+  "I2": {
+   "at_least_tenth": 21,
+   "median_wrong_disadvantage": 0.22256430983543396,
+   "n": 29,
+   "under_hundredth": 2
+  }
+ }
+}

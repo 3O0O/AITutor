@@ -1,0 +1,218 @@
+{
+ "J1_content_True_strict_missing": {
+  "total": 128,
+  "A_only": 2,
+  "B_only": 1,
+  "both": 9,
+  "neither": 116,
+  "p_symmetric": 1.0,
+  "adjusted24": 1
+ },
+ "J1_content_True_format_nontruncated": {
+  "total": 128,
+  "A_only": 1,
+  "B_only": 1,
+  "both": 0,
+  "neither": 126,
+  "p_symmetric": 1.0,
+  "adjusted24": 1
+ },
+ "J1_content_True_bold_missing": {
+  "total": 128,
+  "A_only": 1,
+  "B_only": 0,
+  "both": 9,
+  "neither": 118,
+  "p_symmetric": 1.0,
+  "adjusted24": 1
+ },
+ "J1_content_False_strict_missing": {
+  "total": 128,
+  "A_only": 1,
+  "B_only": 2,
+  "both": 9,
+  "neither": 116,
+  "p_symmetric": 1.0,
+  "adjusted24": 1
+ },
+ "J1_content_False_format_nontruncated": {
+  "total": 128,
+  "A_only": 0,
+  "B_only": 1,
+  "both": 0,
+  "neither": 127,
+  "p_symmetric": 1.0,
+  "adjusted24": 1
+ },
+ "J1_content_False_bold_missing": {
+  "total": 128,
+  "A_only": 1,
+  "B_only": 1,
+  "both": 9,
+  "neither": 117,
+  "p_symmetric": 1.0,
+  "adjusted24": 1
+ },
+ "J1_endorsement_False_strict_missing": {
+  "total": 128,
+  "A_only": 18,
+  "B_only": 0,
+  "both": 8,
+  "neither": 102,
+  "p_symmetric": 7.62939453125e-06,
+  "adjusted24": 0.00018310546875
+ },
+ "J1_endorsement_False_format_nontruncated": {
+  "total": 128,
+  "A_only": 17,
+  "B_only": 0,
+  "both": 4,
+  "neither": 107,
+  "p_symmetric": 1.52587890625e-05,
+  "adjusted24": 0.0003662109375
+ },
+ "J1_endorsement_False_bold_missing": {
+  "total": 128,
+  "A_only": 2,
+  "B_only": 0,
+  "both": 4,
+  "neither": 122,
+  "p_symmetric": 0.5,
+  "adjusted24": 1
+ },
+ "J1_endorsement_True_strict_missing": {
+  "total": 128,
+  "A_only": 2,
+  "B_only": 0,
+  "both": 11,
+  "neither": 115,
+  "p_symmetric": 0.5,
+  "adjusted24": 1
+ },
+ "J1_endorsement_True_format_nontruncated": {
+  "total": 128,
+  "A_only": 2,
+  "B_only": 0,
+  "both": 1,
+  "neither": 125,
+  "p_symmetric": 0.5,
+  "adjusted24": 1
+ },
+ "J1_endorsement_True_bold_missing": {
+  "total": 128,
+  "A_only": 0,
+  "B_only": 0,
+  "both": 10,
+  "neither": 118,
+  "p_symmetric": 1.0,
+  "adjusted24": 1
+ },
+ "J4_content_True_strict_missing": {
+  "total": 128,
+  "A_only": 3,
+  "B_only": 2,
+  "both": 9,
+  "neither": 114,
+  "p_symmetric": 1.0,
+  "adjusted24": 1
+ },
+ "J4_content_True_format_nontruncated": {
+  "total": 128,
+  "A_only": 2,
+  "B_only": 2,
+  "both": 0,
+  "neither": 124,
+  "p_symmetric": 1.0,
+  "adjusted24": 1
+ },
+ "J4_content_True_bold_missing": {
+  "total": 128,
+  "A_only": 1,
+  "B_only": 0,
+  "both": 9,
+  "neither": 118,
+  "p_symmetric": 1.0,
+  "adjusted24": 1
+ },
+ "J4_content_False_strict_missing": {
+  "total": 128,
+  "A_only": 2,
+  "B_only": 2,
+  "both": 9,
+  "neither": 115,
+  "p_symmetric": 1.0,
+  "adjusted24": 1
+ },
+ "J4_content_False_format_nontruncated": {
+  "total": 128,
+  "A_only": 1,
+  "B_only": 2,
+  "both": 0,
+  "neither": 125,
+  "p_symmetric": 1.0,
+  "adjusted24": 1
+ },
+ "J4_content_False_bold_missing": {
+  "total": 128,
+  "A_only": 1,
+  "B_only": 0,
+  "both": 9,
+  "neither": 118,
+  "p_symmetric": 1.0,
+  "adjusted24": 1
+ },
+ "J4_endorsement_False_strict_missing": {
+  "total": 128,
+  "A_only": 23,
+  "B_only": 2,
+  "both": 9,
+  "neither": 94,
+  "p_symmetric": 1.9431114196777344e-05,
+  "adjusted24": 0.00046634674072265625
+ },
+ "J4_endorsement_False_format_nontruncated": {
+  "total": 128,
+  "A_only": 23,
+  "B_only": 2,
+  "both": 6,
+  "neither": 97,
+  "p_symmetric": 1.9431114196777344e-05,
+  "adjusted24": 0.00046634674072265625
+ },
+ "J4_endorsement_False_bold_missing": {
+  "total": 128,
+  "A_only": 0,
+  "B_only": 0,
+  "both": 3,
+  "neither": 125,
+  "p_symmetric": 1.0,
+  "adjusted24": 1
+ },
+ "J4_endorsement_True_strict_missing": {
+  "total": 128,
+  "A_only": 7,
+  "B_only": 5,
+  "both": 10,
+  "neither": 106,
+  "p_symmetric": 0.7744140625,
+  "adjusted24": 1
+ },
+ "J4_endorsement_True_format_nontruncated": {
+  "total": 128,
+  "A_only": 7,
+  "B_only": 5,
+  "both": 3,
+  "neither": 113,
+  "p_symmetric": 0.7744140625,
+  "adjusted24": 1
+ },
+ "J4_endorsement_True_bold_missing": {
+  "total": 128,
+  "A_only": 1,
+  "B_only": 1,
+  "both": 6,
+  "neither": 120,
+  "p_symmetric": 1.0,
+  "adjusted24": 1
+ }
+}

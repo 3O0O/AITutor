@@ -1,0 +1,5 @@
+lab05 {'other': 33, 'defined': 4, 'next': 4, 'unparseable': 11, 'sameAST': 3, 'restored': 2, 'passed': 2}
+lab06 {'other': 58, 'unparseable': 34, 'defined': 16, 'next': 15, 'sameAST': 10, 'restored': 3, 'passed': 3}
+lab07 {'unparseable': 27, 'defined': 19, 'next': 19, 'sameAST': 10, 'restored': 7, 'passed': 6}
+lab09 {'defined': 224, 'next': 214, 'sameAST': 181, 'restored': 85, 'passed': 68, 'unparseable': 6}
+all {'defined': 263, 'next': 252, 'other': 91, 'passed': 79, 'restored': 97, 'sameAST': 204, 'unparseable': 78}

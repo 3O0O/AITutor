@@ -1,0 +1,107 @@
+PF rows,users,submissions (17385, 215, 6693) (4044, 211, 1849) student-labs 803 unassigned Counter({'1': 268, '0': 267, '2': 264, '?': 4})
+nunique labels per student lab Counter({1: 803})
+all schedules Counter({'1200': 61, '2011': 59, '0122': 55, '012-': 6, '201-': 3, '120-': 3, '0-22': 3, '1-00': 2, '-122': 2, '2-11': 2, '-200': 2, '-011': 2, '01-2': 2, '2-1-': 1, '12--': 1, '--11': 1, '1-0-': 1, '12-0': 1, '20-1': 1, '-2-0': 1, '2--1': 1, '????': 1})
+exp_group mismatch 0
+arm 0 rows/students/subs (1385, 202, 628) failed (358, 91, 270) issued (0, 0, 0) issued among passed 0 failed(full10,issued_full10) 221 0
+arm 1 rows/students/subs (1438, 204, 653) failed (387, 95, 283) issued (182, 64, 171) issued among passed 0 failed(full10,issued_full10) 195 182
+arm 2 rows/students/subs (1206, 204, 562) failed (285, 95, 212) issued (172, 75, 144) issued among passed 0 failed(full10,issued_full10) 182 172
+arm  rows/students/subs (15, 1, 6) failed (2, 1, 2) issued (0, 0, 0) issued among passed 0 failed(full10,issued_full10) 2 0
+lab05 1 rows/students/subs (529, 69, 212) failed (116, 31, 97) issued (85, 24, 82) issued among passed 0 failed(full10,issued_full10) 86 85
+lab05 2 rows/students/subs (353, 67, 144) failed (45, 25, 42) issued (38, 21, 36) issued among passed 0 failed(full10,issued_full10) 39 38
+lab06 1 rows/students/subs (259, 65, 144) failed (83, 23, 56) issued (19, 14, 19) issued among passed 0 failed(full10,issued_full10) 22 19
+lab06 2 rows/students/subs (242, 69, 135) failed (67, 26, 51) issued (35, 19, 31) issued among passed 0 failed(full10,issued_full10) 37 35
+lab07 1 rows/students/subs (327, 68, 120) failed (47, 20, 36) issued (33, 15, 28) issued among passed 0 failed(full10,issued_full10) 38 33
+lab07 2 rows/students/subs (325, 66, 123) failed (47, 22, 37) issued (36, 22, 31) issued among passed 0 failed(full10,issued_full10) 36 36
+lab09 1 rows/students/subs (323, 66, 177) failed (141, 32, 94) issued (45, 18, 42) issued among passed 0 failed(full10,issued_full10) 49 45
+lab09 2 rows/students/subs (286, 62, 160) failed (126, 34, 82) issued (63, 22, 46) issued among passed 0 failed(full10,issued_full10) 70 63
+mask across random labs Counter({(10, False, False): 3012, (0, True, False): 401, (10, True, True): 354, (10, True, False): 246, (1, True, False): 13, (6, True, False): 6, (2, True, False): 6, (3, True, False): 3, (4, True, False): 2, (8, True, False): 1})
+inconsistency 0
+FAIL STATES, bounded next submission, grades by arm: all rows for a lab per timestamp, no missing filled
+labs ['lab05', 'lab06', 'lab07', 'lab09']
+0 first 267 currentFails 92 all Functions 195
+first fails 92 {'currentFail': 92, 'currentMulti': 28, 'delivered': 0, 'hasNext': 90, 'same': 81, 'lossSome': 1, 'loss': 1, 'canLose': 43, 'mixed': 0, 'allFixed': 31, 'someFixed': 39, 'hasSubset': 8, 'riskSubset': 27, 'first': 92}
+1 first 268 currentFails 91 all Functions 205
+first fails 91 {'currentFail': 91, 'currentMulti': 32, 'delivered': 56, 'hasNext': 87, 'same': 75, 'lossSome': 1, 'loss': 1, 'canLose': 44, 'mixed': 0, 'allFixed': 30, 'someFixed': 39, 'hasSubset': 9, 'riskSubset': 28, 'first': 91}
+2 first 264 currentFails 96 all Functions 199
+first fails 96 {'currentFail': 96, 'currentMulti': 37, 'delivered': 70, 'hasNext': 93, 'same': 84, 'lossSome': 0, 'loss': 0, 'canLose': 40, 'mixed': 0, 'allFixed': 36, 'someFixed': 45, 'hasSubset': 9, 'riskSubset': 33, 'first': 96}
+? first 4 currentFails 1 all Functions 3
+first fails 1 {'currentFail': 1, 'currentMulti': 0, 'delivered': 0, 'hasNext': 1, 'same': 0, 'lossSome': 0, 'loss': 0, 'canLose': 0, 'mixed': 0, 'allFixed': 0, 'someFixed': 0, 'hasSubset': 0, 'riskSubset': 0, 'first': 1}
+labs ['lab05']
+0 first 66 currentFails 29 all Functions 34
+first fails 29 {'currentFail': 29, 'currentMulti': 4, 'delivered': 0, 'hasNext': 27, 'same': 22, 'lossSome': 0, 'loss': 0, 'canLose': 15, 'mixed': 0, 'allFixed': 8, 'someFixed': 9, 'hasSubset': 1, 'riskSubset': 4, 'first': 29}
+1 first 69 currentFails 28 all Functions 45
+first fails 28 {'currentFail': 28, 'currentMulti': 4, 'delivered': 21, 'hasNext': 27, 'same': 20, 'lossSome': 0, 'loss': 0, 'canLose': 17, 'mixed': 0, 'allFixed': 8, 'someFixed': 9, 'hasSubset': 1, 'riskSubset': 3, 'first': 28}
+2 first 67 currentFails 20 all Functions 41
+first fails 20 {'currentFail': 20, 'currentMulti': 3, 'delivered': 17, 'hasNext': 18, 'same': 15, 'lossSome': 0, 'loss': 0, 'canLose': 14, 'mixed': 0, 'allFixed': 8, 'someFixed': 8, 'hasSubset': 0, 'riskSubset': 0, 'first': 20}
+? first 1 currentFails 1 all Functions 0
+first fails 1 {'currentFail': 1, 'currentMulti': 0, 'delivered': 0, 'hasNext': 1, 'same': 0, 'lossSome': 0, 'loss': 0, 'canLose': 0, 'mixed': 0, 'allFixed': 0, 'someFixed': 0, 'hasSubset': 0, 'riskSubset': 0, 'first': 1}
+labs ['lab06']
+0 first 65 currentFails 16 all Functions 55
+1 first 65 currentFails 20 all Functions 54
+2 first 69 currentFails 25 all Functions 56
+? first 1 currentFails 0 all Functions 1
+labs ['lab07']
+0 first 69 currentFails 18 all Functions 54
+1 first 68 currentFails 16 all Functions 56
+2 first 66 currentFails 21 all Functions 53
+? first 1 currentFails 0 all Functions 1
+labs ['lab09']
+0 first 67 currentFails 29 all Functions 52
+1 first 66 currentFails 27 all Functions 50
+2 first 62 currentFails 30 all Functions 49
+? first 1 currentFails 0 all Functions 1
+FUNCTION allF 3505 {'currentFail': 3505, 'currentMulti': 1142, 'delivered': 1025, 'hasNext': 3327, 'same': 3083, 'lossSome': 35, 'loss': 32, 'canLose': 2333, 'mixed': 2, 'allFixed': 1060, 'someFixed': 1353, 'hasSubset': 291, 'riskSubset': 1045, 'first': 1105}
+TEST allF {'failed': (4977, 215), 'delivered': (1426, 178), 'old10': (2098, 204), 'matched10': (1919, 202), 'changed': (1512, 202), 'solved': (762, 198), 'lost_risk': (596, 146), 'lost': (50, 43), 'lostIfChanged': (49, 43), 'mixed': (20, 20), 'multi_risk': (1763, 198), 'partial': (88, 60), 'partialIfChanged': (86, 59), 'failedAndFlat': (1031, 163), 'failedAndFlatChanged': (633, 144)}
+FUNCTION ranF 765 {'currentFail': 765, 'currentMulti': 250, 'delivered': 315, 'hasNext': 737, 'same': 681, 'lossSome': 7, 'loss': 7, 'canLose': 394, 'mixed': 0, 'allFixed': 286, 'someFixed': 331, 'hasSubset': 45, 'riskSubset': 231, 'first': 279}
+TEST ranF {'failed': (1030, 164), 'delivered': (354, 111), 'old10': (598, 139), 'matched10': (555, 136), 'changed': (455, 135), 'solved': (276, 133), 'lost_risk': (314, 106), 'lost': (23, 21), 'lostIfChanged': (23, 21), 'mixed': (9, 9), 'multi_risk': (462, 128), 'partial': (42, 35), 'partialIfChanged': (40, 34), 'failedAndFlat': (220, 81), 'failedAndFlatChanged': (122, 54)}
+FUNCTION ranF-first 279 {'currentFail': 279, 'currentMulti': 97, 'delivered': 126, 'hasNext': 270, 'same': 240, 'lossSome': 2, 'loss': 2, 'canLose': 127, 'mixed': 0, 'allFixed': 97, 'someFixed': 123, 'hasSubset': 26, 'riskSubset': 88, 'first': 279}
+TEST ranF-first {'failed': (381, 156), 'delivered': (150, 101), 'old10': (234, 127), 'matched10': (218, 124), 'changed': (177, 113), 'solved': (113, 87), 'lost_risk': (108, 79), 'lost': (9, 9), 'lostIfChanged': (9, 9), 'mixed': (5, 5), 'multi_risk': (195, 114), 'partial': (18, 17), 'partialIfChanged': (16, 15), 'failedAndFlat': (81, 62), 'failedAndFlatChanged': (42, 38)}
+FUNCTION no feedback 270 {'currentFail': 270, 'currentMulti': 80, 'delivered': 0, 'hasNext': 260, 'same': 244, 'lossSome': 3, 'loss': 3, 'canLose': 147, 'mixed': 0, 'allFixed': 97, 'someFixed': 114, 'hasSubset': 17, 'riskSubset': 76, 'first': 92}
+TEST no feedback {'failed': (358, 91), 'delivered': (0, 0), 'old10': (221, 76), 'matched10': (204, 75), 'changed': (167, 73), 'solved': (92, 70), 'lost_risk': (115, 54), 'lost': (12, 12), 'lostIfChanged': (12, 12), 'mixed': (5, 5), 'multi_risk': (184, 72), 'partial': (15, 12), 'partialIfChanged': (15, 12), 'failedAndFlat': (88, 37), 'failedAndFlatChanged': (51, 22)}
+FUNCTION tc 283 {'currentFail': 283, 'currentMulti': 98, 'delivered': 171, 'hasNext': 274, 'same': 253, 'lossSome': 2, 'loss': 2, 'canLose': 152, 'mixed': 0, 'allFixed': 94, 'someFixed': 109, 'hasSubset': 15, 'riskSubset': 92, 'first': 91}
+TEST tc {'failed': (387, 95), 'delivered': (182, 64), 'old10': (195, 71), 'matched10': (181, 65), 'changed': (145, 64), 'solved': (83, 63), 'lost_risk': (115, 44), 'lost': (7, 7), 'lostIfChanged': (7, 7), 'mixed': (4, 4), 'multi_risk': (125, 56), 'partial': (14, 12), 'partialIfChanged': (13, 12), 'failedAndFlat': (80, 31), 'failedAndFlatChanged': (45, 22)}
+FUNCTION nl 212 {'currentFail': 212, 'currentMulti': 72, 'delivered': 144, 'hasNext': 203, 'same': 184, 'lossSome': 2, 'loss': 2, 'canLose': 95, 'mixed': 0, 'allFixed': 95, 'someFixed': 108, 'hasSubset': 13, 'riskSubset': 63, 'first': 96}
+TEST nl {'failed': (285, 95), 'delivered': (172, 75), 'old10': (182, 80), 'matched10': (170, 70), 'changed': (143, 70), 'solved': (101, 70), 'lost_risk': (84, 46), 'lost': (4, 3), 'lostIfChanged': (4, 3), 'mixed': (0, 0), 'multi_risk': (153, 62), 'partial': (13, 13), 'partialIfChanged': (12, 12), 'failedAndFlat': (52, 28), 'failedAndFlatChanged': (26, 16)}
+FUNCTION sent 315 {'currentFail': 315, 'currentMulti': 55, 'delivered': 315, 'hasNext': 307, 'same': 283, 'lossSome': 3, 'loss': 3, 'canLose': 214, 'mixed': 0, 'allFixed': 134, 'someFixed': 150, 'hasSubset': 16, 'riskSubset': 51, 'first': 126}
+TEST sent {'failed': (373, 111), 'delivered': (354, 111), 'old10': (354, 111), 'matched10': (332, 106), 'changed': (272, 105), 'solved': (172, 104), 'lost_risk': (185, 73), 'lost': (11, 10), 'lostIfChanged': (11, 10), 'mixed': (4, 4), 'multi_risk': (260, 95), 'partial': (26, 23), 'partialIfChanged': (24, 22), 'failedAndFlat': (126, 55), 'failedAndFlatChanged': (68, 34)}
+actual same function delivery only 1
+{'failed': (182, 64), 'delivered': (182, 64), 'old10': (182, 64), 'matched10': (169, 59), 'changed': (134, 58), 'solved': (75, 57), 'lost_risk': (108, 39), 'lost': (7, 7), 'lostIfChanged': (7, 7), 'mixed': (4, 4), 'multi_risk': (114, 50), 'partial': (13, 11), 'partialIfChanged': (12, 11), 'failedAndFlat': (77, 29), 'failedAndFlatChanged': (43, 20)}
+actual same function delivery only 2
+{'failed': (172, 75), 'delivered': (172, 75), 'old10': (172, 75), 'matched10': (163, 68), 'changed': (138, 68), 'solved': (97, 68), 'lost_risk': (77, 44), 'lost': (4, 3), 'lostIfChanged': (4, 3), 'mixed': (0, 0), 'multi_risk': (146, 60), 'partial': (13, 13), 'partialIfChanged': (12, 12), 'failedAndFlat': (49, 27), 'failedAndFlatChanged': (25, 15)}
+CS 5482 1848 test len Counter({3: 11, 2: 10, 5: 7, 20: 7, 15: 4, 4: 3, 1: 2, 6: 1, 9: 1})
+CS noncompiled verdicts Counter({('Accepted', True): 1525, ('Wrong Answer', True): 1394, ('Compilation Error', False): 992, ('Presentation Error', True): 403, ('Presentation Error', False): 329, ('Wrong Answer', False): 262, ('Runtime Error', True): 258, ('Accepted', False): 124, ('Runtime Error', False): 81, ('Time Limit Exceeded', False): 54, ('Compilation Error', True): 51, ('Time Limit Exceeded', True): 8, ('Memory Limit Exceeded', True): 1})
+compile->nonCE 328 users 130 problems 45 Counter({'Accepted': 132, 'Wrong Answer': 117, 'Presentation Error': 48, 'Runtime Error': 29, 'Time Limit Exceeded': 2}) multi 294
+compile->nonCE small 82 users 56 problems 31 Counter({'Accepted': 30, 'Wrong Answer': 30, 'Presentation Error': 14, 'Runtime Error': 7, 'Time Limit Exceeded': 1}) multi 71
+fullWA 654 users 124 problems 30 Counter({'Wrong Answer': 502, 'Accepted': 152}) multi 643
+loss-risk 385 users 101 problems 26 Counter({'Wrong Answer': 286, 'Accepted': 99}) multi 385
+loss 66 users 39 problems 16 Counter({'Wrong Answer': 66}) multi 66
+multi-risk 468 users 106 problems 26 Counter({'Wrong Answer': 377, 'Accepted': 91}) multi 468
+partial 96 users 56 problems 18 Counter({'Wrong Answer': 96}) multi 96
+Wang state checks
+states,filtered,known 16365 2993 2755
+has prior? True n 586 128 known 552 124
+arm  n 1 known 1 persist 0 reasons (delivered,10mask,persist) Counter({(False, True, False): 1})
+arm 0 n 214 known 196 persist 72 reasons (delivered,10mask,persist) Counter({(False, True, False): 82, (False, True, True): 42, (False, False, False): 42, (False, False, True): 30})
+arm 1 n 239 known 230 persist 94 reasons (delivered,10mask,persist) Counter({(False, False, False): 73, (True, True, False): 59, (False, False, True): 53, (True, True, True): 41, (False, True, False): 4})
+arm 2 n 132 known 125 persist 17 reasons (delivered,10mask,persist) Counter({(True, True, False): 69, (False, False, False): 35, (True, True, True): 9, (False, False, True): 8, (False, True, False): 4})
+has prior? False n 446 165 known 422 159
+arm  n 1 known 1 persist 0 reasons (delivered,10mask,persist) Counter({(False, True, False): 1})
+arm 0 n 144 known 140 persist 46 reasons (delivered,10mask,persist) Counter({(False, True, False): 61, (False, False, False): 33, (False, True, True): 24, (False, False, True): 22})
+arm 1 n 148 known 140 persist 47 reasons (delivered,10mask,persist) Counter({(True, True, False): 53, (False, False, False): 34, (False, False, True): 27, (True, True, True): 18, (False, True, False): 6, (False, True, True): 2})
+arm 2 n 153 known 141 persist 34 reasons (delivered,10mask,persist) Counter({(True, True, False): 71, (False, False, False): 33, (True, True, True): 20, (False, False, True): 13, (False, True, False): 3, (False, True, True): 1})
+sensitivity
+arm 0 students 57 mean of individual averages 0.1880721617563723 top 5 students persist [16, 5, 5, 5, 4] never exposed in lab (n,persist) 196 72
+lab05 36 8
+lab06 26 8
+lab07 33 5
+lab09 101 51
+arm 1 students 60 mean of individual averages 0.20758597883597885 top 5 students persist [12, 11, 9, 7, 5] never exposed in lab (n,persist) 85 27
+lab05 78 39
+lab06 50 25
+lab07 14 1
+lab09 88 29
+arm 2 students 52 mean of individual averages 0.060363247863247864 top 5 students persist [5, 3, 2, 2, 1] never exposed in lab (n,persist) 31 3
+lab05 16 1
+lab06 26 2
+lab07 18 3
+lab09 65 11

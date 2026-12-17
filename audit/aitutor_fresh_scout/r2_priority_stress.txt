@@ -1,0 +1,100 @@
+304c8d63c726e72b60510bba3a44454fc0726721 quant humans with linked rank, bad human links 58 0 clean cohort Counter({np.str_('ai'): 1063, np.str_('control'): 91, np.str_('human'): 51})
+original? True
+raw contrast all
+n Counter({np.str_('ai'): 585, np.str_('human'): 61}) AI-H, AI-C, H-C [-13.82   2.83  15.09]
+P,Q [ -3.85 -21.94] leave-one-human-tutor range [-17.21 -10.04]
+planning differences for ai 585 inv/first/min [0.327 0.344 0.262]
+planning differences for human 58 inv/first/min [0.122 0.133 0.625]
+clean contrast
+n Counter({np.str_('ai'): 542, np.str_('human'): 51}) AI-H, AI-C, H-C [-13.69   2.69  14.94]
+P,Q [ -7.4  -19.02] leave-one-human-tutor range [-15.89 -10.4 ]
+planning differences for ai 542 inv/first/min [0.327 0.349 0.192]
+planning differences for human 48 inv/first/min [0.125 0.144 0.647]
+leave-one-AI-model range [-14.32 -13.06]
+model vs all H range, #negative [-22.85 -13.13  -6.01] 13
+drop one pair clean min,max [-15.49 -10.13]
+original? False
+raw contrast all
+n Counter({np.str_('ai'): 554, np.str_('human'): 61}) AI-H, AI-C, H-C [-14.68  -1.27  14.19]
+P,Q [ -3.6  -23.46] leave-one-human-tutor range [-17.74 -10.43]
+planning differences for ai 554 inv/first/min [0.321 0.35  0.297]
+planning differences for human 58 inv/first/min [0.153 0.159 0.765]
+clean contrast
+n Counter({np.str_('ai'): 521, np.str_('human'): 51}) AI-H, AI-C, H-C [-15.93  -1.42  15.34]
+P,Q [ -6.79 -23.24] leave-one-human-tutor range [-18.82 -12.56]
+planning differences for ai 521 inv/first/min [0.316 0.346 0.257]
+planning differences for human 48 inv/first/min [0.156 0.167 0.8  ]
+leave-one-AI-model range [-16.59 -14.98]
+model vs all H range, #negative [-26.39 -16.29  -8.8 ] 13
+drop one pair clean min,max [-18.18 -12.08]
+inv 21 splits clean AI-human high vs low: min, quartiles,max,count negatives [-16.88 -15.68 -14.4  -13.69  -7.98] 21
+first 21 splits clean AI-human high vs low: min, quartiles,max,count negatives [-13.25 -12.02 -10.57  -9.76  -6.73] 21
+rank 21 splits clean AI-human high vs low: min, quartiles,max,count negatives [-16.29 -15.72 -14.84 -13.67 -12.75] 21
+minute 21 splits clean AI-human high vs low: min, quartiles,max,count negatives [-9.79 -7.06 -5.99 -3.98 -1.25] 21
+Posthoc specificity tests; each comparison = adjusted AI-human difference on within-person high minus low pp
+orig primary,pre-correct placebo (np.float64(-10.06), 542, 51) (np.float64(-2.8), 542, 51)
+controls negative-order,hard,high pre-error rate (np.float64(0.23), 542, 51) (np.float64(-5.26), 541, 51) (np.float64(-8.25), 542, 51)
+all ordered pairs: unrestricted/same-skill/same-format/same-difficulty/same skill+diff (np.float64(-4.77), 542, 51) (np.float64(-0.6), 528, 50) (np.float64(-3.21), 528, 50) (np.float64(-3.26), 523, 51) (np.float64(-6.02), 488, 49)
+n clusters 13 9 teacher+AI cluster bootstrap pct [-19.28  -9.77   1.15]
+observed -10.06
+map permutation none 95% range p(|placebo|>=|obs|) [-10.29  10.26] 0.0555
+map permutation skill 95% range p(|placebo|>=|obs|) [-11.55   4.28] 0.0545
+map permutation difficulty 95% range p(|placebo|>=|obs|) [-12.24   6.66] 0.077
+reverse primary,pre-correct placebo (np.float64(-16.37), 521, 51) (np.float64(5.96), 521, 51)
+controls negative-order,hard,high pre-error rate (np.float64(-1.37), 521, 51) (np.float64(-2.85), 519, 51) (np.float64(-8.36), 521, 51)
+all ordered pairs: unrestricted/same-skill/same-format/same-difficulty/same skill+diff (np.float64(-7.62), 521, 51) (np.float64(-4.5), 506, 50) (np.float64(-6.99), 508, 50) (np.float64(-8.72), 512, 51) (np.float64(-7.44), 466, 49)
+n clusters 13 9 teacher+AI cluster bootstrap pct [-24.32 -16.07  -4.19]
+observed -16.369
+map permutation none 95% range p(|placebo|>=|obs|) [-11.08  10.9 ] 0.004
+map permutation skill 95% range p(|placebo|>=|obs|) [-13.14   1.75] 0.0045
+map permutation difficulty 95% range p(|placebo|>=|obs|) [-12.77   6.59] 0.0025
+304c8d63c726e72b60510bba3a44454fc0726721 verbal humans with linked rank, bad human links 74 0 clean cohort Counter({np.str_('ai'): 926, np.str_('control'): 99, np.str_('human'): 67})
+original? True
+raw contrast all
+n Counter({np.str_('ai'): 495, np.str_('human'): 79}) AI-H, AI-C, H-C [-7.32  0.64  8.84]
+P,Q [ -4.36 -13.12] leave-one-human-tutor range [-8.37 -5.13]
+planning differences for ai 495 inv/first/min [ 0.253  0.288 -0.949]
+planning differences for human 74 inv/first/min [0.272 0.318 0.348]
+clean contrast
+n Counter({np.str_('ai'): 452, np.str_('human'): 67}) AI-H, AI-C, H-C [-10.48  -0.52  10.97]
+P,Q [ -6.74 -19.55] leave-one-human-tutor range [-12.75  -7.99]
+planning differences for ai 452 inv/first/min [ 0.248  0.28  -0.973]
+planning differences for human 63 inv/first/min [0.276 0.313 0.404]
+leave-one-AI-model range [-11.31  -9.77]
+model vs all H range, #negative [-21.32 -14.28  -4.72] 13
+drop one pair clean min,max [-13.64  -7.25]
+original? False
+raw contrast all
+n Counter({np.str_('ai'): 505, np.str_('human'): 79}) AI-H, AI-C, H-C [-6.85  6.59 13.83]
+P,Q [ -4.22 -12.82] leave-one-human-tutor range [-7.8  -3.76]
+planning differences for ai 505 inv/first/min [ 0.291  0.357 -1.008]
+planning differences for human 74 inv/first/min [0.313 0.367 0.705]
+clean contrast
+n Counter({np.str_('ai'): 474, np.str_('human'): 67}) AI-H, AI-C, H-C [-8.31  6.7  15.52]
+P,Q [ -4.47 -18.82] leave-one-human-tutor range [-10.41  -5.59]
+planning differences for ai 474 inv/first/min [ 0.284  0.348 -1.046]
+planning differences for human 63 inv/first/min [0.317 0.364 0.814]
+leave-one-AI-model range [-9.07 -7.43]
+model vs all H range, #negative [-19.54 -10.53  -4.05] 13
+drop one pair clean min,max [-10.62  -4.9 ]
+inv 21 splits clean AI-human high vs low: min, quartiles,max,count negatives [-12.13 -10.74  -9.93  -9.1   -6.06] 21
+first 21 splits clean AI-human high vs low: min, quartiles,max,count negatives [-13.15 -10.1   -9.39  -8.03  -6.31] 21
+rank 21 splits clean AI-human high vs low: min, quartiles,max,count negatives [-12.82 -10.03  -8.77  -6.71  -1.95] 21
+minute 21 splits clean AI-human high vs low: min, quartiles,max,count negatives [ 1.11  6.92  7.84  8.75 10.95] 0
+Posthoc specificity tests; each comparison = adjusted AI-human difference on within-person high minus low pp
+orig primary,pre-correct placebo (np.float64(-11.36), 452, 67) (np.float64(-9.49), 452, 67)
+controls negative-order,hard,high pre-error rate (np.float64(3.34), 452, 67) (np.float64(0.35), 452, 67) (np.float64(-0.84), 452, 67)
+all ordered pairs: unrestricted/same-skill/same-format/same-difficulty/same skill+diff (np.float64(-4.8), 452, 67) (np.float64(-1.84), 451, 67) (np.float64(-2.49), 449, 67) (np.float64(-4.66), 443, 67) (np.float64(-0.47), 431, 67)
+n clusters 13 9 teacher+AI cluster bootstrap pct [-17.3  -11.29  -2.49]
+observed -11.36
+map permutation none 95% range p(|placebo|>=|obs|) [-8.23  8.38] 0.0085
+map permutation skill 95% range p(|placebo|>=|obs|) [-12.23  -1.55] 0.049
+map permutation difficulty 95% range p(|placebo|>=|obs|) [-7.46  7.86] 0.004
+reverse primary,pre-correct placebo (np.float64(-7.57), 474, 67) (np.float64(-8.06), 474, 67)
+controls negative-order,hard,high pre-error rate (np.float64(2.01), 474, 67) (np.float64(5.04), 474, 67) (np.float64(0.22), 474, 67)
+all ordered pairs: unrestricted/same-skill/same-format/same-difficulty/same skill+diff (np.float64(-4.5), 474, 67) (np.float64(-0.78), 472, 67) (np.float64(-1.12), 471, 67) (np.float64(-3.92), 466, 67) (np.float64(3.33), 455, 67)
+n clusters 13 9 teacher+AI cluster bootstrap pct [-14.26  -7.62   0.63]
+observed -7.572
+map permutation none 95% range p(|placebo|>=|obs|) [-8.71  9.  ] 0.097
+map permutation skill 95% range p(|placebo|>=|obs|) [-12.06  -2.65] 0.4583
+map permutation difficulty 95% range p(|placebo|>=|obs|) [-7.11  9.99] 0.1164

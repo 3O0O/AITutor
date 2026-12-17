@@ -1,0 +1,23 @@
+{
+  "checked": "3 point estimates, 24 endpoints across both bootstrap schemes and both levels (absolute tolerance 1e-12)",
+  "descriptive": {
+    "AB_good_A": 3.0,
+    "AB_good_B": 50.0,
+    "ACB": 29.0,
+    "AC_good_C": 75.0,
+    "BC_good_C": 26.0,
+    "CBA": 151.0,
+    "J4": 97.0,
+    "closed_R_minus_X": -0.00748697916666663,
+    "eligible": 154.0,
+    "eligible_transfer_delta": -0.00020292207792207794,
+    "eligible_transfer_sum": -0.03125,
+    "n1600_R_minus_X": 0.034830729166666685,
+    "n800_R_minus_X": -0.011067708333333315,
+    "other_transfer_sum": 0.875,
+    "remaining_transfer_delta": 0.0020734597156398106,
+    "retained_math_gain_fraction": 0.9145220588235294,
+    "within_shard": 91.1875
+  },
+  "scope": "Arithmetic confirmation and descriptive decomposition only. Same frozen draws. Deltas are fractions, not pp."
+}

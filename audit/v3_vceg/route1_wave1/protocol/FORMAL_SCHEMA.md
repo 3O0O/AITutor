@@ -1,0 +1,1 @@
+2026-12-17 03:05 CST。正式任务首次本地完整性检查在任何正式预测及开键前拦截输入。原 24 题极性文字为 This step is correct./incorrect.，128 族公开包冻结的极性文字为 That answer is (in)correct. How did you check it?。正式 LLM 入口添加对后者的严格格式检查，保留原始问句、顺序和数值，只把临时副本送入原 24 题的 schema 断言。调用方始终收到原文。无任何 prompt、token、题单、评分、门槛或已完成结果调整。PRM 及旧模型不具资格，不运行。初版代码与 SHA 分别存为 formal.1.py 与 truth.1.sha256。

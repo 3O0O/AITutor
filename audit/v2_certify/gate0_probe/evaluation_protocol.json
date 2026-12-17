@@ -1,0 +1,15 @@
+{
+  "recorded_at": "2026-12-11T03:57:08.227868+00:00",
+  "generation_already_started": true,
+  "generation_seal_present": false,
+  "private_key_opened_for_this_experiment": false,
+  "scoring_code_sha256": "c0077b3d14320b72b56ce84eaeeaf67f0f55a4c07cad4321573f1653db26ef12",
+  "eligible": "all 37 pinned episodes; also show all 40 and all 32 silver TD/PE episodes",
+  "headliner": "both kernels clean (v1 UNKNOWN permitted), actual pinned citation, both judges endorse grounding, both give specificity >=4, no judge flags for math, attribution or disclosure; require substantive unresolved prompt",
+  "majority_invariant": "headline success + both world-invariance scores >=4 on >16 of 32 TD/PE cases",
+  "model_proxy_go": "majority invariant AND positive paired headliner advantage against each of 3 rivals on TD/PE, exact two-sided McNemar, Holm-adjusted p <= .05",
+  "probe_priority": "if model-proxy GO fails and majority of 32 requests a probe, with two-sided exact binomial p<=.05 vs one half, prioritize testing Blueprint II",
+  "otherwise": "no-go for scaling from the model probe; assessment by two independent math educators remains open",
+  "manipulation": "3 arms x 2 evidence settings on the same 12 episodes; two paired Certify-vs-rival 2x2 contrasts. Same target and pin in both settings; one synthetic partial step only in B.",
+  "blinding": "Separate public-rubric and private-solver requests. Per-model, per-task deterministic randomized codes. Identical text within panel shares score."
+}

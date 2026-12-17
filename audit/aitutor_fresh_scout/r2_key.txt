@@ -1,0 +1,75 @@
+quant 54 subskills 27
+pair agrees subskill 27
+pair agrees skill 27
+pair agrees difficulty 27
+pair agrees format 27
+verbal 54 subskills 6
+pair agrees subskill 27
+pair agrees skill 27
+pair agrees difficulty 27
+pair agrees format 27
+screens Counter({('gre_verbal', 'option count', 4): 15534, ('gre_quant', 'option count', 4): 13444, ('gre_verbal', 'option count', 5): 4354, ('gre_quant', 'option count', 5): 1692, ('gre_verbal', 'option count', 6): 878, ('gre_verbal', '5+ keys outside ABCD'): 440, ('gre_verbal', '5+ answers E/F/G/H/I/J'): 264, ('gre_verbal', '5+ outside ABCD and correct'): 220, ('gre_verbal', 'option count', 9): 174, ('gre_quant', '5+ answers E/F/G/H/I/J'): 98, ('gre_verbal', 'option count', 3): 84, ('gre_quant', '5+ keys outside ABCD'): 65, ('gre_quant', '5+ outside ABCD and correct'): 39, ('gre_verbal', 'bad'): 35, ('gre_quant', 'bad'): 9, ('gre_quant', 'option count', 6): 6, ('gre_verbal', 'option count', 8): 3, ('gre_quant', 'option count', 3): 2, ('gre_verbal', 'option count', 10): 1, ('gre_verbal', 'option count', 7): 1, ('gre_verbal', 'option count', 2): 1})
+gre_quant 1139
+bank weighted 4 choices (9112, [1698, 2858, 1139, 3417]) (9112, [1719, 2837, 1139, 3417])
+all keys (13429, [2549, 4027, 3780, 3073]) hit 68.86 errors (4182, [1205, 1164, 1043, 770]) AB% on errors with AB/CD keys 36.88 73.13 ABlong/longest/shortest/odd/common% 26.75 32.25 19.44 27.41 22.44
+late-early AB% within-person on errors, AB-key errors, CD-key errors, all keys drift [628, -5.17, -9.21, -0.81] [314, -0.25, -6.51, 6.11] [379, 3.16, -2.13, 8.3] [1129, 13.06, 10.83, 15.32]
+planned keys (7513, [1480, 2349, 1954, 1730]) hit 68.93 errors (2334, [680, 677, 575, 402]) AB% on errors with AB/CD keys 39.05 73.27 ABlong/longest/shortest/odd/common% 28.4 31.97 19.49 27.13 22.62
+late-early AB% within-person on errors, AB-key errors, CD-key errors, all keys drift [442, -6.37, -12.13, -0.65] [169, -2.68, -12.23, 6.65] [210, 8.5, 0.86, 16.17] [1052, 17.36, 14.57, 20.21]
+live keys (5916, [1069, 1678, 1826, 1343]) hit 68.76 errors (1848, [525, 487, 468, 368]) AB% on errors with AB/CD keys 34.29 72.93 ABlong/longest/shortest/odd/common% 24.65 32.62 19.37 27.77 22.23
+late-early AB% within-person on errors, AB-key errors, CD-key errors, all keys drift [256, -8.58, -15.51, -1.54] [126, -1.15, -11.79, 9.42] [145, -7.86, -16.46, 0.81] [607, 7.94, 4.27, 11.53]
+unchat keys (8031, [1488, 2325, 2302, 1916]) hit 61.51 errors (3091, [892, 871, 752, 576]) AB% on errors with AB/CD keys 37.0 73.05 ABlong/longest/shortest/odd/common% 25.87 32.65 19.06 27.86 22.07
+late-early AB% within-person on errors, AB-key errors, CD-key errors, all keys drift [470, -3.62, -8.74, 1.41] [218, 0.56, -7.48, 8.55] [274, 4.61, -1.51, 10.51] [871, 11.62, 8.56, 14.65]
+ai_arm_gemini-3.1-pro-high keys (1399, [237, 375, 369, 418]) hit 71.77 errors (395, [120, 119, 93, 63]) AB% on errors with AB/CD keys 30.25 81.55 ABlong/longest/shortest/odd/common% 22.44 37.28 18.98 29.45 20.23
+ai_arm_gemini-3.5-flash-low keys (1443, [261, 402, 496, 284]) hit 72.14 errors (402, [115, 105, 114, 68]) AB% on errors with AB/CD keys 30.91 71.31 ABlong/longest/shortest/odd/common% 24.6 28.87 20.59 25.61 24.42
+ai_arm_gemini-3.6-flash-low keys (469, [97, 163, 130, 79]) hit 65.25 errors (163, [50, 36, 36, 41]) AB% on errors with AB/CD keys 40.24 65.43 ABlong/longest/shortest/odd/common% 29.74 26.97 21.39 25.96 23.72
+ai_arm_gemini-3.7-flash-medium keys (603, [137, 199, 159, 108]) hit 70.15 errors (180, [60, 55, 45, 20]) AB% on errors with AB/CD keys 48.72 75.49 ABlong/longest/shortest/odd/common% 29.02 24.64 23.73 26.04 24.05
+ai_arm_gemma-4-31b-high keys (750, [115, 265, 230, 140]) hit 71.33 errors (215, [64, 56, 48, 47]) AB% on errors with AB/CD keys 42.31 68.47 ABlong/longest/shortest/odd/common% 27.87 31.02 19.04 25.57 23.57
+ai_arm_gpt-5.4-mini-none keys (1865, [360, 479, 712, 314]) hit 52.82 errors (880, [232, 208, 239, 201]) AB% on errors with AB/CD keys 34.47 65.6 ABlong/longest/shortest/odd/common% 24.05 26.0 17.45 31.13 19.13
+ai_arm_gpt-5.5-high keys (1354, [195, 426, 346, 387]) hit 73.56 errors (358, [99, 115, 88, 56]) AB% on errors with AB/CD keys 35.92 75.46 ABlong/longest/shortest/odd/common% 26.85 39.41 17.02 28.16 22.06
+ai_arm_gpt-5.5-pro-med keys (950, [147, 318, 245, 240]) hit 74.95 errors (238, [72, 73, 52, 41]) AB% on errors with AB/CD keys 38.89 79.23 ABlong/longest/shortest/odd/common% 28.21 35.3 17.33 26.74 22.91
+ai_arm_kimi-k2.6 keys (736, [112, 235, 195, 194]) hit 67.26 errors (241, [67, 71, 60, 43]) AB% on errors with AB/CD keys 36.0 72.34 ABlong/longest/shortest/odd/common% 26.15 37.19 18.44 27.31 22.58
+ai_arm_opus-4.8-off keys (1012, [254, 306, 208, 244]) hit 71.34 errors (290, [84, 86, 69, 51]) AB% on errors with AB/CD keys 43.17 72.85 ABlong/longest/shortest/odd/common% 29.15 33.5 21.13 26.61 22.97
+ai_arm_opus-4.8-xhigh keys (947, [205, 296, 220, 226]) hit 72.65 errors (259, [83, 61, 71, 44]) AB% on errors with AB/CD keys 35.66 75.38 ABlong/longest/shortest/odd/common% 28.67 33.68 21.08 27.56 22.69
+ai_arm_opus-5-high keys (796, [169, 246, 207, 174]) hit 73.49 errors (211, [60, 67, 51, 33]) AB% on errors with AB/CD keys 45.0 73.87 ABlong/longest/shortest/odd/common% 29.52 31.99 19.16 27.23 22.64
+ai_arm_sonnet-4.6-low keys (1105, [260, 317, 263, 265]) hit 68.33 errors (350, [99, 112, 77, 62]) AB% on errors with AB/CD keys 35.76 78.89 ABlong/longest/shortest/odd/common% 29.46 31.26 21.67 24.04 25.23
+gre_verbal 1000
+bank weighted 4 choices (0, [0, 0, 0, 0]) (0, [0, 0, 0, 0])
+all keys (15494, [6593, 6949, 1690, 262]) hit 74.01 errors (4027, [930, 872, 1178, 1047]) AB% on errors with AB/CD keys 39.13 76.83 ABlong/longest/shortest/odd/common% 60.18 51.28 14.85 22.81 27.22
+late-early AB% within-person on errors, AB-key errors, CD-key errors, all keys drift [559, 1.13, -2.9, 4.94] [497, 0.64, -3.82, 4.91] [77, -5.22, -17.6, 6.75] [997, -1.05, -2.34, 0.24]
+planned keys (9541, [4177, 4247, 945, 172]) hit 75.69 errors (2319, [566, 500, 672, 581]) AB% on errors with AB/CD keys 41.1 75.93 ABlong/longest/shortest/odd/common% 61.96 52.13 14.86 22.34 27.38
+late-early AB% within-person on errors, AB-key errors, CD-key errors, all keys drift [416, 0.39, -4.81, 5.59] [359, -0.12, -5.98, 5.7] [34, -6.37, -23.53, 11.76] [973, -0.64, -2.21, 0.99]
+live keys (5953, [2416, 2702, 745, 90]) hit 71.31 errors (1708, [364, 372, 506, 466]) AB% on errors with AB/CD keys 36.38 77.9 ABlong/longest/shortest/odd/common% 57.34 49.92 14.83 23.57 26.97
+late-early AB% within-person on errors, AB-key errors, CD-key errors, all keys drift [234, 2.61, -3.92, 9.23] [205, -0.64, -7.53, 6.51] [30, -8.78, -27.67, 10.33] [389, -5.11, -7.73, -2.56]
+unchat keys (10375, [4412, 4663, 1120, 180]) hit 69.93 errors (3120, [736, 660, 923, 801]) AB% on errors with AB/CD keys 39.39 76.33 ABlong/longest/shortest/odd/common% 60.82 52.11 14.09 22.89 27.05
+late-early AB% within-person on errors, AB-key errors, CD-key errors, all keys drift [465, 1.61, -3.07, 6.21] [413, 0.29, -4.59, 5.09] [56, -1.04, -15.18, 12.95] [834, -2.76, -4.41, -1.1]
+ai_arm_gemini-3.1-pro-high keys (1160, [520, 465, 156, 19]) hit 65.43 errors (401, [84, 89, 107, 121]) AB% on errors with AB/CD keys 37.1 80.36 ABlong/longest/shortest/odd/common% 56.25 48.71 15.39 24.85 26.23
+ai_arm_gemini-3.5-flash-low keys (975, [294, 528, 139, 14]) hit 71.18 errors (281, [79, 47, 91, 64]) AB% on errors with AB/CD keys 38.49 80.95 ABlong/longest/shortest/odd/common% 58.26 54.41 13.86 22.41 27.85
+ai_arm_gemini-3.6-flash-low keys (472, [263, 186, 19, 4]) hit 74.58 errors (120, [23, 22, 40, 35]) AB% on errors with AB/CD keys 35.34 100 ABlong/longest/shortest/odd/common% 66.84 53.11 17.44 24.44 24.12
+ai_arm_gemini-3.7-flash-medium keys (594, [279, 278, 31, 6]) hit 77.78 errors (132, [18, 32, 40, 42]) AB% on errors with AB/CD keys 35.2 85.71 ABlong/longest/shortest/odd/common% 68.77 52.22 13.16 22.81 23.71
+ai_arm_gemma-4-31b-high keys (1201, [203, 657, 322, 19]) hit 67.44 errors (391, [116, 73, 87, 115]) AB% on errors with AB/CD keys 36.4 79.63 ABlong/longest/shortest/odd/common% 49.0 53.54 13.5 24.33 24.55
+ai_arm_gpt-5.4-mini-none keys (2106, [785, 1082, 190, 49]) hit 75.45 errors (517, [124, 104, 157, 132]) AB% on errors with AB/CD keys 37.12 75.53 ABlong/longest/shortest/odd/common% 56.89 43.9 17.57 25.12 23.82
+ai_arm_gpt-5.5-high keys (1537, [796, 592, 133, 16]) hit 77.94 errors (339, [71, 81, 100, 87]) AB% on errors with AB/CD keys 41.91 69.44 ABlong/longest/shortest/odd/common% 62.07 52.21 14.23 22.63 26.09
+ai_arm_gpt-5.5-pro-med keys (1204, [594, 473, 108, 29]) hit 81.73 errors (220, [49, 66, 60, 45]) AB% on errors with AB/CD keys 47.09 83.87 ABlong/longest/shortest/odd/common% 64.16 54.89 14.65 23.92 26.04
+ai_arm_kimi-k2.6 keys (733, [210, 322, 164, 37]) hit 67.12 errors (241, [60, 69, 62, 50]) AB% on errors with AB/CD keys 43.98 74.67 ABlong/longest/shortest/odd/common% 46.25 42.04 16.39 23.47 25.49
+ai_arm_opus-4.8-off keys (1380, [674, 578, 116, 12]) hit 76.16 errors (329, [65, 77, 100, 87]) AB% on errors with AB/CD keys 41.78 54.05 ABlong/longest/shortest/odd/common% 64.75 55.94 13.82 21.03 28.42
+ai_arm_opus-4.8-xhigh keys (1393, [660, 594, 122, 17]) hit 74.08 errors (361, [87, 67, 113, 94]) AB% on errors with AB/CD keys 39.32 71.05 ABlong/longest/shortest/odd/common% 61.92 51.38 15.0 21.54 29.84
+ai_arm_opus-5-high keys (997, [502, 417, 71, 7]) hit 70.01 errors (299, [67, 62, 96, 74]) AB% on errors with AB/CD keys 40.99 81.25 ABlong/longest/shortest/odd/common% 61.33 49.01 17.03 17.29 35.34
+ai_arm_sonnet-5-low keys (1742, [813, 777, 119, 33]) hit 77.27 errors (396, [87, 83, 125, 101]) AB% on errors with AB/CD keys 35.88 85.71 ABlong/longest/shortest/odd/common% 66.65 55.89 12.03 22.11 30.36
+independent postchecks gre_quant
+all 989 macro post,human,ABlong,long [0.6791 0.6965 0.2726 0.3207] ABlong>=human 0.0597 post corr adjusted h,b,l,h|b,l 0.1675 0.0243 -0.0118 0.1668
+session bootstrap 95 [-12.12   3.25]
+unique longest vs not delta (excludes tied-longest correct), identical tutor-session/key/difficulty/origin mixed cells, students, macro pp 235 201 -4.3
+unchat 639 macro post,human,ABlong,long [0.6951 0.6268 0.2631 0.3292] ABlong>=human 0.1158 post corr adjusted h,b,l,h|b,l 0.1824 0.0372 0.0156 0.1859
+session bootstrap 95 [-15.55   7.07]
+unique longest vs not delta (excludes tied-longest correct), identical tutor-session/key/difficulty/origin mixed cells, students, macro pp 117 100 -4.22
+independent postchecks gre_verbal
+all 938 macro post,human,ABlong,long [0.5732 0.7455 0.6066 0.5151] ABlong>=human 0.2921 post corr adjusted h,b,l,h|b,l 0.1354 -0.037 -0.0263 0.1385
+session bootstrap 95 [3.69 8.38]
+unique longest vs not delta (excludes tied-longest correct), identical tutor-session/key/difficulty/origin mixed cells, students, macro pp 2177 882 5.99
+unchat 692 macro post,human,ABlong,long [0.5686 0.6935 0.6145 0.5252] ABlong>=human 0.396 post corr adjusted h,b,l,h|b,l 0.1636 -0.0105 -0.0368 0.1681
+session bootstrap 95 [ 5.13 11.65]
+unique longest vs not delta (excludes tied-longest correct), identical tutor-session/key/difficulty/origin mixed cells, students, macro pp 1376 648 8.44
+exploratory equal-count long all N, pairs, score low/high, partial r low/high/both, 95% delta(low-high) 882 2177 [0.7213 0.7713] [0.0965 0.1055 0.1345] [-0.0987  0.0809]
+exploratory equal-count long unchat N, pairs, score low/high, partial r low/high/both, 95% delta(low-high) 648 1376 [0.6405 0.718 ] [0.066  0.115  0.1225] [-0.1555  0.0591]
+exploratory equal-count blind all N, pairs, score low/high, partial r low/high/both, 95% delta(low-high) 807 1716 [0.6986 0.7459] [0.0886 0.0905 0.1203] [-0.0944  0.0908]
+exploratory equal-count blind unchat N, pairs, score low/high, partial r low/high/both, 95% delta(low-high) 583 1094 [0.6327 0.711 ] [0.1059 0.0871 0.1308] [-0.0794  0.1174]

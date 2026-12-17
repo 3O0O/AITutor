@@ -1,0 +1,57 @@
+{
+  "kind": "quant",
+  "figure": "../../fig5_confirm_192.pdf",
+  "source": "../../fig5.py",
+  "width_in": 6.75,
+  "height_in": 8.333333333333334,
+  "labels": "labels.csv",
+  "text_elements": 156,
+  "runs": "runs.csv",
+  "artist_marks": "artist-marks.csv",
+  "group_cols": [
+    "key"
+  ],
+  "metric_col": "value",
+  "evidence": "Published or frozen aggregate estimates. Each runs.csv row is one plotted estimate, not an independent replicate.",
+  "qa": "Custom PDF path check against source estimates and asymmetric endpoints within 0.001 bp. Manual manuscript and author review pending.",
+  "vector_paths_read": 17,
+  "embedded_truetype": [
+    "/AAAAAA+Arial-BoldMT",
+    "/AAAAAA+ArialMT"
+  ],
+  "min_size_bp": 9.0,
+  "pdf_images": 0,
+  "render_dpi": 300,
+  "pixels": [
+    2025,
+    2500
+  ],
+  "python": "3.12.16",
+  "packages": {
+    "numpy": "2.3.5",
+    "Pillow": "13.0.0",
+    "reportlab": "4.4.9",
+    "pypdf": "6.21.4",
+    "pdfplumber": "0.11.9",
+    "pypdfium2": "5.13.0"
+  },
+  "font_hashes": {
+    "/System/Library/Fonts/Supplemental/Arial.ttf": "525979822591a3447cfc49d943d6f7683508e25543407871c0ed8fed05fd2bd9",
+    "/System/Library/Fonts/Supplemental/Arial Bold.ttf": "d72db21f9242aedd6b917d8549ad5921766b24d5f8d0becfda2ff4c620b3c2e0"
+  },
+  "sha256": {
+    "../../fig5_confirm_192.pdf": "9276994fed0deef79df396860c92928febb944357548f20e6c326089c7711f14",
+    "../../fig5_confirm_192.png": "18416e209e384f95155d6e77b2219e7b381626aa28812bedda8ef7b6dbd263d1",
+    "caption.md": "528dbb0c5bb84be0b6e430fe448b9b7182530d6c2e7fdccf2662e3fb188e51db",
+    "labels.csv": "4b774b190777011ea16407204298fa82497125c796c2a83bc4769e161c9bf901",
+    "../../paperplot.py": "a9b3c1901fbdba84636731e47b1621f26430140d6acdfcac4cffeb55472c1da6",
+    "../../fig5.py": "eb5577bd9f406513a897229ea95e38676d00ac4730e48eec5a05652b660eb2b1",
+    "../../verify5.py": "0764c1575e39ed1f9a05f06bdc08e0675e96bee9433fd64265a13eb5018382f4",
+    "../../../results/decision.json": "7847ca44096f75f577e163e72ce9ad994e5fab16703a196db30ea3959513449f",
+    "gray.png": "f29549359f59adf7c978c40500809e56fcef444a2b9e9676e4479993bf7d28da",
+    "protan.png": "51e36de009789d76524c003923166714ba9a510ebd3b7c07e59c837ee1cab0b7",
+    "deutan.png": "ed4959d8e5a6853e6ecacbd0a44a9f4776b41772ad5c7a169827a6b6c8ca136c",
+    "runs.csv": "787271b202dedbd2e02800371e586d21fa477d6ff6962c16c946faa2ad26b1e2",
+    "artist-marks.csv": "83575b018488cccbe184982f3457b14cf3f3fd8681b2bb1da529604452c94762"
+  }
+}

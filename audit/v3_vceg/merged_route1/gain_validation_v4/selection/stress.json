@@ -1,0 +1,212 @@
+{
+  "scope": "Monte Carlo of random partitioning on pre-existing binary counts only. Not original-paper error rates.",
+  "hypothesis": "Positive average raw accuracy change, one-sided upper tail including ties, p <= .05",
+  "design_sha256": "4fbee190792854828064c33d28ea0e66fd9b7a4ce219ec4157f0422eceefecaf",
+  "train_roster_sha256": "7be673df086f93366aad1af335faeb67b867992eeb792f2391f5b8ab47efaf22",
+  "repetitions_each": 10000,
+  "numpy": "2.3.5",
+  "block": 100,
+  "panels": {
+    "Llama_test": {
+      "seed_sequence": [
+        526032,
+        1
+      ],
+      "items": 494,
+      "mean_accepted": 448.5302,
+      "mean_reuse_raw_pp": 0.84164681,
+      "mean_separate_raw_pp": 0.01179379,
+      "rejection": {
+        "reuse_ignore_screen": {
+          "count": 1502,
+          "rate": 0.1502,
+          "mc_se": 0.003572674,
+          "nearest_cutoff_rep_zero_based": 8779,
+          "nearest_exact_p_rounded": 0.050011431695,
+          "min_absolute_p_minus_alpha": 1.1431695e-05
+        },
+        "reuse_condition_screen": {
+          "count": 437,
+          "rate": 0.0437,
+          "mc_se": 0.002044268,
+          "nearest_cutoff_rep_zero_based": 4674,
+          "nearest_exact_p_rounded": 0.050069312525,
+          "min_absolute_p_minus_alpha": 6.9312525e-05
+        },
+        "separate": {
+          "count": 457,
+          "rate": 0.0457,
+          "mc_se": 0.002088337,
+          "nearest_cutoff_rep_zero_based": 4602,
+          "nearest_exact_p_rounded": 0.050094296227,
+          "min_absolute_p_minus_alpha": 9.4296227e-05
+        }
+      },
+      "paired": {
+        "naive_minus_reuse_condition_screen": {
+          "rate_difference": 0.1065,
+          "mc_se_paired": 0.003084919,
+          "naive_only": 1065,
+          "other_only": 0
+        },
+        "naive_minus_separate": {
+          "rate_difference": 0.1045,
+          "mc_se_paired": 0.0037389,
+          "naive_only": 1276,
+          "other_only": 231
+        }
+      },
+      "crosscheck": {
+        "accepted": {
+          "mc_mean": 448.5302,
+          "mc_se": 0.049337736,
+          "analytic": 448.502429332
+        },
+        "reuse_post_minus_pre_hits": {
+          "mc_mean": 15.1086,
+          "mc_se": 0.210268452,
+          "analytic": 15.023553825
+        },
+        "held_post_minus_pre_hits": {
+          "mc_mean": 0.209,
+          "mc_se": 0.216158147,
+          "analytic": 0.0
+        }
+      }
+    },
+    "Qwen_history": {
+      "seed_sequence": [
+        526032,
+        2
+      ],
+      "items": 494,
+      "mean_accepted": 252.5956,
+      "mean_reuse_raw_pp": 1.78234916,
+      "mean_separate_raw_pp": -0.02417469,
+      "rejection": {
+        "reuse_ignore_screen": {
+          "count": 2548,
+          "rate": 0.2548,
+          "mc_se": 0.004357487,
+          "nearest_cutoff_rep_zero_based": 3013,
+          "nearest_exact_p_rounded": 0.049933385436,
+          "min_absolute_p_minus_alpha": 6.6614564e-05
+        },
+        "reuse_condition_screen": {
+          "count": 436,
+          "rate": 0.0436,
+          "mc_se": 0.002042034,
+          "nearest_cutoff_rep_zero_based": 5629,
+          "nearest_exact_p_rounded": 0.049926441434,
+          "min_absolute_p_minus_alpha": 7.3558566e-05
+        },
+        "separate": {
+          "count": 458,
+          "rate": 0.0458,
+          "mc_se": 0.002090511,
+          "nearest_cutoff_rep_zero_based": 2663,
+          "nearest_exact_p_rounded": 0.049987590733,
+          "min_absolute_p_minus_alpha": 1.2409267e-05
+        }
+      },
+      "paired": {
+        "naive_minus_reuse_condition_screen": {
+          "rate_difference": 0.2112,
+          "mc_se_paired": 0.004081804,
+          "naive_only": 2112,
+          "other_only": 0
+        },
+        "naive_minus_separate": {
+          "rate_difference": 0.209,
+          "mc_se_paired": 0.004401572,
+          "naive_only": 2232,
+          "other_only": 142
+        }
+      },
+      "crosscheck": {
+        "accepted": {
+          "mc_mean": 252.5956,
+          "mc_se": 0.051993426,
+          "analytic": 252.60867957
+        },
+        "reuse_post_minus_pre_hits": {
+          "mc_mean": 18.0282,
+          "mc_se": 0.159434759,
+          "analytic": 18.083801423
+        },
+        "held_post_minus_pre_hits": {
+          "mc_mean": -0.2496,
+          "mc_se": 0.164131179,
+          "analytic": 0.0
+        }
+      }
+    },
+    "Llama_train_494": {
+      "seed_sequence": [
+        526032,
+        3
+      ],
+      "items": 494,
+      "mean_accepted": 437.5906,
+      "mean_reuse_raw_pp": 0.76018126,
+      "mean_separate_raw_pp": 0.00434821,
+      "rejection": {
+        "reuse_ignore_screen": {
+          "count": 1378,
+          "rate": 0.1378,
+          "mc_se": 0.003446899,
+          "nearest_cutoff_rep_zero_based": 1520,
+          "nearest_exact_p_rounded": 0.049998255663,
+          "min_absolute_p_minus_alpha": 1.744337e-06
+        },
+        "reuse_condition_screen": {
+          "count": 474,
+          "rate": 0.0474,
+          "mc_se": 0.002124929,
+          "nearest_cutoff_rep_zero_based": 9565,
+          "nearest_exact_p_rounded": 0.049949020171,
+          "min_absolute_p_minus_alpha": 5.0979829e-05
+        },
+        "separate": {
+          "count": 465,
+          "rate": 0.0465,
+          "mc_se": 0.002105653,
+          "nearest_cutoff_rep_zero_based": 9459,
+          "nearest_exact_p_rounded": 0.049998464446,
+          "min_absolute_p_minus_alpha": 1.535554e-06
+        }
+      },
+      "paired": {
+        "naive_minus_reuse_condition_screen": {
+          "rate_difference": 0.0904,
+          "mc_se_paired": 0.002867683,
+          "naive_only": 904,
+          "other_only": 0
+        },
+        "naive_minus_separate": {
+          "rate_difference": 0.0913,
+          "mc_se_paired": 0.003585766,
+          "naive_only": 1141,
+          "other_only": 228
+        }
+      },
+      "crosscheck": {
+        "accepted": {
+          "mc_mean": 437.5906,
+          "mc_se": 0.050586313,
+          "analytic": 437.623591826
+        },
+        "reuse_post_minus_pre_hits": {
+          "mc_mean": 13.3123,
+          "mc_se": 0.205245778,
+          "analytic": 13.201616418
+        },
+        "held_post_minus_pre_hits": {
+          "mc_mean": 0.0738,
+          "mc_se": 0.210292838,
+          "analytic": 0.0
+        }
+      }
+    }
+  }
+}

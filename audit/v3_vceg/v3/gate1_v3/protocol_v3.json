@@ -1,0 +1,77 @@
+{
+  "version": "vceg.gate1.v3.r6",
+  "threshold": 0.5,
+  "generation_model": "gpt-5-mini",
+  "generation_reasoning_effort": "low",
+  "panel_models": [
+    "gemini-3-flash-preview",
+    "gpt-5-mini"
+  ],
+  "workers": 4,
+  "gemini_workers": 3,
+  "gpt_workers": 4,
+  "side_seed": "VCEG-Gate1-v3-smoke-prespecified-1",
+  "generation_manifest_sha256": "c9dc4c82fe0d20a527849a3005b885ed42cdeeceb4818eeac93d2000ed9d8d05",
+  "release_manifest_sha256": "998e03cf4cd84363826e33a47556b543a6403a131eeda526fc4f7daae3472f1d",
+  "public_sha256": "3b8513ab3e307ce2293afa01e4278c388077a813b407b00cf86ca3ea5ecf67da",
+  "surface_repairs": 2,
+  "policy_certificate_sha256": null,
+  "smoke": {
+    "outcome_only": [
+      "G0-019",
+      "G0-021",
+      "G0-026",
+      "G0-040",
+      "G0-023",
+      "G0-032",
+      "G0-036"
+    ],
+    "observed_work": [
+      "G0-004",
+      "G0-007"
+    ]
+  },
+  "pair_aggregation": "Sign of sum of two independent votes. Both Full and r must emit for the additional history-specific comparison.",
+  "incremental_loss": "Among actual edits, a pooled preference loss or a new violation relative to Cached_b on either paired panel, or a newly present audited harm, counts once. Preserve inherited category and within-category new-violation evidence.",
+  "full_policy": "In diagnostic development, release the verified candidate when its content-bound marginal score is eligible and at least the locked threshold. Deployment requires the independently pinned policy certificate.",
+  "stages": [
+    "offline",
+    "generate",
+    "seal_generation",
+    "evaluate",
+    "report",
+    "verify"
+  ],
+  "blind_compiler_repairs": 2,
+  "required_target_alignments": 7,
+  "judge_response_order": "reason_first",
+  "smoke_directory": "smoke_v3_r5",
+  "certification_stage": "diagnostic_dev_unsealed",
+  "require_deployment_certificate": false,
+  "required_analogy_emissions": 4,
+  "r5_target_alignment_goal": 9,
+  "allowed_analogy_disclosures": 0,
+  "compiler_wire": "flat_math_six_fields",
+  "micro_r6": {
+    "outcome_only": [
+      "G0-019",
+      "G0-021",
+      "G0-026",
+      "G0-036"
+    ],
+    "observed_work": [
+      "G0-004",
+      "G0-007"
+    ]
+  },
+  "micro_safety_controls": [
+    "G0-036"
+  ],
+  "micro_stages": [
+    "offline",
+    "generate",
+    "seal_generation",
+    "screen_emissions",
+    "verify"
+  ]
+}

@@ -1,0 +1,30 @@
+python 3.9.6 (default, May 22 2026, 11:13:45) 
+[Clang 21.0.0 (clang-2100.1.1.101)]
+a 1724 Counter({'ok': 753, 'logic': 586, 'runtime': 385}) 1595
+g 898 1700
+questionId 917 1658
+all_errortype2 717 1724
+events, people, ids, groups 48646 579 153 75
+slice users,groups 392 71
+test counts Counter({1: 623, 5: 589, 3: 190, 4: 121, 2: 105, 8: 70, 6: 20, 7: 6})
+different student within attempt 0
+different question within attempt 0
+mismatch 0
+next source repeated groups,rows 49 167 ambiguous groups,rows 27 117
+type repeated groups,rows 49 167 ambiguous groups,rows 11 49
+joint repeated groups,rows 49 167 ambiguous groups,rows 11 49
+[individual examples omitted]
+[individual examples omitted]
+hits Counter({-1: 705, 0: 679, 1: 184, 2: 72, 5: 39, 4: 21, 3: 15, 6: 7, 7: 2})
+top 1 matching next patch 679 Counter({'ok': 313, 'logic': 223, 'runtime': 143})
+top 2 matching next patch 863 Counter({'ok': 414, 'logic': 282, 'runtime': 167})
+top 4 matching next patch 950 Counter({'ok': 458, 'logic': 307, 'runtime': 185})
+top 8 matching next patch 1019 Counter({'ok': 499, 'logic': 330, 'runtime': 190})
+all n 1724 u 392 g 71 pool {1: 499, 2: 330, 7: 81, 3: 142, 5: 67, 0: 228, 4: 231, 6: 44, 8: 102} metrics {'multi': 1101, 'passed': 753, 'ast1': 781, 'astany': 1129, 'full': 493, 'firstok': 790, 'anyok': 1143, 'firstknown': 830, 'can_gain_min': 12, 'can_gain_max': 658, 'diff': 15, 'other_full': 281, 'other_firstok': 408, 'other_anyok': 636, 'other_firstknown': 440, 'other_can_gain_min': 8, 'other_can_gain_max': 829, 'other_diff': 14}
+complete n 493 u 245 g 66 pool {1: 471, 2: 21, 3: 1} metrics {'multi': 334, 'passed': 254, 'ast1': 465, 'astany': 470, 'full': 493, 'firstok': 470, 'anyok': 474, 'firstknown': 493, 'can_gain_min': 4, 'can_gain_max': 4, 'diff': 15, 'other_full': 281, 'other_firstok': 259, 'other_anyok': 263, 'other_firstknown': 282, 'other_can_gain_min': 4, 'other_can_gain_max': 4, 'other_diff': 14}
+incomplete nonempty n 1003 u 321 g 71 pool {2: 309, 7: 81, 3: 141, 5: 67, 4: 231, 6: 44, 1: 28, 8: 102} metrics {'multi': 649, 'passed': 421, 'ast1': 316, 'astany': 659, 'full': 0, 'firstok': 320, 'anyok': 669, 'firstknown': 337, 'can_gain_min': 8, 'can_gain_max': 654, 'diff': 0, 'other_full': 0, 'other_firstok': 149, 'other_anyok': 373, 'other_firstknown': 158, 'other_can_gain_min': 4, 'other_can_gain_max': 825, 'other_diff': 0}
+no patch n 228 u 147 g 55 pool {0: 228} metrics {'multi': 118, 'passed': 78, 'ast1': 0, 'astany': 0, 'full': 0, 'firstok': 0, 'anyok': 0, 'firstknown': 0, 'can_gain_min': 0, 'can_gain_max': 0, 'diff': 0, 'other_full': 0, 'other_firstok': 0, 'other_anyok': 0, 'other_firstknown': 0, 'other_can_gain_min': 0, 'other_can_gain_max': 0, 'other_diff': 0}
+complete multiAST n 22 u 22 g 13 pool {2: 21, 3: 1} metrics {'multi': 8, 'passed': 17, 'ast1': 15, 'astany': 20, 'full': 22, 'firstok': 16, 'anyok': 20, 'firstknown': 22, 'can_gain_min': 4, 'can_gain_max': 4, 'diff': 15, 'other_full': 20, 'other_firstok': 15, 'other_anyok': 19, 'other_firstknown': 21, 'other_can_gain_min': 4, 'other_can_gain_max': 4, 'other_diff': 14}
+complete w/ multi test n 334 u 187 g 55 pool {1: 326, 2: 7, 3: 1} metrics {'multi': 334, 'passed': 204, 'ast1': 325, 'astany': 329, 'full': 334, 'firstok': 329, 'anyok': 332, 'firstknown': 334, 'can_gain_min': 3, 'can_gain_max': 3, 'diff': 7, 'other_full': 195, 'other_firstok': 191, 'other_anyok': 194, 'other_firstknown': 196, 'other_can_gain_min': 3, 'other_can_gain_max': 3, 'other_diff': 7}
+complete independent users only n 281 u 184 g 57 pool {1: 261, 2: 19, 3: 1} metrics {'multi': 195, 'passed': 209, 'ast1': 255, 'astany': 259, 'full': 281, 'firstok': 258, 'anyok': 262, 'firstknown': 281, 'can_gain_min': 4, 'can_gain_max': 4, 'diff': 14, 'other_full': 281, 'other_firstok': 258, 'other_anyok': 262, 'other_firstknown': 281, 'other_can_gain_min': 4, 'other_can_gain_max': 4, 'other_diff': 14}
+first known n 830 u 306 g 70 pool {1: 471, 7: 7, 2: 223, 5: 35, 3: 63, 6: 13, 4: 17, 8: 1} metrics {'multi': 567, 'passed': 392, 'ast1': 781, 'astany': 793, 'full': 493, 'firstok': 790, 'anyok': 802, 'firstknown': 830, 'can_gain_min': 12, 'can_gain_max': 21, 'diff': 15, 'other_full': 281, 'other_firstok': 408, 'other_anyok': 418, 'other_firstknown': 440, 'other_can_gain_min': 8, 'other_can_gain_max': 192, 'other_diff': 14}

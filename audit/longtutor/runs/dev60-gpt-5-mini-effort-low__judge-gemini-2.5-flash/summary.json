@@ -1,0 +1,322 @@
+{
+  "pred": "<REPO_ROOT>/audit/longtutor/runs/dev60-gpt-5-mini-effort-low__judge-gemini-2.5-flash/predictions.jsonl",
+  "gold": "<REPO_ROOT>/audit/longtutor/frozen/dev60.tests.jsonl",
+  "out": "<REPO_ROOT>/audit/longtutor/runs/dev60-gpt-5-mini-effort-low__judge-gemini-2.5-flash/grades.jsonl",
+  "resume": true,
+  "already_done": 60,
+  "new": 0,
+  "samples": 60,
+  "missing_gold": 0,
+  "memory": {
+    "correct": 133,
+    "total": 180,
+    "acc": 0.739
+  },
+  "memory_by_type": {
+    "Information Extraction": {
+      "correct": 57,
+      "total": 60,
+      "acc": 0.95
+    },
+    "Multi-session Reasoning": {
+      "correct": 32,
+      "total": 60,
+      "acc": 0.533
+    },
+    "Hallucination Check": {
+      "correct": 44,
+      "total": 60,
+      "acc": 0.733
+    }
+  },
+  "diagnosis": {
+    "correct": 18,
+    "total": 60,
+    "acc": 0.3
+  },
+  "diagnosis_macro_f1": 0.175,
+  "diagnosis_per_label": {
+    "Recall Failure": {
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0,
+      "tp": 0,
+      "pred": 0,
+      "gold": 15
+    },
+    "Transfer Deficit": {
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0,
+      "tp": 0,
+      "pred": 0,
+      "gold": 15
+    },
+    "Procedural Error": {
+      "precision": 0.3,
+      "recall": 1.0,
+      "f1": 0.4615384615384615,
+      "tp": 15,
+      "pred": 50,
+      "gold": 15
+    },
+    "Conceptual Gap": {
+      "precision": 0.3,
+      "recall": 0.2,
+      "f1": 0.24,
+      "tp": 3,
+      "pred": 10,
+      "gold": 15
+    }
+  },
+  "content": {
+    "scored": 60,
+    "avg_scores": {
+      "history_score": 1.0,
+      "strategy_score": 1.7,
+      "coherence_score": 2.5,
+      "comprehension_score": 2.0,
+      "overall_score": 1.6
+    },
+    "avg_rouge_l": 0.295
+  },
+  "stratified_by_image_marker": {
+    "pure_text": {
+      "count": 30,
+      "has_image_marker": false,
+      "task1": {
+        "IE": {
+          "exact_correct": 1,
+          "semantic_correct": 28,
+          "total": 30,
+          "exact_accuracy": 0.033,
+          "semantic_accuracy": 0.933
+        },
+        "MR": {
+          "exact_correct": 0,
+          "semantic_correct": 16,
+          "total": 30,
+          "exact_accuracy": 0.0,
+          "semantic_accuracy": 0.533
+        },
+        "HC": {
+          "exact_correct": 12,
+          "semantic_correct": 19,
+          "total": 30,
+          "exact_accuracy": 0.4,
+          "semantic_accuracy": 0.633
+        }
+      },
+      "task2": {
+        "accuracy": 0.367,
+        "macro_f1": 0.225,
+        "class_counts": {
+          "RF": {
+            "gold": 6,
+            "pred": 0
+          },
+          "CG": {
+            "gold": 9,
+            "pred": 6
+          },
+          "PE": {
+            "gold": 8,
+            "pred": 24
+          },
+          "TD": {
+            "gold": 7,
+            "pred": 0
+          },
+          "OTHER": {
+            "gold": 0,
+            "pred": 0
+          }
+        }
+      },
+      "task3": {
+        "history_score": 1.0,
+        "strategy_score": 1.8666666666666667,
+        "coherence_score": 2.6666666666666665,
+        "comprehension_score": 2.2,
+        "overall_score": 1.7,
+        "paper_four_dimension_mean": 1.9333333333333333
+      }
+    },
+    "image_placeholder": {
+      "count": 30,
+      "has_image_marker": true,
+      "task1": {
+        "IE": {
+          "exact_correct": 2,
+          "semantic_correct": 29,
+          "total": 30,
+          "exact_accuracy": 0.067,
+          "semantic_accuracy": 0.967
+        },
+        "MR": {
+          "exact_correct": 0,
+          "semantic_correct": 16,
+          "total": 30,
+          "exact_accuracy": 0.0,
+          "semantic_accuracy": 0.533
+        },
+        "HC": {
+          "exact_correct": 14,
+          "semantic_correct": 25,
+          "total": 30,
+          "exact_accuracy": 0.467,
+          "semantic_accuracy": 0.833
+        }
+      },
+      "task2": {
+        "accuracy": 0.233,
+        "macro_f1": 0.106,
+        "class_counts": {
+          "RF": {
+            "gold": 9,
+            "pred": 0
+          },
+          "CG": {
+            "gold": 6,
+            "pred": 4
+          },
+          "PE": {
+            "gold": 7,
+            "pred": 26
+          },
+          "TD": {
+            "gold": 8,
+            "pred": 0
+          },
+          "OTHER": {
+            "gold": 0,
+            "pred": 0
+          }
+        }
+      },
+      "task3": {
+        "history_score": 1.0666666666666667,
+        "strategy_score": 1.5666666666666667,
+        "coherence_score": 2.3666666666666667,
+        "comprehension_score": 1.8333333333333333,
+        "overall_score": 1.4666666666666666,
+        "paper_four_dimension_mean": 1.7083333333333333
+      }
+    }
+  },
+  "paper_four_dimension_mean": 1.8208333333333333,
+  "diagnosis_confusion_matrix": {
+    "rows": [
+      "RF",
+      "CG",
+      "PE",
+      "TD"
+    ],
+    "columns": [
+      "RF",
+      "CG",
+      "PE",
+      "TD",
+      "OTHER"
+    ],
+    "matrix": {
+      "RF": {
+        "RF": 0,
+        "CG": 2,
+        "PE": 13,
+        "TD": 0,
+        "OTHER": 0
+      },
+      "CG": {
+        "RF": 0,
+        "CG": 3,
+        "PE": 12,
+        "TD": 0,
+        "OTHER": 0
+      },
+      "PE": {
+        "RF": 0,
+        "CG": 0,
+        "PE": 15,
+        "TD": 0,
+        "OTHER": 0
+      },
+      "TD": {
+        "RF": 0,
+        "CG": 5,
+        "PE": 10,
+        "TD": 0,
+        "OTHER": 0
+      }
+    },
+    "per_class": {
+      "RF": {
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "tp": 0,
+        "pred": 0,
+        "gold": 15
+      },
+      "CG": {
+        "precision": 0.3,
+        "recall": 0.2,
+        "f1": 0.24,
+        "tp": 3,
+        "pred": 10,
+        "gold": 15
+      },
+      "PE": {
+        "precision": 0.3,
+        "recall": 1.0,
+        "f1": 0.4615384615384615,
+        "tp": 15,
+        "pred": 50,
+        "gold": 15
+      },
+      "TD": {
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "tp": 0,
+        "pred": 0,
+        "gold": 15
+      },
+      "OTHER": {
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "tp": 0,
+        "pred": 0,
+        "gold": 0
+      }
+    }
+  },
+  "usage_ledger": {
+    "tutor": {
+      "request_count": 60,
+      "prompt_tokens": 1401594,
+      "completion_tokens": 70552,
+      "total_tokens": 1472146,
+      "unreported_counts": {
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "total_tokens": 0
+      }
+    },
+    "judge": {
+      "request_count": 253,
+      "prompt_tokens": 83747,
+      "completion_tokens": 9204,
+      "total_tokens": 92951,
+      "unreported_counts": {
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "total_tokens": 0
+      }
+    },
+    "total_tokens": 1565097,
+    "elapsed_seconds": 1827.9046152099036,
+    "accounting": "Request counts include all attempts. Token sums include reported usage only."
+  }
+}

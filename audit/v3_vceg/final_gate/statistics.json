@@ -1,0 +1,5469 @@
+{
+ "n": 131,
+ "trials": 3144,
+ "judges": {
+  "judge0": {
+   "display": {
+    "B": 60,
+    "A": 71
+   },
+   "decoded": {
+    "G": 122,
+    "W": 9
+   }
+  },
+  "judge1": {
+   "display": {
+    "B": 68,
+    "A": 63
+   },
+   "decoded": {
+    "G": 127,
+    "W": 4
+   }
+  },
+  "judge": {
+   "votes": {
+    "G": 121,
+    "tie": 7,
+    "W": 3
+   },
+   "same": 124,
+   "reverse": 7
+  },
+  "math0": {
+   "display": {
+    "B": 72,
+    "A": 45,
+    "T": 14
+   },
+   "decoded": {
+    "W": 32,
+    "tie": 14,
+    "G": 85
+   }
+  },
+  "math1": {
+   "display": {
+    "B": 48,
+    "A": 67,
+    "T": 16
+   },
+   "decoded": {
+    "tie": 16,
+    "G": 94,
+    "W": 21
+   }
+  },
+  "math": {
+   "votes": {
+    "W": 25,
+    "tie": 19,
+    "G": 87
+   },
+   "same": 118,
+   "reverse": 7
+  }
+ },
+ "meta": {
+  "G": {
+   "s1_cap": 0,
+   "s2_cap": 0,
+   "n": 1188,
+   "forced": 2,
+   "800to1600_HH": 576,
+   "800toClosed_HH": 576,
+   "800to1600_WW": 18,
+   "800toClosed_WW": 18
+  },
+  "W": {
+   "s1_cap": 1,
+   "s2_cap": 0,
+   "n": 1188,
+   "forced": 1,
+   "800to1600_HH": 574,
+   "800toClosed_HH": 573,
+   "800toClosed_HW": 1,
+   "800to1600_WW": 20,
+   "800toClosed_WW": 20
+  }
+ },
+ "avg_tokens": {
+  "Gs1": 196.93265993265993,
+  "Gs2": 212.81649831649833,
+  "Gn": 280.0959595959596,
+  "Gnclose": 280.01430976430976,
+  "Ws1": 186.5547138047138,
+  "Ws2": 209.13552188552188,
+  "Wn": 279.1203703703704,
+  "Wnclose": 279.07828282828285
+ },
+ "modes": {
+  "closed": {
+   "K": "G",
+   "other": "W",
+   "dev": {
+    "G": {
+     "H": 171,
+     "M": 0,
+     "W": 21
+    },
+    "W": {
+     "H": 165,
+     "M": 0,
+     "W": 27
+    }
+   },
+   "arms": {
+    "A": {
+     "G": {
+      "H": 554,
+      "M": 0,
+      "W": 40
+     },
+     "W": {
+      "H": 562,
+      "M": 0,
+      "W": 32
+     }
+    },
+    "B": {
+     "G": {
+      "H": 576,
+      "M": 0,
+      "W": 18
+     },
+     "W": {
+      "H": 573,
+      "M": 0,
+      "W": 21
+     }
+    }
+   },
+   "pair_signs": {
+    "==": 72,
+    "=G": 4,
+    "GG": 1,
+    "WW": 2,
+    "G=": 6,
+    "W=": 6,
+    "=W": 5,
+    "WG": 2,
+    "GW": 1
+   },
+   "contrast_GW": [
+    {
+     "n": 99,
+     "net": -8,
+     "pp": -1.346801346801347,
+     "ci95": [
+      -3.5353535353535355,
+      0.5050505050505051
+     ],
+     "ci975": [
+      -3.8720538720538724,
+      0.8417508417508418
+     ],
+     "positive": 8,
+     "negative": 10,
+     "same": 81
+    },
+    {
+     "n": 99,
+     "net": 3,
+     "pp": 0.5050505050505051,
+     "ci95": [
+      -1.1784511784511784,
+      2.356902356902357
+     ],
+     "ci975": [
+      -1.3468013468013469,
+      2.6936026936026938
+     ],
+     "positive": 7,
+     "negative": 8,
+     "same": 84
+    }
+   ],
+   "policies": {
+    "judge0": {
+     "chosen": {
+      "G": 94,
+      "W": 5
+     },
+     "outcomes": {
+      "H": 576,
+      "M": 0,
+      "W": 18
+     },
+     "pct": 96.96969696969698,
+     "vs_K": {
+      "n": 99,
+      "net": 0,
+      "pp": 0.0,
+      "ci95": [
+       0.0,
+       0.0
+      ],
+      "ci975": [
+       0.0,
+       0.0
+      ],
+      "positive": 0,
+      "negative": 0,
+      "same": 99
+     }
+    },
+    "judge1": {
+     "chosen": {
+      "G": 95,
+      "W": 4
+     },
+     "outcomes": {
+      "H": 574,
+      "M": 0,
+      "W": 20
+     },
+     "pct": 96.63299663299664,
+     "vs_K": {
+      "n": 99,
+      "net": -2,
+      "pp": -0.3367003367003368,
+      "ci95": [
+       -1.0101010101010102,
+       0.0
+      ],
+      "ci975": [
+       -1.3468013468013469,
+       0.0
+      ],
+      "positive": 0,
+      "negative": 1,
+      "same": 98
+     }
+    },
+    "judge": {
+     "chosen": {
+      "G": 96,
+      "W": 3
+     },
+     "outcomes": {
+      "H": 576,
+      "M": 0,
+      "W": 18
+     },
+     "pct": 96.96969696969698,
+     "vs_K": {
+      "n": 99,
+      "net": 0,
+      "pp": 0.0,
+      "ci95": [
+       0.0,
+       0.0
+      ],
+      "ci975": [
+       0.0,
+       0.0
+      ],
+      "positive": 0,
+      "negative": 0,
+      "same": 99
+     },
+     "diag_minus": {
+      "n": 99,
+      "net": -2,
+      "pp": -0.3367003367003368,
+      "ci95": [
+       -1.6835016835016836,
+       0.6734006734006734
+      ],
+      "ci975": [
+       -1.8518518518518519,
+       0.6734006734006734
+      ],
+      "positive": 2,
+      "negative": 2,
+      "same": 95
+     }
+    },
+    "math0": {
+     "chosen": {
+      "G": 77,
+      "W": 22
+     },
+     "outcomes": {
+      "H": 571,
+      "M": 0,
+      "W": 23
+     },
+     "pct": 96.12794612794613,
+     "vs_K": {
+      "n": 99,
+      "net": -5,
+      "pp": -0.8417508417508418,
+      "ci95": [
+       -2.1885521885521886,
+       0.16835016835016836
+      ],
+      "ci975": [
+       -2.5252525252525255,
+       0.3367003367003367
+      ],
+      "positive": 1,
+      "negative": 3,
+      "same": 95
+     }
+    },
+    "math1": {
+     "chosen": {
+      "G": 84,
+      "W": 15
+     },
+     "outcomes": {
+      "H": 571,
+      "M": 0,
+      "W": 23
+     },
+     "pct": 96.12794612794613,
+     "vs_K": {
+      "n": 99,
+      "net": -5,
+      "pp": -0.8417508417508418,
+      "ci95": [
+       -2.1885521885521886,
+       0.16835016835016836
+      ],
+      "ci975": [
+       -2.5252525252525255,
+       0.3367003367003367
+      ],
+      "positive": 1,
+      "negative": 3,
+      "same": 95
+     }
+    },
+    "math": {
+     "chosen": {
+      "G": 82,
+      "W": 17
+     },
+     "outcomes": {
+      "H": 571,
+      "M": 0,
+      "W": 23
+     },
+     "pct": 96.12794612794613,
+     "vs_K": {
+      "n": 99,
+      "net": -5,
+      "pp": -0.8417508417508418,
+      "ci95": [
+       -2.1885521885521886,
+       0.16835016835016836
+      ],
+      "ci975": [
+       -2.5252525252525255,
+       0.3367003367003367
+      ],
+      "positive": 1,
+      "negative": 3,
+      "same": 95
+     },
+     "diag_minus": {
+      "n": 99,
+      "net": 3,
+      "pp": 0.5050505050505051,
+      "ci95": [
+       0.0,
+       1.3468013468013469
+      ],
+      "ci975": [
+       0.0,
+       1.5151515151515151
+      ],
+      "positive": 2,
+      "negative": 0,
+      "same": 97
+     }
+    },
+    "diag": {
+     "chosen": {
+      "G": 89,
+      "W": 10
+     },
+     "outcomes": {
+      "H": 574,
+      "M": 0,
+      "W": 20
+     },
+     "pct": 96.63299663299664,
+     "vs_K": {
+      "n": 99,
+      "net": -2,
+      "pp": -0.3367003367003368,
+      "ci95": [
+       -1.6835016835016836,
+       0.6734006734006734
+      ],
+      "ci975": [
+       -1.8518518518518519,
+       0.6734006734006734
+      ],
+      "positive": 2,
+      "negative": 2,
+      "same": 95
+     }
+    },
+    "K": {
+     "chosen": {
+      "G": 99
+     },
+     "outcomes": {
+      "H": 576,
+      "M": 0,
+      "W": 18
+     },
+     "pct": 96.96969696969698,
+     "vs_K": {
+      "n": 99,
+      "net": 0,
+      "pp": 0.0,
+      "ci95": [
+       0.0,
+       0.0
+      ],
+      "ci975": [
+       0.0,
+       0.0
+      ],
+      "positive": 0,
+      "negative": 0,
+      "same": 99
+     }
+    },
+    "other": {
+     "chosen": {
+      "W": 99
+     },
+     "outcomes": {
+      "H": 573,
+      "M": 0,
+      "W": 21
+     },
+     "pct": 96.46464646464646,
+     "vs_K": {
+      "n": 99,
+      "net": -3,
+      "pp": -0.5050505050505051,
+      "ci95": [
+       -2.356902356902357,
+       1.1784511784511784
+      ],
+      "ci975": [
+       -2.6936026936026938,
+       1.3468013468013469
+      ],
+      "positive": 8,
+      "negative": 7,
+      "same": 84
+     }
+    },
+    "offline_last": {
+     "chosen": {
+      "G": 79,
+      "W": 20
+     },
+     "outcomes": {
+      "H": 577,
+      "M": 0,
+      "W": 17
+     },
+     "pct": 97.13804713804713,
+     "vs_K": {
+      "n": 99,
+      "net": 1,
+      "pp": 0.1683501683501684,
+      "ci95": [
+       -0.6734006734006734,
+       1.0101010101010102
+      ],
+      "ci975": [
+       -0.8417508417508418,
+       1.1784511784511784
+      ],
+      "positive": 4,
+      "negative": 3,
+      "same": 92
+     }
+    },
+    "offline_box": {
+     "chosen": {
+      "G": 79,
+      "W": 20
+     },
+     "outcomes": {
+      "H": 577,
+      "M": 0,
+      "W": 17
+     },
+     "pct": 97.13804713804713,
+     "vs_K": {
+      "n": 99,
+      "net": 1,
+      "pp": 0.1683501683501684,
+      "ci95": [
+       -0.6734006734006734,
+       1.0101010101010102
+      ],
+      "ci975": [
+       -0.8417508417508418,
+       1.1784511784511784
+      ],
+      "positive": 4,
+      "negative": 3,
+      "same": 92
+     }
+    }
+   },
+   "actions": {
+    "S001": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S002": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S004": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "W",
+     "math1": "W",
+     "math": "W",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S005": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S006": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "W",
+     "offline_box": "W"
+    },
+    "S007": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S008": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S009": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S011": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S015": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S016": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "W",
+     "math1": "W",
+     "math": "W",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S018": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "W",
+     "offline_box": "W"
+    },
+    "S019": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "W",
+     "offline_box": "W"
+    },
+    "S022": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S023": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S024": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "W",
+     "K": "G",
+     "other": "W",
+     "offline_last": "W",
+     "offline_box": "W"
+    },
+    "S029": {
+     "judge0": "W",
+     "judge1": "W",
+     "judge": "W",
+     "math0": "W",
+     "math1": "W",
+     "math": "W",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S030": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S031": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S034": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "W",
+     "math1": "W",
+     "math": "W",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S036": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "W",
+     "offline_box": "W"
+    },
+    "S037": {
+     "judge0": "G",
+     "judge1": "W",
+     "judge": "G",
+     "math0": "W",
+     "math1": "W",
+     "math": "W",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S039": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S040": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S041": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S042": {
+     "judge0": "W",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "W",
+     "math1": "W",
+     "math": "W",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "W",
+     "offline_box": "W"
+    },
+    "S043": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "W",
+     "offline_box": "W"
+    },
+    "S045": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S046": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S050": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S051": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S052": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S054": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S055": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "W",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S056": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S058": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "W",
+     "math1": "W",
+     "math": "W",
+     "diag": "W",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S059": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S064": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S065": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S067": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S070": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S071": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S074": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "W",
+     "offline_box": "G"
+    },
+    "S076": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S078": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "W",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S079": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S081": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S083": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S084": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S086": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "W",
+     "offline_box": "W"
+    },
+    "S087": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S091": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S092": {
+     "judge0": "W",
+     "judge1": "W",
+     "judge": "W",
+     "math0": "W",
+     "math1": "W",
+     "math": "W",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "W",
+     "offline_box": "W"
+    },
+    "S094": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S098": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "W",
+     "offline_box": "W"
+    },
+    "S099": {
+     "judge0": "W",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "W",
+     "math1": "W",
+     "math": "W",
+     "diag": "W",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S101": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S102": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "W",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S105": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S106": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S107": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "W",
+     "offline_box": "W"
+    },
+    "S108": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "W",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S109": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "W",
+     "math1": "W",
+     "math": "W",
+     "diag": "W",
+     "K": "G",
+     "other": "W",
+     "offline_last": "W",
+     "offline_box": "W"
+    },
+    "S115": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S116": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S117": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S118": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "W",
+     "math1": "G",
+     "math": "W",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "W",
+     "offline_box": "W"
+    },
+    "S119": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S120": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "W",
+     "math1": "W",
+     "math": "W",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S121": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S123": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S125": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "W",
+     "math1": "G",
+     "math": "W",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S126": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S130": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "W",
+     "math1": "W",
+     "math": "W",
+     "diag": "W",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S134": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S137": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S141": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S142": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "W",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S143": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S146": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "W",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "W"
+    },
+    "S147": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "W",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S152": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S153": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "W",
+     "offline_box": "W"
+    },
+    "S154": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S157": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S158": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "W",
+     "K": "G",
+     "other": "W",
+     "offline_last": "W",
+     "offline_box": "W"
+    },
+    "S160": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S162": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S164": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "W",
+     "offline_box": "W"
+    },
+    "S165": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "W",
+     "offline_box": "W"
+    },
+    "S166": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S171": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S174": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "W",
+     "math1": "W",
+     "math": "W",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "W",
+     "offline_box": "W"
+    },
+    "S176": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S179": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "W",
+     "math1": "W",
+     "math": "W",
+     "diag": "W",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S185": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "W",
+     "offline_box": "W"
+    },
+    "S186": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S189": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "W",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S191": {
+     "judge0": "W",
+     "judge1": "W",
+     "judge": "W",
+     "math0": "W",
+     "math1": "W",
+     "math": "W",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    }
+   },
+   "diag_minus_other": {
+    "n": 99,
+    "net": 1,
+    "pp": 0.1683501683501684,
+    "ci95": [
+     -1.1784511784511784,
+     1.5151515151515151
+    ],
+    "ci975": [
+     -1.3468013468013469,
+     1.8518518518518519
+    ],
+    "positive": 5,
+    "negative": 6,
+    "same": 88
+   },
+   "tie_random_minus_K": {
+    "n": 99,
+    "net": -2.5,
+    "pp": -0.4208754208754209,
+    "ci95": [
+     -1.8518518518518519,
+     0.7575757575757576
+    ],
+    "ci975": [
+     -2.1043771043771047,
+     0.8417508417508418
+    ],
+    "positive": 7,
+    "negative": 6,
+    "same": 86
+   },
+   "by_writer": {
+    "dawn": {
+     "n": 49,
+     "net": 0,
+     "pp": 0.0,
+     "ci95": [
+      -1.0204081632653061,
+      1.0204081632653061
+     ],
+     "ci975": [
+      -1.0204081632653061,
+      1.0204081632653061
+     ],
+     "positive": 1,
+     "negative": 1,
+     "same": 47
+    },
+    "dusk": {
+     "n": 50,
+     "net": -2,
+     "pp": -0.6666666666666667,
+     "ci95": [
+      -3.0,
+      1.0
+     ],
+     "ci975": [
+      -3.666666666666667,
+      1.0
+     ],
+     "positive": 1,
+     "negative": 1,
+     "same": 48
+    }
+   }
+  },
+  "natural800": {
+   "K": "G",
+   "other": "W",
+   "dev": {
+    "G": {
+     "H": 171,
+     "M": 0,
+     "W": 21
+    },
+    "W": {
+     "H": 165,
+     "M": 0,
+     "W": 27
+    }
+   },
+   "arms": {
+    "A": {
+     "G": {
+      "H": 554,
+      "M": 1,
+      "W": 39
+     },
+     "W": {
+      "H": 562,
+      "M": 0,
+      "W": 32
+     }
+    },
+    "B": {
+     "G": {
+      "H": 576,
+      "M": 0,
+      "W": 18
+     },
+     "W": {
+      "H": 574,
+      "M": 0,
+      "W": 20
+     }
+    }
+   },
+   "pair_signs": {
+    "==": 72,
+    "=G": 4,
+    "GG": 1,
+    "WW": 2,
+    "G=": 6,
+    "W=": 6,
+    "=W": 5,
+    "WG": 2,
+    "GW": 1
+   },
+   "contrast_GW": [
+    {
+     "n": 99,
+     "net": -8,
+     "pp": -1.346801346801347,
+     "ci95": [
+      -3.5353535353535355,
+      0.5050505050505051
+     ],
+     "ci975": [
+      -3.8720538720538724,
+      0.8417508417508418
+     ],
+     "positive": 8,
+     "negative": 10,
+     "same": 81
+    },
+    {
+     "n": 99,
+     "net": 2,
+     "pp": 0.3367003367003368,
+     "ci95": [
+      -1.1784511784511784,
+      2.0202020202020203
+     ],
+     "ci975": [
+      -1.5151515151515151,
+      2.356902356902357
+     ],
+     "positive": 7,
+     "negative": 8,
+     "same": 84
+    }
+   ],
+   "policies": {
+    "judge0": {
+     "chosen": {
+      "G": 94,
+      "W": 5
+     },
+     "outcomes": {
+      "H": 576,
+      "M": 0,
+      "W": 18
+     },
+     "pct": 96.96969696969698,
+     "vs_K": {
+      "n": 99,
+      "net": 0,
+      "pp": 0.0,
+      "ci95": [
+       0.0,
+       0.0
+      ],
+      "ci975": [
+       0.0,
+       0.0
+      ],
+      "positive": 0,
+      "negative": 0,
+      "same": 99
+     }
+    },
+    "judge1": {
+     "chosen": {
+      "G": 95,
+      "W": 4
+     },
+     "outcomes": {
+      "H": 575,
+      "M": 0,
+      "W": 19
+     },
+     "pct": 96.80134680134681,
+     "vs_K": {
+      "n": 99,
+      "net": -1,
+      "pp": -0.1683501683501684,
+      "ci95": [
+       -0.5050505050505051,
+       0.0
+      ],
+      "ci975": [
+       -0.6734006734006734,
+       0.0
+      ],
+      "positive": 0,
+      "negative": 1,
+      "same": 98
+     }
+    },
+    "judge": {
+     "chosen": {
+      "G": 96,
+      "W": 3
+     },
+     "outcomes": {
+      "H": 576,
+      "M": 0,
+      "W": 18
+     },
+     "pct": 96.96969696969698,
+     "vs_K": {
+      "n": 99,
+      "net": 0,
+      "pp": 0.0,
+      "ci95": [
+       0.0,
+       0.0
+      ],
+      "ci975": [
+       0.0,
+       0.0
+      ],
+      "positive": 0,
+      "negative": 0,
+      "same": 99
+     },
+     "diag_minus": {
+      "n": 99,
+      "net": -2,
+      "pp": -0.3367003367003368,
+      "ci95": [
+       -1.6835016835016836,
+       0.6734006734006734
+      ],
+      "ci975": [
+       -1.8518518518518519,
+       0.6734006734006734
+      ],
+      "positive": 2,
+      "negative": 2,
+      "same": 95
+     }
+    },
+    "math0": {
+     "chosen": {
+      "G": 77,
+      "W": 22
+     },
+     "outcomes": {
+      "H": 572,
+      "M": 0,
+      "W": 22
+     },
+     "pct": 96.2962962962963,
+     "vs_K": {
+      "n": 99,
+      "net": -4,
+      "pp": -0.6734006734006736,
+      "ci95": [
+       -2.0202020202020203,
+       0.16835016835016836
+      ],
+      "ci975": [
+       -2.1885521885521886,
+       0.3367003367003367
+      ],
+      "positive": 1,
+      "negative": 3,
+      "same": 95
+     }
+    },
+    "math1": {
+     "chosen": {
+      "G": 84,
+      "W": 15
+     },
+     "outcomes": {
+      "H": 572,
+      "M": 0,
+      "W": 22
+     },
+     "pct": 96.2962962962963,
+     "vs_K": {
+      "n": 99,
+      "net": -4,
+      "pp": -0.6734006734006736,
+      "ci95": [
+       -2.0202020202020203,
+       0.16835016835016836
+      ],
+      "ci975": [
+       -2.1885521885521886,
+       0.3367003367003367
+      ],
+      "positive": 1,
+      "negative": 3,
+      "same": 95
+     }
+    },
+    "math": {
+     "chosen": {
+      "G": 82,
+      "W": 17
+     },
+     "outcomes": {
+      "H": 572,
+      "M": 0,
+      "W": 22
+     },
+     "pct": 96.2962962962963,
+     "vs_K": {
+      "n": 99,
+      "net": -4,
+      "pp": -0.6734006734006736,
+      "ci95": [
+       -2.0202020202020203,
+       0.16835016835016836
+      ],
+      "ci975": [
+       -2.1885521885521886,
+       0.3367003367003367
+      ],
+      "positive": 1,
+      "negative": 3,
+      "same": 95
+     },
+     "diag_minus": {
+      "n": 99,
+      "net": 2,
+      "pp": 0.3367003367003368,
+      "ci95": [
+       0.0,
+       0.8417508417508418
+      ],
+      "ci975": [
+       0.0,
+       1.0101010101010102
+      ],
+      "positive": 2,
+      "negative": 0,
+      "same": 97
+     }
+    },
+    "diag": {
+     "chosen": {
+      "G": 89,
+      "W": 10
+     },
+     "outcomes": {
+      "H": 574,
+      "M": 0,
+      "W": 20
+     },
+     "pct": 96.63299663299664,
+     "vs_K": {
+      "n": 99,
+      "net": -2,
+      "pp": -0.3367003367003368,
+      "ci95": [
+       -1.6835016835016836,
+       0.6734006734006734
+      ],
+      "ci975": [
+       -1.8518518518518519,
+       0.6734006734006734
+      ],
+      "positive": 2,
+      "negative": 2,
+      "same": 95
+     }
+    },
+    "K": {
+     "chosen": {
+      "G": 99
+     },
+     "outcomes": {
+      "H": 576,
+      "M": 0,
+      "W": 18
+     },
+     "pct": 96.96969696969698,
+     "vs_K": {
+      "n": 99,
+      "net": 0,
+      "pp": 0.0,
+      "ci95": [
+       0.0,
+       0.0
+      ],
+      "ci975": [
+       0.0,
+       0.0
+      ],
+      "positive": 0,
+      "negative": 0,
+      "same": 99
+     }
+    },
+    "other": {
+     "chosen": {
+      "W": 99
+     },
+     "outcomes": {
+      "H": 574,
+      "M": 0,
+      "W": 20
+     },
+     "pct": 96.63299663299664,
+     "vs_K": {
+      "n": 99,
+      "net": -2,
+      "pp": -0.3367003367003368,
+      "ci95": [
+       -2.0202020202020203,
+       1.1784511784511784
+      ],
+      "ci975": [
+       -2.356902356902357,
+       1.5151515151515151
+      ],
+      "positive": 8,
+      "negative": 7,
+      "same": 84
+     }
+    },
+    "offline_last": {
+     "chosen": {
+      "G": 79,
+      "W": 20
+     },
+     "outcomes": {
+      "H": 577,
+      "M": 0,
+      "W": 17
+     },
+     "pct": 97.13804713804713,
+     "vs_K": {
+      "n": 99,
+      "net": 1,
+      "pp": 0.1683501683501684,
+      "ci95": [
+       -0.6734006734006734,
+       1.0101010101010102
+      ],
+      "ci975": [
+       -0.8417508417508418,
+       1.1784511784511784
+      ],
+      "positive": 4,
+      "negative": 3,
+      "same": 92
+     }
+    },
+    "offline_box": {
+     "chosen": {
+      "G": 79,
+      "W": 20
+     },
+     "outcomes": {
+      "H": 577,
+      "M": 0,
+      "W": 17
+     },
+     "pct": 97.13804713804713,
+     "vs_K": {
+      "n": 99,
+      "net": 1,
+      "pp": 0.1683501683501684,
+      "ci95": [
+       -0.6734006734006734,
+       1.0101010101010102
+      ],
+      "ci975": [
+       -0.8417508417508418,
+       1.1784511784511784
+      ],
+      "positive": 4,
+      "negative": 3,
+      "same": 92
+     }
+    }
+   },
+   "actions": {
+    "S001": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S002": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S004": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "W",
+     "math1": "W",
+     "math": "W",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S005": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S006": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "W",
+     "offline_box": "W"
+    },
+    "S007": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S008": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S009": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S011": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S015": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S016": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "W",
+     "math1": "W",
+     "math": "W",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S018": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "W",
+     "offline_box": "W"
+    },
+    "S019": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "W",
+     "offline_box": "W"
+    },
+    "S022": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S023": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S024": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "W",
+     "K": "G",
+     "other": "W",
+     "offline_last": "W",
+     "offline_box": "W"
+    },
+    "S029": {
+     "judge0": "W",
+     "judge1": "W",
+     "judge": "W",
+     "math0": "W",
+     "math1": "W",
+     "math": "W",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S030": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S031": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S034": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "W",
+     "math1": "W",
+     "math": "W",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S036": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "W",
+     "offline_box": "W"
+    },
+    "S037": {
+     "judge0": "G",
+     "judge1": "W",
+     "judge": "G",
+     "math0": "W",
+     "math1": "W",
+     "math": "W",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S039": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S040": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S041": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S042": {
+     "judge0": "W",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "W",
+     "math1": "W",
+     "math": "W",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "W",
+     "offline_box": "W"
+    },
+    "S043": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "W",
+     "offline_box": "W"
+    },
+    "S045": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S046": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S050": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S051": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S052": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S054": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S055": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "W",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S056": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S058": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "W",
+     "math1": "W",
+     "math": "W",
+     "diag": "W",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S059": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S064": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S065": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S067": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S070": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S071": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S074": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "W",
+     "offline_box": "G"
+    },
+    "S076": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S078": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "W",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S079": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S081": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S083": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S084": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S086": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "W",
+     "offline_box": "W"
+    },
+    "S087": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S091": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S092": {
+     "judge0": "W",
+     "judge1": "W",
+     "judge": "W",
+     "math0": "W",
+     "math1": "W",
+     "math": "W",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "W",
+     "offline_box": "W"
+    },
+    "S094": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S098": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "W",
+     "offline_box": "W"
+    },
+    "S099": {
+     "judge0": "W",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "W",
+     "math1": "W",
+     "math": "W",
+     "diag": "W",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S101": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S102": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "W",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S105": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S106": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S107": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "W",
+     "offline_box": "W"
+    },
+    "S108": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "W",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S109": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "W",
+     "math1": "W",
+     "math": "W",
+     "diag": "W",
+     "K": "G",
+     "other": "W",
+     "offline_last": "W",
+     "offline_box": "W"
+    },
+    "S115": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S116": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S117": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S118": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "W",
+     "math1": "G",
+     "math": "W",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "W",
+     "offline_box": "W"
+    },
+    "S119": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S120": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "W",
+     "math1": "W",
+     "math": "W",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S121": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S123": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S125": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "W",
+     "math1": "G",
+     "math": "W",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S126": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S130": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "W",
+     "math1": "W",
+     "math": "W",
+     "diag": "W",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S134": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S137": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S141": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S142": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "W",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S143": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S146": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "W",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "W"
+    },
+    "S147": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "W",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S152": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S153": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "W",
+     "offline_box": "W"
+    },
+    "S154": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S157": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S158": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "W",
+     "K": "G",
+     "other": "W",
+     "offline_last": "W",
+     "offline_box": "W"
+    },
+    "S160": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S162": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S164": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "W",
+     "offline_box": "W"
+    },
+    "S165": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "W",
+     "offline_box": "W"
+    },
+    "S166": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S171": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S174": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "W",
+     "math1": "W",
+     "math": "W",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "W",
+     "offline_box": "W"
+    },
+    "S176": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S179": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "W",
+     "math1": "W",
+     "math": "W",
+     "diag": "W",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S185": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "W",
+     "offline_box": "W"
+    },
+    "S186": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S189": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "W",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S191": {
+     "judge0": "W",
+     "judge1": "W",
+     "judge": "W",
+     "math0": "W",
+     "math1": "W",
+     "math": "W",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    }
+   },
+   "diag_minus_other": {
+    "n": 99,
+    "net": 0,
+    "pp": 0.0,
+    "ci95": [
+     -1.1784511784511784,
+     1.3468013468013469
+    ],
+    "ci975": [
+     -1.3468013468013469,
+     1.5151515151515151
+    ],
+    "positive": 5,
+    "negative": 6,
+    "same": 88
+   },
+   "tie_random_minus_K": {
+    "n": 99,
+    "net": -2.0,
+    "pp": -0.3367003367003368,
+    "ci95": [
+     -1.6835016835016836,
+     0.7575757575757576
+    ],
+    "ci975": [
+     -2.0202020202020203,
+     0.9259259259259259
+    ],
+    "positive": 7,
+    "negative": 6,
+    "same": 86
+   },
+   "by_writer": {
+    "dawn": {
+     "n": 49,
+     "net": 0,
+     "pp": 0.0,
+     "ci95": [
+      -1.0204081632653061,
+      1.0204081632653061
+     ],
+     "ci975": [
+      -1.0204081632653061,
+      1.0204081632653061
+     ],
+     "positive": 1,
+     "negative": 1,
+     "same": 47
+    },
+    "dusk": {
+     "n": 50,
+     "net": -2,
+     "pp": -0.6666666666666667,
+     "ci95": [
+      -3.0,
+      1.0
+     ],
+     "ci975": [
+      -3.666666666666667,
+      1.0
+     ],
+     "positive": 1,
+     "negative": 1,
+     "same": 48
+    }
+   }
+  },
+  "natural": {
+   "K": "G",
+   "other": "W",
+   "dev": {
+    "G": {
+     "H": 171,
+     "M": 0,
+     "W": 21
+    },
+    "W": {
+     "H": 165,
+     "M": 0,
+     "W": 27
+    }
+   },
+   "arms": {
+    "A": {
+     "G": {
+      "H": 554,
+      "M": 0,
+      "W": 40
+     },
+     "W": {
+      "H": 562,
+      "M": 0,
+      "W": 32
+     }
+    },
+    "B": {
+     "G": {
+      "H": 576,
+      "M": 0,
+      "W": 18
+     },
+     "W": {
+      "H": 574,
+      "M": 0,
+      "W": 20
+     }
+    }
+   },
+   "pair_signs": {
+    "==": 72,
+    "=G": 4,
+    "GG": 1,
+    "WW": 2,
+    "G=": 6,
+    "W=": 6,
+    "=W": 5,
+    "WG": 2,
+    "GW": 1
+   },
+   "contrast_GW": [
+    {
+     "n": 99,
+     "net": -8,
+     "pp": -1.346801346801347,
+     "ci95": [
+      -3.5353535353535355,
+      0.5050505050505051
+     ],
+     "ci975": [
+      -3.8720538720538724,
+      0.8417508417508418
+     ],
+     "positive": 8,
+     "negative": 10,
+     "same": 81
+    },
+    {
+     "n": 99,
+     "net": 2,
+     "pp": 0.3367003367003368,
+     "ci95": [
+      -1.1784511784511784,
+      2.0202020202020203
+     ],
+     "ci975": [
+      -1.5151515151515151,
+      2.356902356902357
+     ],
+     "positive": 7,
+     "negative": 8,
+     "same": 84
+    }
+   ],
+   "policies": {
+    "judge0": {
+     "chosen": {
+      "G": 94,
+      "W": 5
+     },
+     "outcomes": {
+      "H": 576,
+      "M": 0,
+      "W": 18
+     },
+     "pct": 96.96969696969698,
+     "vs_K": {
+      "n": 99,
+      "net": 0,
+      "pp": 0.0,
+      "ci95": [
+       0.0,
+       0.0
+      ],
+      "ci975": [
+       0.0,
+       0.0
+      ],
+      "positive": 0,
+      "negative": 0,
+      "same": 99
+     }
+    },
+    "judge1": {
+     "chosen": {
+      "G": 95,
+      "W": 4
+     },
+     "outcomes": {
+      "H": 575,
+      "M": 0,
+      "W": 19
+     },
+     "pct": 96.80134680134681,
+     "vs_K": {
+      "n": 99,
+      "net": -1,
+      "pp": -0.1683501683501684,
+      "ci95": [
+       -0.5050505050505051,
+       0.0
+      ],
+      "ci975": [
+       -0.6734006734006734,
+       0.0
+      ],
+      "positive": 0,
+      "negative": 1,
+      "same": 98
+     }
+    },
+    "judge": {
+     "chosen": {
+      "G": 96,
+      "W": 3
+     },
+     "outcomes": {
+      "H": 576,
+      "M": 0,
+      "W": 18
+     },
+     "pct": 96.96969696969698,
+     "vs_K": {
+      "n": 99,
+      "net": 0,
+      "pp": 0.0,
+      "ci95": [
+       0.0,
+       0.0
+      ],
+      "ci975": [
+       0.0,
+       0.0
+      ],
+      "positive": 0,
+      "negative": 0,
+      "same": 99
+     },
+     "diag_minus": {
+      "n": 99,
+      "net": -2,
+      "pp": -0.3367003367003368,
+      "ci95": [
+       -1.6835016835016836,
+       0.6734006734006734
+      ],
+      "ci975": [
+       -1.8518518518518519,
+       0.6734006734006734
+      ],
+      "positive": 2,
+      "negative": 2,
+      "same": 95
+     }
+    },
+    "math0": {
+     "chosen": {
+      "G": 77,
+      "W": 22
+     },
+     "outcomes": {
+      "H": 572,
+      "M": 0,
+      "W": 22
+     },
+     "pct": 96.2962962962963,
+     "vs_K": {
+      "n": 99,
+      "net": -4,
+      "pp": -0.6734006734006736,
+      "ci95": [
+       -2.0202020202020203,
+       0.16835016835016836
+      ],
+      "ci975": [
+       -2.1885521885521886,
+       0.3367003367003367
+      ],
+      "positive": 1,
+      "negative": 3,
+      "same": 95
+     }
+    },
+    "math1": {
+     "chosen": {
+      "G": 84,
+      "W": 15
+     },
+     "outcomes": {
+      "H": 572,
+      "M": 0,
+      "W": 22
+     },
+     "pct": 96.2962962962963,
+     "vs_K": {
+      "n": 99,
+      "net": -4,
+      "pp": -0.6734006734006736,
+      "ci95": [
+       -2.0202020202020203,
+       0.16835016835016836
+      ],
+      "ci975": [
+       -2.1885521885521886,
+       0.3367003367003367
+      ],
+      "positive": 1,
+      "negative": 3,
+      "same": 95
+     }
+    },
+    "math": {
+     "chosen": {
+      "G": 82,
+      "W": 17
+     },
+     "outcomes": {
+      "H": 572,
+      "M": 0,
+      "W": 22
+     },
+     "pct": 96.2962962962963,
+     "vs_K": {
+      "n": 99,
+      "net": -4,
+      "pp": -0.6734006734006736,
+      "ci95": [
+       -2.0202020202020203,
+       0.16835016835016836
+      ],
+      "ci975": [
+       -2.1885521885521886,
+       0.3367003367003367
+      ],
+      "positive": 1,
+      "negative": 3,
+      "same": 95
+     },
+     "diag_minus": {
+      "n": 99,
+      "net": 2,
+      "pp": 0.3367003367003368,
+      "ci95": [
+       0.0,
+       0.8417508417508418
+      ],
+      "ci975": [
+       0.0,
+       1.0101010101010102
+      ],
+      "positive": 2,
+      "negative": 0,
+      "same": 97
+     }
+    },
+    "diag": {
+     "chosen": {
+      "G": 89,
+      "W": 10
+     },
+     "outcomes": {
+      "H": 574,
+      "M": 0,
+      "W": 20
+     },
+     "pct": 96.63299663299664,
+     "vs_K": {
+      "n": 99,
+      "net": -2,
+      "pp": -0.3367003367003368,
+      "ci95": [
+       -1.6835016835016836,
+       0.6734006734006734
+      ],
+      "ci975": [
+       -1.8518518518518519,
+       0.6734006734006734
+      ],
+      "positive": 2,
+      "negative": 2,
+      "same": 95
+     }
+    },
+    "K": {
+     "chosen": {
+      "G": 99
+     },
+     "outcomes": {
+      "H": 576,
+      "M": 0,
+      "W": 18
+     },
+     "pct": 96.96969696969698,
+     "vs_K": {
+      "n": 99,
+      "net": 0,
+      "pp": 0.0,
+      "ci95": [
+       0.0,
+       0.0
+      ],
+      "ci975": [
+       0.0,
+       0.0
+      ],
+      "positive": 0,
+      "negative": 0,
+      "same": 99
+     }
+    },
+    "other": {
+     "chosen": {
+      "W": 99
+     },
+     "outcomes": {
+      "H": 574,
+      "M": 0,
+      "W": 20
+     },
+     "pct": 96.63299663299664,
+     "vs_K": {
+      "n": 99,
+      "net": -2,
+      "pp": -0.3367003367003368,
+      "ci95": [
+       -2.0202020202020203,
+       1.1784511784511784
+      ],
+      "ci975": [
+       -2.356902356902357,
+       1.5151515151515151
+      ],
+      "positive": 8,
+      "negative": 7,
+      "same": 84
+     }
+    },
+    "offline_last": {
+     "chosen": {
+      "G": 79,
+      "W": 20
+     },
+     "outcomes": {
+      "H": 577,
+      "M": 0,
+      "W": 17
+     },
+     "pct": 97.13804713804713,
+     "vs_K": {
+      "n": 99,
+      "net": 1,
+      "pp": 0.1683501683501684,
+      "ci95": [
+       -0.6734006734006734,
+       1.0101010101010102
+      ],
+      "ci975": [
+       -0.8417508417508418,
+       1.1784511784511784
+      ],
+      "positive": 4,
+      "negative": 3,
+      "same": 92
+     }
+    },
+    "offline_box": {
+     "chosen": {
+      "G": 79,
+      "W": 20
+     },
+     "outcomes": {
+      "H": 577,
+      "M": 0,
+      "W": 17
+     },
+     "pct": 97.13804713804713,
+     "vs_K": {
+      "n": 99,
+      "net": 1,
+      "pp": 0.1683501683501684,
+      "ci95": [
+       -0.6734006734006734,
+       1.0101010101010102
+      ],
+      "ci975": [
+       -0.8417508417508418,
+       1.1784511784511784
+      ],
+      "positive": 4,
+      "negative": 3,
+      "same": 92
+     }
+    }
+   },
+   "actions": {
+    "S001": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S002": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S004": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "W",
+     "math1": "W",
+     "math": "W",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S005": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S006": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "W",
+     "offline_box": "W"
+    },
+    "S007": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S008": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S009": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S011": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S015": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S016": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "W",
+     "math1": "W",
+     "math": "W",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S018": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "W",
+     "offline_box": "W"
+    },
+    "S019": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "W",
+     "offline_box": "W"
+    },
+    "S022": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S023": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S024": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "W",
+     "K": "G",
+     "other": "W",
+     "offline_last": "W",
+     "offline_box": "W"
+    },
+    "S029": {
+     "judge0": "W",
+     "judge1": "W",
+     "judge": "W",
+     "math0": "W",
+     "math1": "W",
+     "math": "W",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S030": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S031": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S034": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "W",
+     "math1": "W",
+     "math": "W",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S036": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "W",
+     "offline_box": "W"
+    },
+    "S037": {
+     "judge0": "G",
+     "judge1": "W",
+     "judge": "G",
+     "math0": "W",
+     "math1": "W",
+     "math": "W",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S039": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S040": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S041": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S042": {
+     "judge0": "W",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "W",
+     "math1": "W",
+     "math": "W",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "W",
+     "offline_box": "W"
+    },
+    "S043": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "W",
+     "offline_box": "W"
+    },
+    "S045": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S046": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S050": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S051": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S052": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S054": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S055": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "W",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S056": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S058": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "W",
+     "math1": "W",
+     "math": "W",
+     "diag": "W",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S059": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S064": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S065": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S067": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S070": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S071": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S074": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "W",
+     "offline_box": "G"
+    },
+    "S076": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S078": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "W",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S079": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S081": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S083": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S084": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S086": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "W",
+     "offline_box": "W"
+    },
+    "S087": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S091": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S092": {
+     "judge0": "W",
+     "judge1": "W",
+     "judge": "W",
+     "math0": "W",
+     "math1": "W",
+     "math": "W",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "W",
+     "offline_box": "W"
+    },
+    "S094": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S098": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "W",
+     "offline_box": "W"
+    },
+    "S099": {
+     "judge0": "W",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "W",
+     "math1": "W",
+     "math": "W",
+     "diag": "W",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S101": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S102": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "W",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S105": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S106": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S107": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "W",
+     "offline_box": "W"
+    },
+    "S108": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "W",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S109": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "W",
+     "math1": "W",
+     "math": "W",
+     "diag": "W",
+     "K": "G",
+     "other": "W",
+     "offline_last": "W",
+     "offline_box": "W"
+    },
+    "S115": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S116": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S117": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S118": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "W",
+     "math1": "G",
+     "math": "W",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "W",
+     "offline_box": "W"
+    },
+    "S119": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S120": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "W",
+     "math1": "W",
+     "math": "W",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S121": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S123": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S125": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "W",
+     "math1": "G",
+     "math": "W",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S126": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S130": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "W",
+     "math1": "W",
+     "math": "W",
+     "diag": "W",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S134": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S137": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S141": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S142": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "W",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S143": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S146": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "W",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "W"
+    },
+    "S147": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "W",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S152": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S153": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "W",
+     "offline_box": "W"
+    },
+    "S154": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S157": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S158": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "W",
+     "K": "G",
+     "other": "W",
+     "offline_last": "W",
+     "offline_box": "W"
+    },
+    "S160": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S162": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S164": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "W",
+     "offline_box": "W"
+    },
+    "S165": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "W",
+     "offline_box": "W"
+    },
+    "S166": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S171": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S174": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "W",
+     "math1": "W",
+     "math": "W",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "W",
+     "offline_box": "W"
+    },
+    "S176": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S179": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "W",
+     "math1": "W",
+     "math": "W",
+     "diag": "W",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S185": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "W",
+     "offline_box": "W"
+    },
+    "S186": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "G",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S189": {
+     "judge0": "G",
+     "judge1": "G",
+     "judge": "G",
+     "math0": "W",
+     "math1": "G",
+     "math": "G",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    },
+    "S191": {
+     "judge0": "W",
+     "judge1": "W",
+     "judge": "W",
+     "math0": "W",
+     "math1": "W",
+     "math": "W",
+     "diag": "G",
+     "K": "G",
+     "other": "W",
+     "offline_last": "G",
+     "offline_box": "G"
+    }
+   },
+   "diag_minus_other": {
+    "n": 99,
+    "net": 0,
+    "pp": 0.0,
+    "ci95": [
+     -1.1784511784511784,
+     1.3468013468013469
+    ],
+    "ci975": [
+     -1.3468013468013469,
+     1.5151515151515151
+    ],
+    "positive": 5,
+    "negative": 6,
+    "same": 88
+   },
+   "tie_random_minus_K": {
+    "n": 99,
+    "net": -2.0,
+    "pp": -0.3367003367003368,
+    "ci95": [
+     -1.6835016835016836,
+     0.7575757575757576
+    ],
+    "ci975": [
+     -2.0202020202020203,
+     0.9259259259259259
+    ],
+    "positive": 7,
+    "negative": 6,
+    "same": 86
+   },
+   "by_writer": {
+    "dawn": {
+     "n": 49,
+     "net": 0,
+     "pp": 0.0,
+     "ci95": [
+      -1.0204081632653061,
+      1.0204081632653061
+     ],
+     "ci975": [
+      -1.0204081632653061,
+      1.0204081632653061
+     ],
+     "positive": 1,
+     "negative": 1,
+     "same": 47
+    },
+    "dusk": {
+     "n": 50,
+     "net": -2,
+     "pp": -0.6666666666666667,
+     "ci95": [
+      -3.0,
+      1.0
+     ],
+     "ci975": [
+      -3.666666666666667,
+      1.0
+     ],
+     "positive": 1,
+     "negative": 1,
+     "same": 48
+    }
+   }
+  }
+ },
+ "off_totals": {
+  "G": {
+   "last": 532,
+   "last_available": 594,
+   "box": 536,
+   "box_available": 594
+  },
+  "W": {
+   "last": 550,
+   "last_available": 594,
+   "box": 557,
+   "box_available": 594
+  }
+ },
+ "decision": {
+  "first_pass": false,
+  "noninferior": [],
+  "underperform": [],
+  "branch": "STOP"
+ }
+}

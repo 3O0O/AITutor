@@ -1,0 +1,61 @@
+{
+ "blind_sha256": "f4710cf51ea07cd0124b3cd7aaef6f8ae1a1628f3ac5ba14139b4e9ddbbf639a",
+ "controls": {
+  "collisions": 120,
+  "direct": 60,
+  "direct_move_only": 60,
+  "gold": 120,
+  "mediated": 0,
+  "mediated_move_only": 0
+ },
+ "dev": {
+  "blind_read": "3b3bbe69b6d387202e2e6e241325d0ea57b23adb215ab246e58046879eaf6a52",
+  "contracts": "09d2ea7b8ff50c90ccd10ff03fbd12aa64e60a7f45f3a8e7d8c68e426ff6d9a9",
+  "direct": 12,
+  "families": 24,
+  "inputs": "3648bd8229d10199b79c4ef32918611179a3a69997db8b503d7d7396d524e870",
+  "kind": {
+   "agency": 12,
+   "applicability": 12
+  },
+  "mediated": 12,
+  "moves": {
+   "Contrast": 9,
+   "Elicit": 9,
+   "Enable": 9,
+   "Recognize": 36,
+   "Repair": 9
+  },
+  "positive_edges": {
+   "corrects": 177,
+   "support": 72
+  },
+  "source_only_agreement": 72
+ },
+ "main": {
+  "blind_read": "52a2d5ad9c64f471fff754a04e2406b385f8ec80c66262e9e8b7f85e6a6108e4",
+  "contracts": "91043a56d8ae55d65ef4cdc466d2b394c70b3adc187975ccb95018ad13a0c3e8",
+  "direct": 60,
+  "families": 120,
+  "inputs": "7aeca0be8cebcf584c21343c40c05c444a931240b4fb98142d811b3cc4f5f30f",
+  "kind": {
+   "agency": 60,
+   "applicability": 60
+  },
+  "mediated": 60,
+  "moves": {
+   "Contrast": 45,
+   "Elicit": 45,
+   "Enable": 45,
+   "Recognize": 180,
+   "Repair": 45
+  },
+  "positive_edges": {
+   "corrects": 864,
+   "support": 360
+  },
+  "source_only_agreement": 360
+ },
+ "search": false,
+ "seed": 42
+}

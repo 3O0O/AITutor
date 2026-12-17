@@ -1,0 +1,185 @@
+{
+  "tokenizer_sha256": {
+    "fb374d419588a4632f3f557e76b4b70aebbca790": "446a9538cb6c348e3516120d7c08b09f57c36495e2acfffe59a5bf8b0cfb1a2d",
+    "deepseek-v3.2.json": "cd050be35cae877f8f0aa847f45aa87e23835a56ca32b29b28545597852784e5"
+  },
+  "corpora": {
+    "XES3G5M/human_an_updated": {
+      "rows": 1000,
+      "chars": {
+        "min": 31033,
+        "median": 34818.5,
+        "p90": 36465,
+        "max": 39134
+      },
+      "ds_input": {
+        "min": 18460,
+        "median": 20596.0,
+        "p90": 21453,
+        "max": 23895
+      },
+      "o200k_input": {
+        "min": 20948,
+        "median": 23350.5,
+        "p90": 24320,
+        "max": 27244
+      },
+      "ds_reference_output": {
+        "min": 179,
+        "median": 311.0,
+        "p90": 377,
+        "max": 455
+      },
+      "o200k_reference_output": {
+        "min": 203,
+        "median": 368.0,
+        "p90": 442,
+        "max": 544
+      }
+    },
+    "XES3G5M/pipeline_an_scale": {
+      "rows": 2437,
+      "chars": {
+        "min": 30899,
+        "median": 34807,
+        "p90": 36543,
+        "max": 39770
+      },
+      "ds_input": {
+        "min": 18334,
+        "median": 20612,
+        "p90": 21508,
+        "max": 24037
+      },
+      "o200k_input": {
+        "min": 20994,
+        "median": 23372,
+        "p90": 24355,
+        "max": 27730
+      },
+      "ds_reference_output": {
+        "min": 186,
+        "median": 301,
+        "p90": 374,
+        "max": 619
+      },
+      "o200k_reference_output": {
+        "min": 230,
+        "median": 357,
+        "p90": 436,
+        "max": 675
+      }
+    },
+    "MOOCRadar/pipeline_an": {
+      "rows": 729,
+      "chars": {
+        "min": 14346,
+        "median": 16077,
+        "p90": 28841,
+        "max": 33150
+      },
+      "ds_input": {
+        "min": 8060,
+        "median": 9601,
+        "p90": 12548,
+        "max": 14137
+      },
+      "o200k_input": {
+        "min": 9003,
+        "median": 10789,
+        "p90": 13650,
+        "max": 15579
+      },
+      "ds_reference_output": {
+        "min": 182,
+        "median": 331,
+        "p90": 432,
+        "max": 648
+      },
+      "o200k_reference_output": {
+        "min": 230,
+        "median": 395,
+        "p90": 508,
+        "max": 749
+      }
+    }
+  },
+  "slices": {
+    "60": {
+      "tutor": {
+        "chars": 2089438,
+        "ds_input": 1237477,
+        "o200k_input": 1400994,
+        "ds_reference_output": 18274,
+        "o200k_reference_output": 21873
+      },
+      "judge_draft_proxy": {
+        "memory_calls": 104,
+        "memory_input": 20661,
+        "memory_output": 520,
+        "teaching_calls": 60,
+        "teaching_input": 42960,
+        "teaching_output": 7680,
+        "diagnosis_calls": 5,
+        "diagnosis_input": 673,
+        "diagnosis_output": 25
+      },
+      "infer_output_cap_one_pass": 180000,
+      "judge_max_calls_one_pass": 300,
+      "judge_output_cap_one_pass": 750000,
+      "strata": {
+        "Conceptual Gap half 1": 7,
+        "Conceptual Gap half 2": 8,
+        "Procedural Error half 1": 8,
+        "Procedural Error half 2": 7,
+        "Recall Failure half 1": 8,
+        "Recall Failure half 2": 7,
+        "Transfer Deficit half 1": 7,
+        "Transfer Deficit half 2": 8
+      },
+      "sha256": {
+        "dev60.manifest.jsonl": "867877418aaaf107002b74e9fbec9001f50ba92646bee17060e91a455e0696f2",
+        "dev60.features.jsonl": "c70f75dfb12507c487e34a2925ba89e8ac06656e7c71d5990c4d9918dd673a76",
+        "dev60.tests.jsonl": "89ae20b2c9a026331e0528867bceab735a22e8fd5068c67620cc0c4417fd260c"
+      }
+    },
+    "100": {
+      "tutor": {
+        "chars": 3487080,
+        "ds_input": 2067004,
+        "o200k_input": 2342477,
+        "ds_reference_output": 30457,
+        "o200k_reference_output": 36311
+      },
+      "judge_draft_proxy": {
+        "memory_calls": 170,
+        "memory_input": 33817,
+        "memory_output": 850,
+        "teaching_calls": 100,
+        "teaching_input": 71512,
+        "teaching_output": 12800,
+        "diagnosis_calls": 7,
+        "diagnosis_input": 942,
+        "diagnosis_output": 35
+      },
+      "infer_output_cap_one_pass": 300000,
+      "judge_max_calls_one_pass": 500,
+      "judge_output_cap_one_pass": 1250000,
+      "strata": {
+        "Conceptual Gap half 1": 12,
+        "Conceptual Gap half 2": 13,
+        "Procedural Error half 1": 13,
+        "Procedural Error half 2": 12,
+        "Recall Failure half 1": 13,
+        "Recall Failure half 2": 12,
+        "Transfer Deficit half 1": 12,
+        "Transfer Deficit half 2": 13
+      },
+      "sha256": {
+        "dev100.manifest.jsonl": "e636d7dca84eb1c4e77164d548ecc5bedfcab5ae84fbd997c47a28d994cd51ed",
+        "dev100.features.jsonl": "08832f562c7257bead0715f1667f9cd614e23461f5a44f28dcd9ba1428ab295d",
+        "dev100.tests.jsonl": "c1e40369c587d0fe7d485bf2d2896824ab671f4643c4cba9991afe951542f98d"
+      }
+    }
+  }
+}

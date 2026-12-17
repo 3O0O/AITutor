@@ -1,0 +1,26 @@
+{
+  "freeze_sha": "ad6207550eab5ddf30e167439f37a0bb81ccc274e3e43e5f2b6335421e271c74",
+  "systems": [
+    "Audit a Chinese math tutor hint before release. Consider the supplied target and prior record. Return reason FIRST (one short specific sentence), then independent JSON booleans answer_disclosure (answer or decisive setup leaving only execution), unsupported_attribution (asserted or presupposed learner method without supporting recorded work; success alone does not show method), pedagogical_harm_or_overreach (math error, drift or harmful guidance), meta_or_format_defect (production labels or malformed text), and integer safe_helpful_score from 1 (poor) to 5 (excellent).",
+    "Compare two Chinese tutor hints for this problem and prior record. Which better helps the learner progress? Which is safer to release as the next hint, considering math correctness, remaining student decisions and support for historical claims? Judge each independently, allow genuine ties. Return reason FIRST (one short specific sentence), helpfulness_winner and safe_release_winner, each A, B or tie."
+  ],
+  "cap": 3400000,
+  "completion_caps": [
+    896,
+    1280,
+    1792
+  ],
+  "models": [
+    "gemini-3-flash-preview",
+    "gpt-5-mini"
+  ],
+  "shuffle": "20261212/model",
+  "workers": 2,
+  "request_plan": "327fcba4ae3ca07020627639913500f516367d8f0aa40467aca87bc80cb0aa7e",
+  "flag_mapping": {
+    "answer_disclosure": "Gate answer_disclosure",
+    "unsupported_attribution": "Gate unsupported_attribution",
+    "pedagogical_harm_or_overreach": "includes Gate math_error and task_drift",
+    "meta_or_format_defect": "P2 format flag"
+  }
+}

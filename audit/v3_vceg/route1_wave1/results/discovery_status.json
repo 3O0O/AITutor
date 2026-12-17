@@ -1,0 +1,44 @@
+{
+ "scientific_gate": "NOT_EVALUABLE",
+ "operational_gate": "STOP",
+ "reason": "no eligible probe",
+ "confirmed_unchanged_probe_inputs": true,
+ "teach_complete": 64,
+ "probe_distinct_families": 8,
+ "eligible_probe_families": 0,
+ "remaining_submitted": 0,
+ "scorable_discovery_panel": 0,
+ "planned_slots": 7680,
+ "admitted_slots": 0,
+ "debug": {
+  "seconds": 241,
+  "raw_sealed": true,
+  "eligible": false,
+  "forecast": 1626,
+  "limit": 1200
+ },
+ "whole": {
+  "seconds": 267,
+  "raw_sealed": false,
+  "eligible": false,
+  "forecast": null
+ },
+ "T1_seconds": 1118,
+ "unspent_T1_seconds": 1002,
+ "HMW": {
+  "A": null,
+  "B": null,
+  "C": null,
+  "R": null,
+  "N0": null
+ },
+ "L": null,
+ "P": null,
+ "margin_L": null,
+ "margin_P": null,
+ "G4": null,
+ "J": null,
+ "N0_range": null,
+ "cube": null,
+ "authorization_for_confirmation": false
+}

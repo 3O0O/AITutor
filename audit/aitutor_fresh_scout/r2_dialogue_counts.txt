@@ -1,0 +1,410 @@
+quant 54 subskills 27
+pair agrees subskill 27
+pair agrees skill 27
+pair agrees difficulty 27
+pair agrees format 27
+verbal 54 subskills 6
+pair agrees subskill 27
+pair agrees skill 27
+pair agrees difficulty 27
+pair agrees format 27
+gre_quant
+cue summary n/sessions/studentmsg/try3/postfail/next/nextwrong [2537, 1007, 1157, 787, '-', 2116, 849]
+cue yes/no [232, 203, 219, 59, '-', 192, 76] [2305, 965, 938, 728, '-', 1924, 773]
+postcue yes/no [121, 117, 54, 45, '-', 108, 50] [2416, 991, 1103, 742, '-', 2008, 799]
+postmsg yes/no [2201, 885, 997, 670, '-', 1827, 725] [336, 156, 160, 117, '-', 289, 124]
+pre-cue if chat= 0 yes/no [13, 13, 0, 3, '-', 10, 5] [1367, 723, 0, 425, '-', 1147, 466]
+pre-cue if chat= 1 yes/no [219, 193, 219, 56, '-', 182, 71] [938, 638, 938, 303, '-', 777, 307]
+Total answered concepts 5297 recovered 2622 with tutor 2591 with student 1190
+next actual heldout event, self-key only all 2191 879 no student msg before next 1407 647
+within arm x next difficulty x previous difficulty x pre bin cue (115, 185, -0.0086) (82, 106, 0.0582)
+within arm x next difficulty x previous difficulty x pre bin postcue (72, 103, 0.0345) (48, 59, -0.0365)
+within arm x next difficulty x previous difficulty x pre bin chat (249, 725, -0.0035) (196, 410, 0.0496)
+within arm x next difficulty x previous difficulty x pre bin chat2 (179, 420, -0.0101) (131, 239, 0.0459)
+within arm x next difficulty x previous difficulty x pre bin aionly1 (237, 664, -0.0407) (197, 391, -0.089)
+within arm x next difficulty x previous difficulty x pre bin studentq (157, 278, -0.0114) (101, 140, 0.0458)
+within arm x next difficulty x previous difficulty x pre bin qword (112, 180, -0.0479) (76, 108, -0.0094)
+within arm x next difficulty x previous difficulty x pre bin math (222, 603, -0.0071) (166, 337, 0.0554)
+within arm x next difficulty x previous difficulty x pre bin tutq (107, 189, 0.0081) (67, 103, 0.0358)
+within arm x next difficulty x previous difficulty x pre bin textsuf (219, 540, -0.0288) (161, 293, 0.0156)
+within arm x next difficulty x previous difficulty x pre bin try3 (224, 609, 0.1011) (178, 370, 0.0827)
+within arm x next difficulty x previous difficulty x pre bin firstwrong (207, 580, 0.0111) (169, 356, 0.0722)
+next actual heldout event, self-key only wrong with student message 987 392 no student msg before next 590 276
+next actual heldout event, self-key only no student message 1204 487 no student msg before next 817 371
+events [('ai_tutor_message', 69802), ('student_message', 33989), ('practice_answer_submitted', 31164), ('practice_problem_shown', 27012), ('practice_problem_created_during_tutoring', 16282), ('practice_problem_skipped', 828)]
+format [('MCQ', 21373), ('SPR', 9115), ('na', 452), ('MS', 175), ('open', 29), ('SE', 20)]
+answers [(('True', '1'), 14739), (('False', '1'), 7028), (('True', '2'), 3425), (('False', '2'), 2545), (('True', '3'), 1163), (('False', '3'), 991), (('True', '4'), 546), (('False', '4'), 266), (('False', '5'), 107), (('True', '5'), 83), (('False', '6'), 59), (('False', '7'), 29), (('True', '6'), 19), (('False', '8'), 17), (('True', '7'), 15), (('False', '9'), 12)]
+post [(('1', 'False'), 20551), (('0', 'False'), 9739), (('0', 'True'), 463)]
+evidence size [(2, 1559), (1, 1473), (3, 1299), (4, 788), (5, 301), (6, 88), (7, 22), (8, 4), (9, 4), (12, 2), (11, 1), (10, 1), (20, 1), (0, 1)]
+evidence match [((False, True), 13960)]
+answered concepts [(2, 1495), (1, 1394), (3, 1240), (4, 755), (5, 292), (6, 85), (7, 22), (8, 4), (9, 4), (12, 2), (11, 1), (10, 1), (20, 1), (0, 1)]
+wrong recovery [((False, True, False, False), 1814), ((True, True, False, True), 1406), ((True, True, True, True), 1185), ((True, False, True, True), 558), ((True, False, False, False), 189), ((True, False, False, True), 107), ((True, True, False, False), 26), ((True, False, True, False), 7), ((True, True, True, False), 5)]
+pre flags [(('0', 'False', 1), 11628), (('0', 'True', 1), 680), (('1', 'False', 1), 594), (('0', 'False', 2), 411), (('0', 'True', 2), 33), (('1', 'False', 2), 20), (('0', 'False', 3), 12), (('0', 'True', 3), 3)]
+cue summary n/sessions/studentmsg/try3/postfail/next/nextwrong [499, 330, 219, 134, 125, 422, 126]
+cue yes/no [40, 36, 39, 10, 7, 33, 8] [459, 314, 180, 124, 118, 389, 118]
+postcue yes/no [15, 13, 5, 3, 5, 14, 6] [484, 324, 214, 131, 120, 408, 120]
+postmsg yes/no [444, 299, 202, 112, 108, 374, 105] [55, 37, 17, 22, 17, 48, 21]
+pre-cue if chat= 0 yes/no [1, 1, 0, 0, 0, 0, 0] [279, 213, 0, 77, 77, 239, 71]
+pre-cue if chat= 1 yes/no [39, 35, 39, 10, 7, 33, 8] [180, 152, 180, 47, 41, 150, 47]
+schema: nrows, sessions, postfail, postfail - peer, mean pretest
+overall one [1290, 550, 0.2062, -0.0755, 18.24]
+wrong [716, 412, 0.2235, -0.0628, 18.24]
+recovered [513, 335, 0.2456, -0.0404, 18.09]
+firstwrong [336, 240, 0.247, -0.0446, 17.83]
+unresolved [203, 158, 0.1675, -0.1193, 18.64]
+allok [993, 480, 0.2105, -0.0696, 18.08]
+recovered chat 0/1 [288, 219, 0.2674, -0.016, 18.04] [225, 179, 0.2178, -0.0716, 18.15]
+recovered chat2 0/1 [415, 296, 0.2482, -0.0373, 18.14] [98, 83, 0.2347, -0.0535, 17.87]
+recovered tutor 0/1 [3, 3, 0.3333, 0.008, 23.33] [510, 333, 0.2451, -0.0407, 18.06]
+recovered tutor2 0/1 [215, 184, 0.2372, -0.0428, 18.14] [298, 223, 0.2517, -0.0387, 18.05]
+recovered textsuf 0/1 [397, 278, 0.2418, -0.0444, 17.85] [116, 103, 0.2586, -0.0269, 18.91]
+recovered next 0/1 [79, 73, 0.2658, -0.0275, 16.23] [434, 294, 0.2419, -0.0428, 18.43]
+recovered allok 0/1 [94, 85, 0.2447, -0.0432, 19.03] [419, 294, 0.2458, -0.0398, 17.88]
+recovered chatbefore 0/1 [353, 246, 0.2436, -0.0446, 17.88] [160, 135, 0.25, -0.0312, 18.56]
+recovered studentq 0/1 [461, 311, 0.243, -0.0408, 18.06] [52, 48, 0.2692, -0.0374, 18.35]
+recovered first 0/1 [267, 211, 0.221, -0.0567, 18.74] [246, 184, 0.2724, -0.0228, 17.38]
+recovered then new 0 [303, 233, 0.2178, -0.0606, 18.63] no prior student chat [196, 164, 0.2092, -0.0654, 18.72]
+recovered then new 1 [131, 110, 0.2977, -0.0016, 17.96] no prior student chat [97, 87, 0.2887, -0.0011, 18.18]
+multi candidate sessions 359 items 1099 rand 0.2145 {'y': 0.4345, 'qdiff': 0.2082, 'peer': 0.2479, 'errrate': 0.2399, 'chatn': 0.2044, 'tcharn': 0.2065, 'attempt': 0.2325, 'signednext': 0.2324, 'wrong': 0.2343, 'recovered': 0.2294, 'ptime': 0.2423}
+pairs one 1322 sessions with pairs 359
+A>B: pairs,sess,discordant,raw_err_diff,item_adj_diff_session_mean,95half
+chat (486, 187, 141, -0.0267, -0.0324, 0.0711) same qdiff (140, 97, 36, 0.0857, 0.077, 0.0923)
+tutor2 (506, 198, 140, 0.004, 0.0086, 0.0668) same qdiff (150, 107, 40, 0.0933, 0.0849, 0.0898)
+chatn (572, 203, 152, -0.028, -0.0326, 0.0646) same qdiff (166, 110, 39, 0.0663, 0.0753, 0.0808)
+attempt (720, 254, 207, 0.0208, 0.0116, 0.0576) same qdiff (202, 131, 49, 0.0842, 0.0644, 0.0752)
+charn (612, 208, 157, -0.0212, -0.0297, 0.0623) same qdiff (175, 116, 39, 0.0629, 0.0716, 0.0774)
+tcharn (944, 293, 265, -0.0074, -0.0105, 0.0511) same qdiff (258, 166, 62, 0.062, 0.0626, 0.0649)
+chatratio (944, 293, 265, 0.0222, 0.0281, 0.0522) same qdiff (258, 166, 62, 0.0853, 0.0721, 0.0666)
+textsuf (360, 140, 95, -0.0417, -0.0443, 0.0792) same qdiff (107, 74, 26, 0.0374, 0.0301, 0.1017)
+studentq (157, 61, 40, 0.0127, 0.0176, 0.1192) same qdiff (50, 33, 12, 0.04, 0.056, 0.1597)
+errrate (916, 293, 256, 0.0349, 0.0248, 0.052) same qdiff (244, 158, 59, 0.0861, 0.0724, 0.0687)
+errcount (771, 271, 230, 0.0467, 0.0235, 0.0551) same qdiff (218, 145, 54, 0.0917, 0.0713, 0.0756)
+nextw (188, 86, 59, 0.0904, 0.0537, 0.1069) same qdiff (53, 42, 13, -0.0189, -0.0432, 0.1387)
+signednext (552, 211, 149, 0.0562, 0.045, 0.0604) same qdiff (161, 111, 32, 0.0124, 0.0019, 0.0753)
+hard (707, 256, 198, 0.0255, -0.0159, 0.0575) same qdiff (185, 123, 43, 0.0919, 0.0808, 0.0802)
+ptime (1320, 359, 346, 0.0273, 0.0269, 0.0416) same qdiff (371, 216, 81, 0.0189, 0.0114, 0.0556)
+wrong (529, 203, 153, 0.0435, 0.0309, 0.0661) same qdiff (139, 98, 37, 0.1367, 0.1077, 0.0916)
+recovered (541, 211, 163, 0.0499, 0.0379, 0.0661) same qdiff (148, 104, 35, 0.1419, 0.1004, 0.0775)
+allok (393, 144, 99, -0.0127, 0.0164, 0.075) same qdiff (101, 72, 19, -0.0099, -0.015, 0.0984)
+multi candidate sessions 134 items 312 rand 0.2394 {'y': 0.403, 'qdiff': 0.2699, 'peer': 0.2836, 'errrate': 0.2749, 'chatn': 0.2052, 'tcharn': 0.2164, 'attempt': 0.2525, 'signednext': 0.24, 'wrong': 0.2394, 'recovered': 0.2394, 'ptime': 0.2463}
+pairs one recovered 230 sessions with pairs 134
+A>B: pairs,sess,discordant,raw_err_diff,item_adj_diff_session_mean,95half
+chat (95, 63, 37, -0.0316, -0.0853, 0.1392) same qdiff (26, 22, 8, 0.1538, 0.1329, 0.2176)
+tutor2 (105, 72, 37, 0.0476, -0.0143, 0.1307) same qdiff (33, 29, 11, 0.2121, 0.1962, 0.2068)
+chatn (132, 80, 46, -0.0455, -0.1022, 0.1135) same qdiff (35, 30, 10, 0.0571, 0.0337, 0.1826)
+attempt (111, 72, 33, 0.027, -0.0044, 0.1268) same qdiff (30, 27, 8, 0.0667, 0.0361, 0.2118)
+charn (153, 90, 47, -0.0196, -0.0782, 0.1004) same qdiff (39, 34, 10, 0.0513, 0.0375, 0.1609)
+tcharn (230, 134, 68, -0.0348, -0.0408, 0.0797) same qdiff (67, 59, 16, 0.0299, 0.0544, 0.1236)
+chatratio (230, 134, 68, -0.0174, 0.0373, 0.0808) same qdiff (67, 59, 16, -0.0299, 0.017, 0.1255)
+textsuf (67, 46, 17, -0.0746, -0.1051, 0.1333) same qdiff (18, 17, 5, -0.0556, -0.0963, 0.2305)
+studentq (33, 24, 10, -0.0606, -0.0349, 0.2188) same qdiff (10, 10, 3, 0.1, 0.1146, 0.284)
+errrate (197, 115, 58, 0.0406, 0.0427, 0.0895) same qdiff (57, 50, 14, 0.0351, 0.028, 0.1406)
+errcount (141, 88, 54, 0.0426, 0.0065, 0.1078) same qdiff (43, 38, 13, -0.0233, -0.0035, 0.1683)
+nextw (75, 49, 29, 0.04, 0.031, 0.1587) same qdiff (20, 19, 6, -0.1, -0.109, 0.2538)
+signednext (123, 75, 42, -0.0163, -0.0182, 0.1117) same qdiff (37, 33, 10, -0.1622, -0.1295, 0.1625)
+hard (131, 81, 44, 0.0611, 0.0176, 0.1133) same qdiff (37, 32, 10, 0.1081, 0.0841, 0.184)
+ptime (230, 134, 68, 0.0087, -0.0332, 0.0785) same qdiff (67, 59, 16, 0, -0.0423, 0.1239)
+wrong (0,) same qdiff (0,)
+recovered (0,) same qdiff (0,)
+allok (71, 44, 25, -0.0704, -0.0264, 0.1507) same qdiff (23, 20, 7, -0.0435, -0.044, 0.2343)
+within post-id x exact pre score; within post-id x pre bin x AI arm (cells,overlap mass,matched pp fraction)
+cue (19, 19, -0.1316) (17, 17, -0.0882)
+postcue (6, 7, 0.3) (2, 2, -1.0)
+chat (76, 85, 0.0255) (45, 47, -0.0106)
+chat2 (48, 50, 0.072) (34, 36, 0.1528)
+aionly1 (78, 90, -0.0426) (45, 46, 0.0217)
+studentq (26, 27, 0.1148) (22, 22, -0.1061)
+qword (18, 18, 0.1167) (10, 10, 0.4)
+math (76, 81, 0.0185) (40, 41, -0.0366)
+tutq (21, 22, 0.2015) (11, 12, 0.0)
+textsuf (54, 60, 0.1) (32, 33, 0.1061)
+try3 (62, 64, 0.0141) (38, 39, -0.0128)
+nextw (49, 53, 0.1182) (35, 35, 0.0333)
+allok (47, 50, -0.0673) (26, 26, 0.1731)
+firstwrong (66, 75, 0.04) (47, 48, 0.0729)
+unresolved None None
+recovered None None
+cue summary n/sessions/studentmsg/try3/postfail/next/nextwrong [5987, 994, 2811, 1982, 2562, 5026, 2094]
+cue yes/no [602, 197, 568, 178, 269, 501, 204] [5385, 950, 2243, 1804, 2293, 4525, 1890]
+postcue yes/no [315, 112, 151, 131, 125, 282, 134] [5672, 978, 2660, 1851, 2437, 4744, 1960]
+postmsg yes/no [5114, 873, 2356, 1677, 2187, 4276, 1757] [873, 153, 455, 305, 375, 750, 337]
+pre-cue if chat= 0 yes/no [34, 12, 0, 10, 11, 25, 14] [3142, 705, 0, 1037, 1353, 2646, 1149]
+pre-cue if chat= 1 yes/no [568, 186, 568, 168, 258, 476, 190] [2243, 626, 2243, 767, 940, 1879, 741]
+schema: nrows, sessions, postfail, postfail - peer, mean pretest
+overall multi [11516, 1132, 0.4115, -0.0114, 11.55]
+wrong [7990, 1069, 0.4274, 0.0022, 11.31]
+recovered [6149, 1002, 0.4266, 0.0027, 11.27]
+firstwrong [4279, 844, 0.4548, 0.0226, 10.92]
+unresolved [1841, 550, 0.4302, 0.0006, 11.46]
+allok [8111, 1083, 0.3933, -0.0243, 11.74]
+recovered chat 0/1 [3268, 723, 0.4266, 0.0029, 11.36] [2881, 719, 0.4266, 0.0023, 11.16]
+recovered chat2 0/1 [4721, 895, 0.4175, -0.0051, 11.43] [1428, 392, 0.4566, 0.0282, 10.73]
+recovered tutor 0/1 [75, 25, 0.3867, -0.026, 11.69] [6074, 996, 0.4271, 0.003, 11.26]
+recovered tutor2 0/1 [2271, 634, 0.4126, -0.0065, 11.53] [3878, 832, 0.4348, 0.008, 11.11]
+recovered textsuf 0/1 [4285, 849, 0.4226, 0.0001, 11.41] [1864, 518, 0.4356, 0.0086, 10.94]
+recovered next 0/1 [932, 318, 0.4539, 0.0134, 10.42] [5217, 928, 0.4217, 0.0007, 11.42]
+recovered allok 0/1 [1564, 421, 0.484, 0.0417, 10.71] [4585, 923, 0.407, -0.0107, 11.46]
+recovered chatbefore 0/1 [4091, 804, 0.4251, 0.0064, 11.25] [2058, 553, 0.4295, -0.0047, 11.3]
+recovered studentq 0/1 [5248, 936, 0.4171, -0.0056, 11.35] [901, 267, 0.4817, 0.0506, 10.79]
+recovered first 0/1 [2627, 722, 0.3936, -0.0195, 11.85] [3522, 759, 0.4512, 0.0192, 10.83]
+recovered then new 0 [3038, 765, 0.394, -0.0194, 11.82] no prior student chat [1706, 519, 0.3652, -0.0377, 12.05]
+recovered then new 1 [2179, 542, 0.4603, 0.0288, 10.86] no prior student chat [1570, 427, 0.4484, 0.0232, 10.96]
+multi candidate sessions 1122 items 11506 rand 0.3614 {'y': 0.8414, 'qdiff': 0.3909, 'peer': 0.5009, 'errrate': 0.3696, 'chatn': 0.353, 'tcharn': 0.3525, 'attempt': 0.3629, 'signednext': 0.3621, 'wrong': 0.3617, 'recovered': 0.3562, 'ptime': 0.3498}
+pairs multi 54878 sessions with pairs 1122
+A>B: pairs,sess,discordant,raw_err_diff,item_adj_diff_session_mean,95half
+chat (21761, 813, 9332, -0.0116, -0.0096, 0.0229) same qdiff (5682, 745, 2388, 0.0004, 0.0113, 0.0282)
+tutor2 (23217, 849, 9894, -0.0109, -0.0093, 0.0225) same qdiff (6126, 784, 2536, -0.0003, 0.0136, 0.0266)
+chatn (27704, 866, 11886, 0.0004, -0.0109, 0.0204) same qdiff (7323, 801, 3071, 0.0061, 0.0106, 0.0252)
+attempt (32744, 983, 13884, -0.0067, -0.0067, 0.0192) same qdiff (8634, 907, 3574, -0.0035, 0.0017, 0.0234)
+charn (30165, 871, 12979, 0.0009, -0.0084, 0.0199) same qdiff (7989, 813, 3354, 0.0125, 0.0125, 0.0246)
+tcharn (45104, 1041, 19237, -0.0036, -0.0022, 0.0165) same qdiff (11837, 981, 4930, -0.0042, 0.0056, 0.0204)
+chatratio (45116, 1041, 19243, -0.0074, -0.0016, 0.0162) same qdiff (11839, 981, 4931, -0.0095, 0.0114, 0.0204)
+textsuf (18036, 670, 7735, -0.0017, -0.0064, 0.025) same qdiff (4780, 625, 2017, -0.004, -0.0014, 0.0307)
+studentq (9439, 361, 4203, -0.0058, -0.0061, 0.0364) same qdiff (2570, 338, 1096, -0.007, -0.0112, 0.0437)
+errrate (42728, 1050, 18228, 0.0024, 0.0085, 0.0168) same qdiff (11184, 985, 4654, 0.0038, 0.0254, 0.0207)
+errcount (37086, 1026, 15759, -0.0151, 0.0054, 0.0183) same qdiff (9672, 952, 3995, -0.0127, 0.0182, 0.0227)
+nextw (11421, 531, 4922, 0.0081, 0.0161, 0.0306) same qdiff (3019, 474, 1253, 0.0162, 0.0238, 0.0374)
+signednext (28718, 882, 12394, 0.0186, 0.0126, 0.0208) same qdiff (7540, 814, 3136, 0.0072, 0.013, 0.025)
+hard (27207, 938, 11465, 0.0392, -0.0077, 0.0207) same qdiff (7140, 850, 2937, 0.0181, -0.0169, 0.0259)
+ptime (54619, 1113, 23011, 0.0007, -0.0005, 0.0123) same qdiff (14349, 1065, 5915, -0.0023, -0.0083, 0.0168)
+wrong (17794, 706, 7324, -0.0188, -0.0025, 0.0257) same qdiff (4613, 635, 1855, -0.0137, 0.0102, 0.0307)
+recovered (22717, 853, 9634, -0.0282, -0.0098, 0.0226) same qdiff (6011, 777, 2494, -0.0156, 0.0011, 0.0269)
+allok (19927, 689, 8589, -0.0301, -0.0111, 0.0251) same qdiff (5158, 636, 2177, -0.0223, -0.0067, 0.0311)
+multi candidate sessions 909 items 6056 rand 0.3758 {'y': 0.7822, 'qdiff': 0.4077, 'peer': 0.4994, 'errrate': 0.3928, 'chatn': 0.3617, 'tcharn': 0.3639, 'attempt': 0.3868, 'signednext': 0.383, 'wrong': 0.3758, 'recovered': 0.3758, 'ptime': 0.385}
+pairs multi recovered 18223 sessions with pairs 909
+A>B: pairs,sess,discordant,raw_err_diff,item_adj_diff_session_mean,95half
+chat (7525, 440, 3332, -0.0229, -0.0117, 0.0344) same qdiff (1935, 371, 850, -0.0072, -0.0102, 0.0488)
+tutor2 (7938, 464, 3512, 0.0015, 0.0071, 0.0338) same qdiff (2031, 394, 856, 0.0187, 0.0189, 0.0441)
+chatn (10356, 527, 4593, -0.0061, -0.0171, 0.0307) same qdiff (2681, 449, 1171, -0.0063, -0.0158, 0.0433)
+attempt (9364, 455, 4091, 0.0462, 0.0241, 0.0339) same qdiff (2469, 401, 1050, 0.0429, 0.0356, 0.0431)
+charn (11744, 571, 5226, -0.0061, -0.0236, 0.0299) same qdiff (3046, 481, 1339, 0.0049, -0.0215, 0.0414)
+tcharn (18153, 730, 7952, 0.0034, -0.0016, 0.0247) same qdiff (4755, 629, 2019, -0.0027, -0.0061, 0.0331)
+chatratio (18165, 730, 7958, 0.0127, 0.0109, 0.0248) same qdiff (4757, 629, 2020, 0.0046, 0.0204, 0.0327)
+textsuf (6214, 365, 2701, -0.0169, -0.01, 0.037) same qdiff (1647, 315, 727, -0.02, -0.0204, 0.0531)
+studentq (3488, 201, 1622, -0.0103, -0.0121, 0.0563) same qdiff (905, 170, 403, -0.0011, -0.0336, 0.0761)
+errrate (15858, 679, 6990, 0.0319, 0.0279, 0.026) same qdiff (4157, 585, 1784, 0.0202, 0.033, 0.0338)
+errcount (12721, 577, 5597, -0.0095, 0.0057, 0.0298) same qdiff (3338, 498, 1420, -0.0186, 0.0025, 0.0383)
+nextw (6041, 379, 2650, 0.042, 0.0387, 0.0382) same qdiff (1580, 324, 660, 0.0456, 0.0443, 0.0499)
+signednext (10189, 526, 4504, 0.0375, 0.0247, 0.0316) same qdiff (2659, 454, 1123, 0.032, 0.0408, 0.0421)
+hard (8835, 485, 3842, 0.026, -0.0151, 0.0329) same qdiff (2303, 408, 974, 0.0061, -0.0364, 0.0441)
+ptime (18167, 731, 7957, 0.0041, 0.0059, 0.0207) same qdiff (4759, 629, 2023, 0.012, -0.0047, 0.0309)
+wrong (0,) same qdiff (0,)
+recovered (0,) same qdiff (0,)
+allok (6850, 342, 3094, -0.0657, -0.0348, 0.0401) same qdiff (1768, 300, 791, -0.0673, -0.0209, 0.052)
+within post-id x exact pre score; within post-id x pre bin x AI arm (cells,overlap mass,matched pp fraction)
+cue (357, 582, 0.0218) (405, 515, 0.0337)
+postcue (187, 306, 0.0254) (195, 260, 0.0248)
+chat (727, 2167, 0.0046) (1080, 1676, 0.006)
+chat2 (605, 1344, 0.0298) (791, 1089, 0.0515)
+aionly1 (706, 1808, -0.0236) (998, 1453, -0.0075)
+studentq (494, 860, 0.048) (632, 777, 0.0646)
+qword (378, 557, 0.0337) (446, 512, 0.0437)
+math (706, 1817, 0.0122) (959, 1420, 0.0108)
+tutq (379, 538, -0.0402) (358, 437, -0.0007)
+textsuf (665, 1688, 0.0133) (940, 1391, 0.0053)
+try3 (678, 1803, 0.0357) (980, 1437, 0.0488)
+nextw (653, 1709, 0.0294) (895, 1304, 0.0477)
+allok (614, 1452, -0.0352) (809, 1171, -0.0447)
+firstwrong (732, 2059, 0.0262) (1050, 1585, 0.0367)
+unresolved None None
+recovered None None
+gre_verbal
+cue summary n/sessions/studentmsg/try3/postfail/next/nextwrong [2148, 864, 717, 687, '-', 1951, 681]
+cue yes/no [43, 41, 41, 10, '-', 39, 16] [2105, 858, 676, 677, '-', 1912, 665]
+postcue yes/no [4, 4, 3, 1, '-', 3, 1] [2144, 864, 714, 686, '-', 1948, 680]
+postmsg yes/no [1798, 745, 600, 540, '-', 1622, 562] [350, 167, 117, 147, '-', 329, 119]
+pre-cue if chat= 0 yes/no [2, 2, 0, 1, '-', 2, 0] [1429, 703, 0, 461, '-', 1292, 461]
+pre-cue if chat= 1 yes/no [41, 39, 41, 9, '-', 37, 16] [676, 476, 676, 216, '-', 620, 204]
+Total answered concepts 3698 recovered 2212 with tutor 2159 with student 752
+next actual heldout event, self-key only all 2008 708 no student msg before next 1464 537
+within arm x next difficulty x previous difficulty x pre bin cue (33, 37, 0.06) (26, 28, 0.0543)
+within arm x next difficulty x previous difficulty x pre bin postcue (3, 3, 0.0878) (1, 1, 0.8)
+within arm x next difficulty x previous difficulty x pre bin chat (187, 581, -0.0266) (167, 375, 0.0133)
+within arm x next difficulty x previous difficulty x pre bin chat2 (113, 198, -0.0191) (86, 130, 0.013)
+within arm x next difficulty x previous difficulty x pre bin aionly1 (199, 698, -0.0254) (176, 475, -0.0368)
+within arm x next difficulty x previous difficulty x pre bin studentq (117, 195, -0.0078) (94, 125, 0.0282)
+within arm x next difficulty x previous difficulty x pre bin qword (105, 155, -0.0708) (84, 111, -0.0887)
+within arm x next difficulty x previous difficulty x pre bin math (23, 25, -0.1186) (17, 17, -0.1381)
+within arm x next difficulty x previous difficulty x pre bin tutq (55, 131, 0.0502) (51, 90, 0.1059)
+within arm x next difficulty x previous difficulty x pre bin textsuf (165, 443, -0.0371) (148, 289, -0.0119)
+within arm x next difficulty x previous difficulty x pre bin try3 (188, 561, 0.1035) (160, 395, 0.0922)
+within arm x next difficulty x previous difficulty x pre bin firstwrong (147, 451, 0.038) (127, 326, 0.0488)
+next actual heldout event, self-key only wrong with student message 689 233 no student msg before next 456 173
+next actual heldout event, self-key only no student message 1319 475 no student msg before next 1008 364
+events [('ai_tutor_message', 54616), ('practice_answer_submitted', 33392), ('practice_problem_shown', 27198), ('practice_problem_created_during_tutoring', 18855), ('student_message', 18657), ('practice_problem_skipped', 635)]
+format [('MCQ', 29590), ('SE', 2701), ('MS', 553), ('open', 404), ('na', 98), ('SPR', 45), ('Sentence Equivalence', 1)]
+answers [(('True', '1'), 16910), (('False', '1'), 6782), (('True', '2'), 3589), (('False', '2'), 2603), (('True', '3'), 1251), (('False', '3'), 1039), (('True', '4'), 608), (('False', '4'), 298), (('True', '5'), 127), (('False', '5'), 96), (('False', '6'), 31), (('True', '6'), 19), (('False', '7'), 14), (('False', '8'), 8), (('False', '9'), 6), (('False', '10'), 6)]
+post [(('1', 'False'), 15442), (('0', 'False'), 11409), (('0', 'True'), 149)]
+evidence size [(4, 701), (3, 669), (5, 646), (2, 573), (6, 468), (1, 355), (7, 188), (8, 40), (9, 32), (10, 31), (11, 21), (12, 14), (0, 9), (13, 6), (14, 3)]
+evidence match [((True, False), 15101), ((False, False), 2)]
+answered concepts [(4, 687), (3, 659), (5, 642), (2, 556), (6, 465), (1, 347), (7, 186), (8, 40), (9, 32), (10, 31), (11, 21), (12, 14), (0, 9), (13, 6), (14, 3)]
+wrong recovery [((True, True, False, True), 1410), ((False, True, False, False), 1148), ((True, True, True, True), 749), ((True, False, True, True), 205), ((True, False, False, False), 70), ((True, False, False, True), 58), ((True, True, False, False), 50), ((True, False, True, False), 5), ((True, True, True, False), 3)]
+pre flags [(('0', 'False', 1), 13061), (('0', 'False', 2), 963), (('1', 'False', 1), 428), (('0', 'True', 1), 251), (('0', 'True', 2), 162), (('0', 'False', 3), 40), (('0', 'True', 3), 9), (('1', 'False', 2), 7)]
+cue summary n/sessions/studentmsg/try3/postfail/next/nextwrong [115, 102, 37, 34, 47, 102, 24]
+cue yes/no [2, 2, 2, 0, 0, 2, 0] [113, 100, 35, 34, 47, 100, 24]
+postcue yes/no [0, 0, 0, 0, 0, 0, 0] [115, 102, 37, 34, 47, 102, 24]
+postmsg yes/no [97, 85, 33, 28, 40, 86, 21] [18, 17, 4, 6, 7, 16, 3]
+pre-cue if chat= 0 yes/no [0, 0, 0, 0, 0, 0, 0] [78, 70, 0, 21, 32, 66, 17]
+pre-cue if chat= 1 yes/no [2, 2, 2, 0, 0, 2, 0] [35, 33, 35, 13, 15, 34, 7]
+schema: nrows, sessions, postfail, postfail - peer, mean pretest
+overall one [312, 234, 0.2885, -0.0579, 18.75]
+wrong [137, 120, 0.365, 0.0096, 18.56]
+recovered [115, 102, 0.4087, 0.0503, 18.5]
+firstwrong [50, 47, 0.34, -0.0018, 18.96]
+unresolved [22, 21, 0.1364, -0.2033, 18.91]
+allok [274, 212, 0.2956, -0.0473, 18.62]
+recovered chat 0/1 [78, 70, 0.4103, 0.0525, 17.91] [37, 35, 0.4054, 0.0455, 19.73]
+recovered chat2 0/1 [107, 96, 0.4019, 0.0426, 18.37] [8, 8, 0.5, 0.1535, 20.12]
+recovered tutor 0/1 [2, 2, 0.5, 0.1155, 14.5] [113, 100, 0.4071, 0.0491, 18.57]
+recovered tutor2 0/1 [58, 55, 0.431, 0.0693, 17.93] [57, 53, 0.386, 0.031, 19.07]
+recovered textsuf 0/1 [91, 79, 0.4286, 0.055, 18.11] [24, 24, 0.3333, 0.0322, 19.96]
+recovered next 0/1 [12, 12, 0.5, 0.187, 15.5] [103, 92, 0.3981, 0.0344, 18.84]
+recovered allok 0/1 [16, 15, 0.375, -0.0395, 20.75] [99, 92, 0.4141, 0.0648, 18.13]
+recovered chatbefore 0/1 [100, 89, 0.4, 0.0435, 18.77] [15, 15, 0.4667, 0.0958, 16.67]
+recovered studentq 0/1 [110, 97, 0.4273, 0.063, 18.42] [5, 5, 0, -0.2296, 20.2]
+recovered first 0/1 [66, 61, 0.4545, 0.0828, 18.06] [49, 46, 0.3469, 0.0065, 19.08]
+recovered then new 0 [78, 71, 0.3846, 0.0266, 18.92] no prior student chat [69, 62, 0.3768, 0.0148, 18.87]
+recovered then new 1 [25, 24, 0.44, 0.0587, 18.6] no prior student chat [19, 18, 0.4737, 0.0943, 17.89]
+multi candidate sessions 60 items 138 rand 0.2033 {'y': 0.4, 'qdiff': 0.2833, 'peer': 0.3167, 'errrate': 0.2, 'chatn': 0.1944, 'tcharn': 0.2083, 'attempt': 0.2028, 'signednext': 0.1917, 'wrong': 0.2056, 'recovered': 0.2167, 'ptime': 0.2}
+pairs one 100 sessions with pairs 60
+A>B: pairs,sess,discordant,raw_err_diff,item_adj_diff_session_mean,95half
+chat (26, 17, 9, -0.1154, -0.1649, 0.2062) same qdiff (3, 3, 1, -0.3333, -0.3661, 0.6479)
+tutor2 (31, 20, 11, -0.1613, -0.1885, 0.1961) same qdiff (4, 4, 1, -0.25, -0.2672, 0.4975)
+chatn (28, 18, 10, -0.0714, -0.1277, 0.2076) same qdiff (4, 4, 2, 0, -0.0564, 0.7606)
+attempt (42, 27, 18, 0.0476, 0.0046, 0.2272) same qdiff (11, 11, 5, -0.0909, -0.048, 0.4027)
+charn (30, 18, 11, -0.0333, -0.1204, 0.2104) same qdiff (4, 4, 2, 0, -0.0564, 0.7606)
+tcharn (56, 33, 23, 0.0179, -0.0075, 0.1873) same qdiff (12, 12, 6, 0, 0.0288, 0.3972)
+chatratio (56, 33, 23, 0.0893, 0.0108, 0.1901) same qdiff (12, 12, 6, -0.1667, -0.1167, 0.3915)
+textsuf (19, 13, 5, -0.1579, -0.1529, 0.2222) same qdiff (0,)
+studentq (3, 2, 0, 0, 0.0054, 0.3945) same qdiff (0,)
+errrate (55, 33, 22, 0.0727, 0.0067, 0.1882) same qdiff (11, 11, 6, 0, 0.0659, 0.4336)
+errcount (49, 30, 21, 0.0612, -0.0176, 0.2028) same qdiff (10, 10, 5, -0.1, -0.0557, 0.4449)
+nextw (9, 6, 2, -0.2222, -0.0442, 0.1741) same qdiff (0,)
+signednext (27, 18, 8, -0.0741, 0.0758, 0.1651) same qdiff (3, 3, 1, 0.3333, 0.3725, 0.4906)
+hard (47, 36, 13, 0.1064, 0.0578, 0.1408) same qdiff (9, 9, 3, -0.1111, -0.0847, 0.4587)
+ptime (100, 60, 35, 0.03, -0.0091, 0.112) same qdiff (19, 19, 7, 0.0526, 0.0213, 0.283)
+wrong (36, 25, 14, 0.1111, 0.0339, 0.2301) same qdiff (9, 9, 5, -0.1111, -0.0392, 0.4961)
+recovered (30, 21, 16, 0.2, 0.0572, 0.2804) same qdiff (9, 9, 5, -0.1111, -0.0392, 0.4961)
+allok (23, 14, 7, 0.2174, 0.1373, 0.1943) same qdiff (0,)
+multi candidate sessions 10 items 23 rand 0.35 {'y': 0.6, 'qdiff': 0.5, 'peer': 0.5, 'errrate': 0.3, 'chatn': 0.2833, 'tcharn': 0.3, 'attempt': 0.3167, 'signednext': 0.2167, 'wrong': 0.35, 'recovered': 0.35, 'ptime': 0.4}
+pairs one recovered 16 sessions with pairs 10
+A>B: pairs,sess,discordant,raw_err_diff,item_adj_diff_session_mean,95half
+chat (3, 3, 2, -0.6667, -0.405, 0.2033) same qdiff (0,)
+tutor2 (8, 6, 4, -0.5, -0.3637, 0.3209) same qdiff (1, 1, 0, 0, 0.0296, '-')
+chatn (5, 4, 3, -0.2, -0.1779, 0.4677) same qdiff (1, 1, 1, 1, 0.8728, '-')
+attempt (7, 3, 2, -0.2857, -0.279, 0.526) same qdiff (2, 2, 0, 0, -0.0875, 0.2294)
+charn (6, 4, 4, 0, -0.1583, 0.5045) same qdiff (1, 1, 1, 1, 0.8728, '-')
+tcharn (16, 10, 7, -0.1875, -0.1462, 0.2529) same qdiff (3, 3, 1, 0.3333, 0.2326, 0.6413)
+chatratio (16, 10, 7, -0.0625, 0.0386, 0.2872) same qdiff (3, 3, 1, -0.3333, -0.3493, 0.5299)
+textsuf (1, 1, 1, -1, -0.4797, '-') same qdiff (0,)
+studentq (0,) same qdiff (0,)
+errrate (15, 9, 7, -0.0667, -0.1197, 0.3198) same qdiff (2, 2, 1, 0.5, 0.5387, 0.6549)
+errcount (12, 8, 6, -0.1667, -0.1947, 0.3562) same qdiff (1, 1, 0, 0, -0.2045, '-')
+nextw (5, 3, 2, -0.4, -0.2219, 0.2845) same qdiff (0,)
+signednext (7, 5, 3, -0.4286, -0.3089, 0.2391) same qdiff (0,)
+hard (9, 6, 4, 0.2222, 0.1513, 0.4217) same qdiff (2, 2, 1, -0.5, -0.4512, 0.8264)
+ptime (16, 10, 7, 0.0625, 0.0422, 0.2186) same qdiff (3, 3, 1, 0.3333, 0.3493, 0.5299)
+wrong (0,) same qdiff (0,)
+recovered (0,) same qdiff (0,)
+allok (7, 5, 5, 0.4286, 0.4151, 0.4384) same qdiff (0,)
+within post-id x exact pre score; within post-id x pre bin x AI arm (cells,overlap mass,matched pp fraction)
+cue None (2, 2, 0.0)
+postcue None None
+chat (8, 8, -0.1458) (4, 4, -0.5)
+chat2 (1, 1, 1.0) (1, 1, 0.0)
+aionly1 (12, 13, 0.2692) (6, 6, 0.0833)
+studentq (1, 1, -0.5) (1, 1, 0.0)
+qword (4, 4, -0.1667) (3, 3, -0.3333)
+math None None
+tutq None None
+textsuf (4, 4, 0.125) (3, 3, -0.3333)
+try3 (8, 8, -0.375) (6, 6, 0.0833)
+nextw (3, 3, 0.0) (3, 3, 0.6667)
+allok (3, 3, -0.2222) (3, 3, -0.3333)
+firstwrong (6, 7, -0.1429) (5, 5, 0.1)
+unresolved None None
+recovered None None
+cue summary n/sessions/studentmsg/try3/postfail/next/nextwrong [8494, 854, 2984, 2792, 4692, 7802, 2893]
+cue yes/no [143, 40, 138, 36, 64, 133, 58] [8351, 848, 2846, 2756, 4628, 7669, 2835]
+postcue yes/no [11, 4, 7, 4, 4, 7, 2] [8483, 854, 2977, 2788, 4688, 7795, 2891]
+postmsg yes/no [7063, 735, 2484, 2164, 3925, 6451, 2370] [1431, 166, 500, 628, 767, 1351, 523]
+pre-cue if chat= 0 yes/no [5, 2, 0, 1, 1, 5, 0] [5505, 693, 0, 1820, 3019, 5054, 1895]
+pre-cue if chat= 1 yes/no [138, 38, 138, 35, 63, 128, 58] [2846, 465, 2846, 936, 1609, 2615, 940]
+schema: nrows, sessions, postfail, postfail - peer, mean pretest
+overall multi [13009, 992, 0.5156, -0.0035, 10.6]
+wrong [9999, 917, 0.547, 0.0148, 10.22]
+recovered [8773, 860, 0.5516, 0.0183, 10.09]
+firstwrong [3957, 603, 0.561, 0.022, 9.91]
+unresolved [1226, 263, 0.5139, -0.0103, 11.08]
+allok [9166, 973, 0.4983, -0.0111, 10.73]
+recovered chat 0/1 [5626, 700, 0.5473, 0.0135, 9.9] [3147, 502, 0.5593, 0.027, 10.45]
+recovered chat2 0/1 [7772, 827, 0.5517, 0.018, 10.02] [1001, 193, 0.5504, 0.0212, 10.71]
+recovered tutor 0/1 [245, 40, 0.5469, 0.0102, 9.84] [8528, 854, 0.5517, 0.0186, 10.1]
+recovered tutor2 0/1 [3936, 621, 0.5432, 0.0146, 10.04] [4837, 681, 0.5584, 0.0214, 10.14]
+recovered textsuf 0/1 [6456, 752, 0.5482, 0.0136, 9.95] [2317, 395, 0.5611, 0.0316, 10.49]
+recovered next 0/1 [668, 159, 0.5434, 0.0236, 10.06] [8105, 833, 0.5523, 0.0179, 10.1]
+recovered allok 0/1 [2617, 431, 0.5774, 0.0263, 9.92] [6156, 802, 0.5406, 0.015, 10.17]
+recovered chatbefore 0/1 [6431, 745, 0.5445, 0.014, 10.05] [2342, 396, 0.5709, 0.0304, 10.23]
+recovered studentq 0/1 [7779, 819, 0.5505, 0.0171, 10.04] [994, 189, 0.5604, 0.0278, 10.56]
+recovered first 0/1 [4993, 703, 0.5432, 0.0142, 10.24] [3780, 586, 0.5627, 0.0239, 9.9]
+recovered then new 0 [5090, 726, 0.5415, 0.0144, 10.39] no prior student chat [3483, 573, 0.5415, 0.0185, 10.43]
+recovered then new 1 [3015, 479, 0.5705, 0.0239, 9.6] no prior student chat [2232, 385, 0.5757, 0.0318, 9.57]
+multi candidate sessions 985 items 13002 rand 0.4829 {'y': 0.9635, 'qdiff': 0.563, 'peer': 0.7827, 'errrate': 0.499, 'chatn': 0.4834, 'tcharn': 0.4782, 'attempt': 0.4952, 'signednext': 0.4883, 'wrong': 0.4973, 'recovered': 0.4978, 'ptime': 0.4812}
+pairs multi 67489 sessions with pairs 985
+A>B: pairs,sess,discordant,raw_err_diff,item_adj_diff_session_mean,95half
+chat (24008, 560, 11044, 0.0567, -0.0059, 0.0246) same qdiff (3772, 508, 1736, 0.0329, -0.004, 0.0354)
+tutor2 (29934, 672, 13897, 0.0551, 0.0002, 0.0229) same qdiff (4838, 612, 2266, 0.0322, 0.0106, 0.0319)
+chatn (28072, 592, 12921, 0.0445, -0.0043, 0.0234) same qdiff (4420, 537, 2049, 0.0251, -0.0017, 0.0339)
+attempt (39069, 781, 17862, 0.0592, 0.0274, 0.0208) same qdiff (6451, 724, 3008, 0.053, 0.0475, 0.0291)
+charn (31498, 602, 14451, 0.0359, -0.0051, 0.0221) same qdiff (4962, 546, 2300, 0.0161, 0.0016, 0.0317)
+tcharn (59366, 894, 27431, 0.0297, 0.0075, 0.0168) same qdiff (9751, 831, 4599, 0.0257, 0.0209, 0.024)
+chatratio (59396, 894, 27446, 0.0239, 0.0147, 0.0169) same qdiff (9753, 831, 4599, 0.0206, 0.0138, 0.0245)
+textsuf (20297, 471, 9506, 0.0496, -0.0014, 0.0271) same qdiff (3277, 424, 1519, 0.0314, 0.006, 0.0377)
+studentq (9630, 218, 4514, 0.0181, -0.0415, 0.0403) same qdiff (1488, 201, 695, 0.0249, -0.0205, 0.0537)
+errrate (57559, 904, 26683, 0.0539, 0.0177, 0.0172) same qdiff (9455, 839, 4466, 0.0419, 0.0163, 0.0242)
+errcount (50498, 884, 23389, 0.0728, 0.0227, 0.0187) same qdiff (8266, 811, 3917, 0.0526, 0.0262, 0.0255)
+nextw (20000, 470, 9301, 0.0491, 0.011, 0.028) same qdiff (3203, 423, 1506, 0.035, 0.0232, 0.0378)
+signednext (33045, 680, 15302, 0.0349, 0.0148, 0.022) same qdiff (5360, 626, 2535, 0.0278, 0.023, 0.0307)
+hard (33805, 727, 15594, 0.027, 0.0161, 0.0222) same qdiff (5608, 675, 2619, 0.0087, 0.0135, 0.0303)
+ptime (67424, 978, 31052, -0.0168, -0.0017, 0.0134) same qdiff (11281, 922, 5262, 0.0122, 0.004, 0.0199)
+wrong (17501, 482, 8213, 0.1203, 0.0498, 0.0295) same qdiff (2943, 428, 1351, 0.0785, 0.0434, 0.0399)
+recovered (21750, 546, 10224, 0.0929, 0.0456, 0.0275) same qdiff (3578, 494, 1667, 0.0713, 0.048, 0.0365)
+allok (25995, 576, 12099, -0.0586, -0.0081, 0.0247) same qdiff (3858, 521, 1840, 0.0052, 0.0193, 0.0357)
+multi candidate sessions 833 items 8746 rand 0.5232 {'y': 0.952, 'qdiff': 0.5988, 'peer': 0.7635, 'errrate': 0.5257, 'chatn': 0.5196, 'tcharn': 0.5103, 'attempt': 0.5215, 'signednext': 0.5204, 'wrong': 0.5232, 'recovered': 0.5232, 'ptime': 0.5474}
+pairs multi recovered 35171 sessions with pairs 833
+A>B: pairs,sess,discordant,raw_err_diff,item_adj_diff_session_mean,95half
+chat (12618, 342, 5791, 0.0364, -0.0139, 0.0336) same qdiff (1985, 299, 921, 0.0267, -0.007, 0.0494)
+tutor2 (16608, 442, 7661, 0.0221, -0.0176, 0.0307) same qdiff (2721, 392, 1285, 0.0209, 0.0044, 0.0431)
+chatn (15212, 381, 6942, 0.0252, -0.006, 0.0324) same qdiff (2420, 333, 1128, 0.0207, 0.0093, 0.047)
+attempt (17090, 408, 7581, 0.0113, 0.0002, 0.0301) same qdiff (2843, 364, 1331, 0.0257, 0.0357, 0.0424)
+charn (17787, 419, 8063, 0.0198, -0.0025, 0.0298) same qdiff (2841, 363, 1321, 0.0201, 0.0144, 0.0432)
+tcharn (34825, 681, 15914, -0.0076, -0.0088, 0.0221) same qdiff (5768, 606, 2746, 0.0021, 0.0062, 0.0323)
+chatratio (34855, 681, 15929, -0.0166, -0.0075, 0.0223) same qdiff (5770, 606, 2746, -0.0055, 0.0053, 0.0329)
+textsuf (10801, 287, 5052, 0.0302, -0.0046, 0.0376) same qdiff (1794, 248, 848, 0.0245, 0.0007, 0.0506)
+studentq (5466, 148, 2553, 0.021, -0.0196, 0.0534) same qdiff (828, 132, 383, 0.0592, 0.0342, 0.0714)
+errrate (32541, 664, 14941, 0.0293, 0.0029, 0.0227) same qdiff (5393, 588, 2576, 0.0274, 0.0026, 0.0332)
+errcount (27249, 595, 12453, 0.0495, 0.0141, 0.0243) same qdiff (4479, 532, 2150, 0.0393, 0.0078, 0.0354)
+nextw (13536, 372, 6315, 0.0137, -0.0102, 0.0345) same qdiff (2257, 326, 1076, 0.0284, 0.0234, 0.0462)
+signednext (17707, 464, 8169, 0.0079, -0.0013, 0.0298) same qdiff (2941, 407, 1411, 0.016, 0.0287, 0.0416)
+hard (17881, 452, 8289, 0.0077, 0.008, 0.029) same qdiff (2997, 407, 1431, -0.0103, 0.0182, 0.0415)
+ptime (35128, 685, 16046, -0.018, -0.0048, 0.0189) same qdiff (5820, 609, 2767, 0.007, 0.0121, 0.0303)
+wrong (0,) same qdiff (0,)
+recovered (0,) same qdiff (0,)
+allok (14118, 373, 6536, -0.0555, -0.0091, 0.0329) same qdiff (2157, 324, 1059, 0.0042, 0.0077, 0.0485)
+within post-id x exact pre score; within post-id x pre bin x AI arm (cells,overlap mass,matched pp fraction)
+cue (130, 138, -0.0484) (121, 128, -0.0163)
+postcue (9, 9, 0.0261) (10, 10, -0.1964)
+chat (713, 2773, 0.0155) (1221, 2332, 0.0113)
+chat2 (499, 980, 0.0166) (648, 886, -0.0077)
+aionly1 (726, 3096, -0.0132) (1218, 2424, -0.0059)
+studentq (502, 972, 0.0115) (680, 885, -0.0002)
+qword (423, 651, 0.0421) (510, 608, 0.0159)
+math (107, 114, 0.1092) (100, 103, 0.0295)
+tutq (363, 615, 0.0079) (341, 564, 0.0114)
+textsuf (665, 2195, 0.0227) (1088, 1913, 0.0075)
+try3 (720, 2655, 0.0125) (1175, 2267, 0.0191)
+nextw (692, 2561, 0.0085) (1116, 2102, 0.0017)
+allok (632, 2304, -0.0135) (1001, 1884, -0.0203)
+firstwrong (737, 3258, 0.0097) (1255, 2513, 0.0235)
+unresolved None None
+recovered None None

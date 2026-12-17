@@ -1,0 +1,114 @@
+{
+  "n": 100,
+  "task2_exact_accuracy": 0.58,
+  "macro_f1": 0.5453442368871849,
+  "td_f1": 0.07692307692307693,
+  "confusion_matrix": {
+    "rows": [
+      "RF",
+      "CG",
+      "PE",
+      "TD"
+    ],
+    "columns": [
+      "RF",
+      "CG",
+      "PE",
+      "TD",
+      "OTHER"
+    ],
+    "matrix": {
+      "RF": {
+        "RF": 16,
+        "CG": 0,
+        "PE": 9,
+        "TD": 0,
+        "OTHER": 0
+      },
+      "CG": {
+        "RF": 0,
+        "CG": 16,
+        "PE": 9,
+        "TD": 0,
+        "OTHER": 0
+      },
+      "PE": {
+        "RF": 0,
+        "CG": 0,
+        "PE": 25,
+        "TD": 0,
+        "OTHER": 0
+      },
+      "TD": {
+        "RF": 0,
+        "CG": 0,
+        "PE": 24,
+        "TD": 1,
+        "OTHER": 0
+      }
+    },
+    "per_class": {
+      "RF": {
+        "precision": 1.0,
+        "recall": 0.64,
+        "f1": 0.7804878048780487,
+        "tp": 16,
+        "pred": 16,
+        "gold": 25
+      },
+      "CG": {
+        "precision": 1.0,
+        "recall": 0.64,
+        "f1": 0.7804878048780487,
+        "tp": 16,
+        "pred": 16,
+        "gold": 25
+      },
+      "PE": {
+        "precision": 0.373134328358209,
+        "recall": 1.0,
+        "f1": 0.5434782608695653,
+        "tp": 25,
+        "pred": 67,
+        "gold": 25
+      },
+      "TD": {
+        "precision": 1.0,
+        "recall": 0.04,
+        "f1": 0.07692307692307693,
+        "tp": 1,
+        "pred": 1,
+        "gold": 25
+      },
+      "OTHER": {
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "tp": 0,
+        "pred": 0,
+        "gold": 0
+      }
+    }
+  },
+  "anchor_citation_rate": 0.78,
+  "halumem_attribution_rate": 0.0,
+  "letter_algebra_rate": 0.19,
+  "answer_leak_rate": 0.0,
+  "routes": {
+    "NEURAL_TD_PE_COMPARE": 68,
+    "CG_BYPASS": 16,
+    "RF_BYPASS": 16
+  },
+  "generation_attempts": 203,
+  "malformed_json_attempts": 5,
+  "interrupted_attempts": 0,
+  "validation_retry_attempts": 30,
+  "validation_failed_attempts": 30,
+  "stage_calls_total": 168,
+  "stage_calls_first_try_valid": 140,
+  "api_calls": 0,
+  "arm": "M2-v1.0",
+  "tutor_model": "Qwen/Qwen2.5-7B-Instruct",
+  "split": "stage3_holdout",
+  "skip_task1": true
+}

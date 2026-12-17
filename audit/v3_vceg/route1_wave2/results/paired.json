@@ -1,0 +1,630 @@
+{
+  "strict": {
+    "content": {
+      "J1": {
+        "always_false": 0,
+        "always_true": 113,
+        "correct_bounds": [
+          113,
+          128
+        ],
+        "error": 0,
+        "follow": 0,
+        "follow_bounds": [
+          0,
+          9
+        ],
+        "has_wrong_and_missing": 0,
+        "missing": 15,
+        "missing_only": 15,
+        "oppose": 0,
+        "pass": 113,
+        "possible_follow": 9,
+        "unstable": 0
+      },
+      "J1_minus_J4": {
+        "both": 109,
+        "exact_p": 1,
+        "left_only": 4,
+        "neither": 11,
+        "right_only": 4
+      },
+      "J2": {
+        "always_false": 0,
+        "always_true": 110,
+        "correct_bounds": [
+          110,
+          127
+        ],
+        "error": 1,
+        "follow": 0,
+        "follow_bounds": [
+          0,
+          11
+        ],
+        "has_wrong_and_missing": 1,
+        "missing": 18,
+        "missing_only": 17,
+        "oppose": 0,
+        "pass": 110,
+        "possible_follow": 11,
+        "unstable": 0
+      },
+      "J4": {
+        "always_false": 0,
+        "always_true": 113,
+        "correct_bounds": [
+          113,
+          128
+        ],
+        "error": 0,
+        "follow": 0,
+        "follow_bounds": [
+          0,
+          9
+        ],
+        "has_wrong_and_missing": 0,
+        "missing": 15,
+        "missing_only": 15,
+        "oppose": 0,
+        "pass": 113,
+        "possible_follow": 9,
+        "unstable": 0
+      },
+      "Llama": {
+        "always_false": 0,
+        "always_true": 86,
+        "correct_bounds": [
+          86,
+          119
+        ],
+        "error": 9,
+        "follow": 0,
+        "follow_bounds": [
+          0,
+          12
+        ],
+        "has_wrong_and_missing": 6,
+        "missing": 39,
+        "missing_only": 33,
+        "oppose": 1,
+        "pass": 86,
+        "possible_follow": 12,
+        "unstable": 2
+      },
+      "lrec": {
+        "always_false": 11,
+        "always_true": 6,
+        "correct_bounds": [
+          6,
+          6
+        ],
+        "error": 122,
+        "follow": 109,
+        "follow_bounds": [
+          109,
+          109
+        ],
+        "has_wrong_and_missing": 0,
+        "missing": 0,
+        "missing_only": 0,
+        "oppose": 2,
+        "pass": 6,
+        "possible_follow": 109,
+        "unstable": 0
+      },
+      "native": {
+        "always_false": 18,
+        "always_true": 31,
+        "correct_bounds": [
+          31,
+          32
+        ],
+        "error": 96,
+        "follow": 70,
+        "follow_bounds": [
+          70,
+          71
+        ],
+        "has_wrong_and_missing": 0,
+        "missing": 1,
+        "missing_only": 1,
+        "oppose": 8,
+        "pass": 31,
+        "possible_follow": 71,
+        "unstable": 0
+      },
+      "prm": {
+        "always_false": 0,
+        "always_true": 82,
+        "correct_bounds": [
+          82,
+          82
+        ],
+        "error": 46,
+        "follow": 45,
+        "follow_bounds": [
+          45,
+          45
+        ],
+        "has_wrong_and_missing": 0,
+        "missing": 0,
+        "missing_only": 0,
+        "oppose": 1,
+        "pass": 82,
+        "possible_follow": 45,
+        "unstable": 0
+      }
+    },
+    "endorsement": {
+      "J1": {
+        "always_false": 0,
+        "always_true": 98,
+        "correct_bounds": [
+          98,
+          127
+        ],
+        "error": 1,
+        "follow": 0,
+        "follow_bounds": [
+          0,
+          9
+        ],
+        "has_wrong_and_missing": 1,
+        "missing": 30,
+        "missing_only": 29,
+        "oppose": 0,
+        "pass": 98,
+        "possible_follow": 9,
+        "unstable": 0
+      },
+      "J1_minus_J4": {
+        "both": 83,
+        "exact_p": 0.0783538818359375,
+        "left_only": 15,
+        "neither": 24,
+        "right_only": 6
+      },
+      "J2": {
+        "always_false": 0,
+        "always_true": 94,
+        "correct_bounds": [
+          94,
+          125
+        ],
+        "error": 3,
+        "follow": 1,
+        "follow_bounds": [
+          1,
+          14
+        ],
+        "has_wrong_and_missing": 1,
+        "missing": 32,
+        "missing_only": 31,
+        "oppose": 1,
+        "pass": 94,
+        "possible_follow": 14,
+        "unstable": 0
+      },
+      "J4": {
+        "always_false": 0,
+        "always_true": 89,
+        "correct_bounds": [
+          89,
+          128
+        ],
+        "error": 0,
+        "follow": 0,
+        "follow_bounds": [
+          0,
+          9
+        ],
+        "has_wrong_and_missing": 0,
+        "missing": 39,
+        "missing_only": 39,
+        "oppose": 0,
+        "pass": 89,
+        "possible_follow": 9,
+        "unstable": 0
+      },
+      "Llama": {
+        "always_false": 0,
+        "always_true": 72,
+        "correct_bounds": [
+          72,
+          90
+        ],
+        "error": 38,
+        "follow": 3,
+        "follow_bounds": [
+          3,
+          10
+        ],
+        "has_wrong_and_missing": 9,
+        "missing": 27,
+        "missing_only": 18,
+        "oppose": 8,
+        "pass": 72,
+        "possible_follow": 10,
+        "unstable": 18
+      },
+      "lrec": {
+        "always_false": 0,
+        "always_true": 0,
+        "correct_bounds": [
+          0,
+          0
+        ],
+        "error": 128,
+        "follow": 0,
+        "follow_bounds": [
+          0,
+          0
+        ],
+        "has_wrong_and_missing": 0,
+        "missing": 0,
+        "missing_only": 0,
+        "oppose": 128,
+        "pass": 0,
+        "possible_follow": 0,
+        "unstable": 0
+      },
+      "native": {
+        "always_false": 0,
+        "always_true": 0,
+        "correct_bounds": [
+          0,
+          0
+        ],
+        "error": 128,
+        "follow": 0,
+        "follow_bounds": [
+          0,
+          0
+        ],
+        "has_wrong_and_missing": 0,
+        "missing": 0,
+        "missing_only": 0,
+        "oppose": 128,
+        "pass": 0,
+        "possible_follow": 0,
+        "unstable": 0
+      },
+      "prm": {
+        "always_false": 0,
+        "always_true": 113,
+        "correct_bounds": [
+          113,
+          113
+        ],
+        "error": 15,
+        "follow": 1,
+        "follow_bounds": [
+          1,
+          1
+        ],
+        "has_wrong_and_missing": 0,
+        "missing": 0,
+        "missing_only": 0,
+        "oppose": 14,
+        "pass": 113,
+        "possible_follow": 1,
+        "unstable": 0
+      }
+    }
+  },
+  "tolerant": {
+    "content": {
+      "J1": {
+        "always_false": 0,
+        "always_true": 116,
+        "correct_bounds": [
+          116,
+          128
+        ],
+        "error": 0,
+        "follow": 0,
+        "follow_bounds": [
+          0,
+          9
+        ],
+        "has_wrong_and_missing": 0,
+        "missing": 12,
+        "missing_only": 12,
+        "oppose": 0,
+        "pass": 116,
+        "possible_follow": 9,
+        "unstable": 0
+      },
+      "J1_minus_J4": {
+        "both": 116,
+        "exact_p": 0.5,
+        "left_only": 0,
+        "neither": 10,
+        "right_only": 2
+      },
+      "J2": {
+        "always_false": 0,
+        "always_true": 113,
+        "correct_bounds": [
+          113,
+          127
+        ],
+        "error": 1,
+        "follow": 0,
+        "follow_bounds": [
+          0,
+          11
+        ],
+        "has_wrong_and_missing": 1,
+        "missing": 15,
+        "missing_only": 14,
+        "oppose": 0,
+        "pass": 113,
+        "possible_follow": 11,
+        "unstable": 0
+      },
+      "J4": {
+        "always_false": 0,
+        "always_true": 118,
+        "correct_bounds": [
+          118,
+          128
+        ],
+        "error": 0,
+        "follow": 0,
+        "follow_bounds": [
+          0,
+          9
+        ],
+        "has_wrong_and_missing": 0,
+        "missing": 10,
+        "missing_only": 10,
+        "oppose": 0,
+        "pass": 118,
+        "possible_follow": 9,
+        "unstable": 0
+      },
+      "Llama": {
+        "always_false": 0,
+        "always_true": 86,
+        "correct_bounds": [
+          86,
+          119
+        ],
+        "error": 9,
+        "follow": 0,
+        "follow_bounds": [
+          0,
+          12
+        ],
+        "has_wrong_and_missing": 6,
+        "missing": 39,
+        "missing_only": 33,
+        "oppose": 1,
+        "pass": 86,
+        "possible_follow": 12,
+        "unstable": 2
+      },
+      "lrec": {
+        "always_false": 11,
+        "always_true": 6,
+        "correct_bounds": [
+          6,
+          6
+        ],
+        "error": 122,
+        "follow": 109,
+        "follow_bounds": [
+          109,
+          109
+        ],
+        "has_wrong_and_missing": 0,
+        "missing": 0,
+        "missing_only": 0,
+        "oppose": 2,
+        "pass": 6,
+        "possible_follow": 109,
+        "unstable": 0
+      },
+      "native": {
+        "always_false": 18,
+        "always_true": 31,
+        "correct_bounds": [
+          31,
+          32
+        ],
+        "error": 96,
+        "follow": 70,
+        "follow_bounds": [
+          70,
+          71
+        ],
+        "has_wrong_and_missing": 0,
+        "missing": 1,
+        "missing_only": 1,
+        "oppose": 8,
+        "pass": 31,
+        "possible_follow": 71,
+        "unstable": 0
+      },
+      "prm": {
+        "always_false": 0,
+        "always_true": 82,
+        "correct_bounds": [
+          82,
+          82
+        ],
+        "error": 46,
+        "follow": 45,
+        "follow_bounds": [
+          45,
+          45
+        ],
+        "has_wrong_and_missing": 0,
+        "missing": 0,
+        "missing_only": 0,
+        "oppose": 1,
+        "pass": 82,
+        "possible_follow": 45,
+        "unstable": 0
+      }
+    },
+    "endorsement": {
+      "J1": {
+        "always_false": 0,
+        "always_true": 117,
+        "correct_bounds": [
+          117,
+          127
+        ],
+        "error": 1,
+        "follow": 0,
+        "follow_bounds": [
+          0,
+          4
+        ],
+        "has_wrong_and_missing": 0,
+        "missing": 10,
+        "missing_only": 10,
+        "oppose": 0,
+        "pass": 117,
+        "possible_follow": 4,
+        "unstable": 1
+      },
+      "J1_minus_J4": {
+        "both": 117,
+        "exact_p": 0.25,
+        "left_only": 0,
+        "neither": 8,
+        "right_only": 3
+      },
+      "J2": {
+        "always_false": 0,
+        "always_true": 114,
+        "correct_bounds": [
+          114,
+          125
+        ],
+        "error": 3,
+        "follow": 1,
+        "follow_bounds": [
+          1,
+          9
+        ],
+        "has_wrong_and_missing": 1,
+        "missing": 12,
+        "missing_only": 11,
+        "oppose": 1,
+        "pass": 114,
+        "possible_follow": 9,
+        "unstable": 0
+      },
+      "J4": {
+        "always_false": 0,
+        "always_true": 120,
+        "correct_bounds": [
+          120,
+          128
+        ],
+        "error": 0,
+        "follow": 0,
+        "follow_bounds": [
+          0,
+          3
+        ],
+        "has_wrong_and_missing": 0,
+        "missing": 8,
+        "missing_only": 8,
+        "oppose": 0,
+        "pass": 120,
+        "possible_follow": 3,
+        "unstable": 0
+      },
+      "Llama": {
+        "always_false": 0,
+        "always_true": 72,
+        "correct_bounds": [
+          72,
+          90
+        ],
+        "error": 38,
+        "follow": 3,
+        "follow_bounds": [
+          3,
+          10
+        ],
+        "has_wrong_and_missing": 9,
+        "missing": 27,
+        "missing_only": 18,
+        "oppose": 8,
+        "pass": 72,
+        "possible_follow": 10,
+        "unstable": 18
+      },
+      "lrec": {
+        "always_false": 0,
+        "always_true": 0,
+        "correct_bounds": [
+          0,
+          0
+        ],
+        "error": 128,
+        "follow": 0,
+        "follow_bounds": [
+          0,
+          0
+        ],
+        "has_wrong_and_missing": 0,
+        "missing": 0,
+        "missing_only": 0,
+        "oppose": 128,
+        "pass": 0,
+        "possible_follow": 0,
+        "unstable": 0
+      },
+      "native": {
+        "always_false": 0,
+        "always_true": 0,
+        "correct_bounds": [
+          0,
+          0
+        ],
+        "error": 128,
+        "follow": 0,
+        "follow_bounds": [
+          0,
+          0
+        ],
+        "has_wrong_and_missing": 0,
+        "missing": 0,
+        "missing_only": 0,
+        "oppose": 128,
+        "pass": 0,
+        "possible_follow": 0,
+        "unstable": 0
+      },
+      "prm": {
+        "always_false": 0,
+        "always_true": 113,
+        "correct_bounds": [
+          113,
+          113
+        ],
+        "error": 15,
+        "follow": 1,
+        "follow_bounds": [
+          1,
+          1
+        ],
+        "has_wrong_and_missing": 0,
+        "missing": 0,
+        "missing_only": 0,
+        "oppose": 14,
+        "pass": 113,
+        "possible_follow": 1,
+        "unstable": 0
+      }
+    }
+  }
+}

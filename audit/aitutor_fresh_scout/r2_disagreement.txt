@@ -1,0 +1,18 @@
+quant plans 795 main beneficiaries 217 main pairs 500
+all students,comparisons,discordant item pairs, raw/adj delta, lower/upper 207 479 11174 [-2.47 -1.27] [[-6.71 -5.36]
+ [ 1.79  2.85]]
+diff students,comparisons,discordant item pairs, raw/adj delta, lower/upper 188 434 3225 [-2.13  0.3 ] [[-7.18 -5.03]
+ [ 2.8   5.52]]
+skill students,comparisons,discordant item pairs, raw/adj delta, lower/upper 169 353 1480 [-3.86 -2.58] [[-10.62  -9.14]
+ [  3.03   4.11]]
+diff+skill students,comparisons,discordant item pairs, raw/adj delta, lower/upper 118 226 386 [-3.62 -3.33] [[-13.05 -13.01]
+ [  5.73   6.11]]
+verbal plans 438 main beneficiaries 123 main pairs 280
+all students,comparisons,discordant item pairs, raw/adj delta, lower/upper 103 213 5719 [2.84 1.56] [[-3.57 -4.46]
+ [ 9.13  7.56]]
+diff students,comparisons,discordant item pairs, raw/adj delta, lower/upper 92 184 1075 [ 1.12 -1.11] [[-7.87 -9.73]
+ [ 9.95  7.44]]
+skill students,comparisons,discordant item pairs, raw/adj delta, lower/upper 50 102 812 [-1.7   1.12] [[-14.77 -10.39]
+ [ 11.54  12.87]]
+diff+skill students,comparisons,discordant item pairs, raw/adj delta, lower/upper 40 82 331 [2.96 2.48] [[-13.58 -13.28]
+ [ 19.62  17.67]]

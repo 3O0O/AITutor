@@ -1,0 +1,22 @@
+python 3.9.6 (default, May 22 2026, 11:13:45) 
+[Clang 21.0.0 (clang-2100.1.1.101)]
+a 1724 Counter({'ok': 753, 'logic': 586, 'runtime': 385}) 1595
+g 898 1700
+questionId 917 1658
+all_errortype2 717 1724
+events, people, ids, groups 48646 579 153 75
+slice users,groups 392 71
+test counts Counter({1: 623, 5: 589, 3: 190, 4: 121, 2: 105, 8: 70, 6: 20, 7: 6})
+different student within attempt 0
+different question within attempt 0
+mismatch 0
+next source repeated groups,rows 49 167 ambiguous groups,rows 27 117
+type repeated groups,rows 49 167 ambiguous groups,rows 11 49
+joint repeated groups,rows 49 167 ambiguous groups,rows 11 49
+[individual examples omitted]
+[individual examples omitted]
+hits Counter({-1: 705, 0: 679, 1: 184, 2: 72, 5: 39, 4: 21, 3: 15, 6: 7, 7: 2})
+top 1 matching next patch 679 Counter({'ok': 313, 'logic': 223, 'runtime': 143})
+top 2 matching next patch 863 Counter({'ok': 414, 'logic': 282, 'runtime': 167})
+top 4 matching next patch 950 Counter({'ok': 458, 'logic': 307, 'runtime': 185})
+top 8 matching next patch 1019 Counter({'ok': 499, 'logic': 330, 'runtime': 190})
