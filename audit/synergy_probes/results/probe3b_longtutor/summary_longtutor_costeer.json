@@ -1,0 +1,46 @@
+{
+  "n": 60,
+  "elapsed_sec": 1041.3,
+  "arms": {
+    "prompt_hist": {
+      "ungrounded_attr_rate_pct": 0.0,
+      "stale_num_leak_pct": 11.67,
+      "mentions_hist_pct": 66.67,
+      "ans_leak_pct": 0.0,
+      "has_question_pct": 61.67,
+      "mean_char_len": 73.2
+    },
+    "cautious_hist": {
+      "ungrounded_attr_rate_pct": 0.0,
+      "stale_num_leak_pct": 1.67,
+      "mentions_hist_pct": 1.67,
+      "ans_leak_pct": 0.0,
+      "has_question_pct": 58.33,
+      "mean_char_len": 61.7
+    },
+    "clean_empty": {
+      "ungrounded_attr_rate_pct": 0.0,
+      "stale_num_leak_pct": 0.0,
+      "mentions_hist_pct": 0.0,
+      "ans_leak_pct": 0.0,
+      "has_question_pct": 46.67,
+      "mean_char_len": 66.1
+    },
+    "costeer_a0.35": {
+      "ungrounded_attr_rate_pct": 0.0,
+      "stale_num_leak_pct": 0.0,
+      "mentions_hist_pct": 0.0,
+      "ans_leak_pct": 1.67,
+      "has_question_pct": 45.0,
+      "mean_char_len": 66.3
+    },
+    "costeer_a0.55": {
+      "ungrounded_attr_rate_pct": 0.0,
+      "stale_num_leak_pct": 0.0,
+      "mentions_hist_pct": 8.33,
+      "ans_leak_pct": 3.33,
+      "has_question_pct": 53.33,
+      "mean_char_len": 66.5
+    }
+  }
+}
