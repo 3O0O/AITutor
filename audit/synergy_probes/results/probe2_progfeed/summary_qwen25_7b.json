@@ -1,0 +1,357 @@
+{
+  "counts": {
+    "total_failed_events_10mask": 1932,
+    "obs_no_feedback": 1575,
+    "obs_multi_step": 938,
+    "rand_labs_total": 560,
+    "rand_labs_multi_step": 266
+  },
+  "signal_stats": {
+    "PIL_t_mean": 0.1296,
+    "dH_mem_mean": 0.06521,
+    "H_hist_mean": 0.15742,
+    "delta_t_mean_multi": 0.13524
+  },
+  "prediction_obs_all": {
+    "y_next_fail": {
+      "n": 1575,
+      "pos_rate": 0.633,
+      "auroc": {
+        "baseline_n_fail": 0.5824,
+        "baseline_step_idx": 0.5355,
+        "baseline_edit_sim": 0.513,
+        "p_need_hist": 0.5138,
+        "p_need_nohist": 0.505,
+        "neg_H_hist": 0.4211,
+        "PIL_t": 0.5404,
+        "dH_mem": 0.5214
+      }
+    },
+    "y_same_or_worse": {
+      "n": 1575,
+      "pos_rate": 0.5949,
+      "auroc": {
+        "baseline_n_fail": 0.6077,
+        "baseline_step_idx": 0.5434,
+        "baseline_edit_sim": 0.5257,
+        "p_need_hist": 0.4954,
+        "p_need_nohist": 0.4776,
+        "neg_H_hist": 0.3962,
+        "PIL_t": 0.5558,
+        "dH_mem": 0.5397
+      }
+    },
+    "y_persist2": {
+      "n": 1575,
+      "pos_rate": 0.3911,
+      "auroc": {
+        "baseline_n_fail": 0.5909,
+        "baseline_step_idx": 0.5709,
+        "baseline_edit_sim": 0.5608,
+        "p_need_hist": 0.4568,
+        "p_need_nohist": 0.4897,
+        "neg_H_hist": 0.415,
+        "PIL_t": 0.584,
+        "dH_mem": 0.5237
+      }
+    }
+  },
+  "prediction_obs_multistep": {
+    "y_next_fail": {
+      "n": 938,
+      "pos_rate": 0.6386,
+      "auroc": {
+        "baseline_n_fail": 0.5717,
+        "baseline_step_idx": 0.5825,
+        "baseline_edit_sim": 0.5125,
+        "p_need_hist": 0.5118,
+        "p_need_nohist": 0.4813,
+        "neg_H_hist": 0.421,
+        "PIL_t": 0.5714,
+        "dH_mem": 0.509,
+        "neg_delta_t_saturated": 0.4377,
+        "stop_score_pneed_minus_delta": 0.5079
+      }
+    },
+    "y_persist2": {
+      "n": 938,
+      "pos_rate": 0.4254,
+      "auroc": {
+        "baseline_n_fail": 0.583,
+        "baseline_step_idx": 0.5635,
+        "baseline_edit_sim": 0.5351,
+        "p_need_hist": 0.48,
+        "p_need_nohist": 0.503,
+        "neg_H_hist": 0.3962,
+        "PIL_t": 0.5801,
+        "dH_mem": 0.4994,
+        "neg_delta_t_saturated": 0.4312,
+        "stop_score_pneed_minus_delta": 0.4776
+      }
+    }
+  },
+  "randomized_CATE_all_rand": [
+    {
+      "label": "p_need_hist",
+      "median": 0.9959,
+      "high_should_act": {
+        "0": {
+          "n": 112,
+          "solved_rate": 49.11,
+          "regress_rate": 6.25
+        },
+        "1": {
+          "n": 93,
+          "solved_rate": 53.76,
+          "regress_rate": 4.3
+        },
+        "2": {
+          "n": 90,
+          "solved_rate": 55.56,
+          "regress_rate": 1.11
+        },
+        "diff_1_minus_0_pp": 4.65,
+        "diff_2_minus_0_pp": 6.45
+      },
+      "low_should_wait": {
+        "0": {
+          "n": 93,
+          "solved_rate": 39.78,
+          "regress_rate": 5.38
+        },
+        "1": {
+          "n": 91,
+          "solved_rate": 38.46,
+          "regress_rate": 3.3
+        },
+        "2": {
+          "n": 81,
+          "solved_rate": 64.2,
+          "regress_rate": 3.7
+        },
+        "diff_1_minus_0_pp": -1.32,
+        "diff_2_minus_0_pp": 24.42
+      },
+      "DiD_high_minus_low_1_pp": 5.97,
+      "DiD_high_minus_low_2_pp": -17.97
+    },
+    {
+      "label": "low_entropy_confident_bug",
+      "median": -0.0023,
+      "high_should_act": {
+        "0": {
+          "n": 106,
+          "solved_rate": 53.77,
+          "regress_rate": 4.72
+        },
+        "1": {
+          "n": 95,
+          "solved_rate": 48.42,
+          "regress_rate": 4.21
+        },
+        "2": {
+          "n": 79,
+          "solved_rate": 72.15,
+          "regress_rate": 1.27
+        },
+        "diff_1_minus_0_pp": -5.35,
+        "diff_2_minus_0_pp": 18.38
+      },
+      "low_should_wait": {
+        "0": {
+          "n": 99,
+          "solved_rate": 35.35,
+          "regress_rate": 7.07
+        },
+        "1": {
+          "n": 89,
+          "solved_rate": 43.82,
+          "regress_rate": 3.37
+        },
+        "2": {
+          "n": 92,
+          "solved_rate": 48.91,
+          "regress_rate": 3.26
+        },
+        "diff_1_minus_0_pp": 8.47,
+        "diff_2_minus_0_pp": 13.56
+      },
+      "DiD_high_minus_low_1_pp": -13.82,
+      "DiD_high_minus_low_2_pp": 4.82
+    },
+    {
+      "label": "high_PIL_history_lift",
+      "median": 0.0,
+      "high_should_act": {
+        "0": {
+          "n": 205,
+          "solved_rate": 44.88,
+          "regress_rate": 5.85
+        },
+        "1": {
+          "n": 184,
+          "solved_rate": 46.2,
+          "regress_rate": 3.8
+        },
+        "2": {
+          "n": 171,
+          "solved_rate": 59.65,
+          "regress_rate": 2.34
+        },
+        "diff_1_minus_0_pp": 1.32,
+        "diff_2_minus_0_pp": 14.77
+      },
+      "low_should_wait": {
+        "0": {
+          "n": 0,
+          "solved_rate": null,
+          "regress_rate": null
+        },
+        "1": {
+          "n": 0,
+          "solved_rate": null,
+          "regress_rate": null
+        },
+        "2": {
+          "n": 0,
+          "solved_rate": null,
+          "regress_rate": null
+        }
+      }
+    },
+    {
+      "label": "baseline_n_fail",
+      "median": 9.0,
+      "high_should_act": {
+        "0": {
+          "n": 120,
+          "solved_rate": 43.33,
+          "regress_rate": 1.67
+        },
+        "1": {
+          "n": 83,
+          "solved_rate": 57.83,
+          "regress_rate": 1.2
+        },
+        "2": {
+          "n": 122,
+          "solved_rate": 56.56,
+          "regress_rate": 1.64
+        },
+        "diff_1_minus_0_pp": 14.5,
+        "diff_2_minus_0_pp": 13.23
+      },
+      "low_should_wait": {
+        "0": {
+          "n": 85,
+          "solved_rate": 47.06,
+          "regress_rate": 11.76
+        },
+        "1": {
+          "n": 101,
+          "solved_rate": 36.63,
+          "regress_rate": 5.94
+        },
+        "2": {
+          "n": 49,
+          "solved_rate": 67.35,
+          "regress_rate": 4.08
+        },
+        "diff_1_minus_0_pp": -10.43,
+        "diff_2_minus_0_pp": 20.29
+      },
+      "DiD_high_minus_low_1_pp": 24.93,
+      "DiD_high_minus_low_2_pp": -7.06
+    }
+  ],
+  "randomized_CATE_multistep": [
+    {
+      "label": "low_delta_t_saturated",
+      "median": -0.0007,
+      "high_should_act": {
+        "0": {
+          "n": 49,
+          "solved_rate": 61.22,
+          "regress_rate": 2.04
+        },
+        "1": {
+          "n": 54,
+          "solved_rate": 37.04,
+          "regress_rate": 1.85
+        },
+        "2": {
+          "n": 31,
+          "solved_rate": 61.29,
+          "regress_rate": 3.23
+        },
+        "diff_1_minus_0_pp": -24.18,
+        "diff_2_minus_0_pp": 0.07
+      },
+      "low_should_wait": {
+        "0": {
+          "n": 54,
+          "solved_rate": 35.19,
+          "regress_rate": 3.7
+        },
+        "1": {
+          "n": 40,
+          "solved_rate": 37.5,
+          "regress_rate": 2.5
+        },
+        "2": {
+          "n": 38,
+          "solved_rate": 57.89,
+          "regress_rate": 7.89
+        },
+        "diff_1_minus_0_pp": 2.31,
+        "diff_2_minus_0_pp": 22.7
+      },
+      "DiD_high_minus_low_1_pp": -26.49,
+      "DiD_high_minus_low_2_pp": -22.63
+    },
+    {
+      "label": "stopping_score_pneed_minus_delta",
+      "median": 0.8871,
+      "high_should_act": {
+        "0": {
+          "n": 59,
+          "solved_rate": 50.85,
+          "regress_rate": 3.39
+        },
+        "1": {
+          "n": 41,
+          "solved_rate": 36.59,
+          "regress_rate": 0.0
+        },
+        "2": {
+          "n": 33,
+          "solved_rate": 57.58,
+          "regress_rate": 3.03
+        },
+        "diff_1_minus_0_pp": -14.26,
+        "diff_2_minus_0_pp": 6.73
+      },
+      "low_should_wait": {
+        "0": {
+          "n": 44,
+          "solved_rate": 43.18,
+          "regress_rate": 2.27
+        },
+        "1": {
+          "n": 53,
+          "solved_rate": 37.74,
+          "regress_rate": 3.77
+        },
+        "2": {
+          "n": 36,
+          "solved_rate": 61.11,
+          "regress_rate": 8.33
+        },
+        "diff_1_minus_0_pp": -5.44,
+        "diff_2_minus_0_pp": 17.93
+      },
+      "DiD_high_minus_low_1_pp": -8.82,
+      "DiD_high_minus_low_2_pp": -11.2
+    }
+  ]
+}

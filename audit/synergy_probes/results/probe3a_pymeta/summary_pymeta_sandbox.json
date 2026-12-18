@@ -1,0 +1,174 @@
+{
+  "n_pairs": 1724,
+  "parse_ok": 1724,
+  "use_bwrap": true,
+  "gate1_100": {
+    "exact_match": 100,
+    "vec_match": 100,
+    "sample_mismatches": []
+  },
+  "gate2_full": {
+    "full_replay_exact": 1688,
+    "full_replay_vec": 1711,
+    "full_replay_exact_rate": 97.91,
+    "unique_executions": 4027,
+    "elapsed_sec": 292.6,
+    "slices": {
+      "all_1724": {
+        "slice": "all_1724",
+        "n": 1724,
+        "replay_exact_rate": 97.91,
+        "oracle_U": 1266,
+        "oracle_rate": 73.43,
+        "rules_hits": {
+          "first": 978,
+          "min_edit": 968,
+          "max_tok": 983,
+          "mode": 1020
+        },
+        "best_single_rule": "mode",
+        "best_single_S": 1020,
+        "best_single_rate": 59.16,
+        "headroom_U_minus_S": 246,
+        "headroom_pp": 14.27,
+        "pessimistic_min_gain_n": 243,
+        "pessimistic_min_gain_pp": 14.1,
+        "ci95_by_user_pp": [
+          12.61,
+          16.05
+        ],
+        "ci95_by_group_pp": [
+          8.48,
+          21.26
+        ],
+        "rescuable_groups_vs_first": 51,
+        "all_pass_fp_first_rate": 40.37,
+        "all_pass_fp_mode_rate": 38.25
+      },
+      "multi_ast_997": {
+        "slice": "multi_ast_997",
+        "n": 1002,
+        "replay_exact_rate": 97.9,
+        "oracle_U": 811,
+        "oracle_rate": 80.94,
+        "rules_hits": {
+          "first": 523,
+          "min_edit": 513,
+          "max_tok": 528,
+          "mode": 565
+        },
+        "best_single_rule": "mode",
+        "best_single_S": 565,
+        "best_single_rate": 56.39,
+        "headroom_U_minus_S": 246,
+        "headroom_pp": 24.55,
+        "pessimistic_min_gain_n": 243,
+        "pessimistic_min_gain_pp": 24.25,
+        "ci95_by_user_pp": [
+          21.68,
+          27.52
+        ],
+        "ci95_by_group_pp": [
+          16.14,
+          33.64
+        ],
+        "rescuable_groups_vs_first": 51,
+        "all_pass_fp_first_rate": 66.04,
+        "all_pass_fp_mode_rate": 62.3
+      },
+      "single_ast": {
+        "slice": "single_ast",
+        "n": 499,
+        "replay_exact_rate": 98.2,
+        "oracle_U": 455,
+        "oracle_rate": 91.18,
+        "rules_hits": {
+          "first": 455,
+          "min_edit": 455,
+          "max_tok": 455,
+          "mode": 455
+        },
+        "best_single_rule": "first",
+        "best_single_S": 455,
+        "best_single_rate": 91.18,
+        "headroom_U_minus_S": 0,
+        "headroom_pp": 0.0,
+        "pessimistic_min_gain_n": 0,
+        "pessimistic_min_gain_pp": 0.0,
+        "ci95_by_user_pp": [
+          0.0,
+          0.0
+        ],
+        "ci95_by_group_pp": [
+          0.0,
+          0.0
+        ],
+        "rescuable_groups_vs_first": 0,
+        "all_pass_fp_first_rate": 8.87,
+        "all_pass_fp_mode_rate": 8.87
+      },
+      "multi_test": {
+        "slice": "multi_test",
+        "n": 1101,
+        "replay_exact_rate": 98.0,
+        "oracle_U": 822,
+        "oracle_rate": 74.66,
+        "rules_hits": {
+          "first": 621,
+          "min_edit": 629,
+          "max_tok": 625,
+          "mode": 630
+        },
+        "best_single_rule": "mode",
+        "best_single_S": 630,
+        "best_single_rate": 57.22,
+        "headroom_U_minus_S": 192,
+        "headroom_pp": 17.44,
+        "pessimistic_min_gain_n": 191,
+        "pessimistic_min_gain_pp": 17.35,
+        "ci95_by_user_pp": [
+          14.89,
+          19.66
+        ],
+        "ci95_by_group_pp": [
+          9.52,
+          27.34
+        ],
+        "rescuable_groups_vs_first": 42,
+        "all_pass_fp_first_rate": 38.58,
+        "all_pass_fp_mode_rate": 39.42
+      },
+      "single_test": {
+        "slice": "single_test",
+        "n": 623,
+        "replay_exact_rate": 97.75,
+        "oracle_U": 444,
+        "oracle_rate": 71.27,
+        "rules_hits": {
+          "first": 357,
+          "min_edit": 339,
+          "max_tok": 358,
+          "mode": 390
+        },
+        "best_single_rule": "mode",
+        "best_single_S": 390,
+        "best_single_rate": 62.6,
+        "headroom_U_minus_S": 54,
+        "headroom_pp": 8.67,
+        "pessimistic_min_gain_n": 52,
+        "pessimistic_min_gain_pp": 8.35,
+        "ci95_by_user_pp": [
+          6.34,
+          11.04
+        ],
+        "ci95_by_group_pp": [
+          2.7,
+          14.37
+        ],
+        "rescuable_groups_vs_first": 18,
+        "all_pass_fp_first_rate": 46.91,
+        "all_pass_fp_mode_rate": 33.95
+      }
+    }
+  }
+}

@@ -1,0 +1,263 @@
+{
+  "qwen25_coder_14b": {
+    "multistep_low_delta_t": {
+      "label": "low_delta_t_saturated",
+      "n": 266,
+      "n_students": 88,
+      "median": -0.01455,
+      "n_hi": 133,
+      "n_lo": 133,
+      "covariates": {
+        "hi_step_mean": 2.45,
+        "lo_step_mean": 2.34,
+        "hi_nfail_mean": 5.43,
+        "lo_nfail_mean": 7.37,
+        "hi_next_changed_rate": 0.752,
+        "lo_next_changed_rate": 0.895
+      },
+      "arms": {
+        "NL_minus_Ctrl": {
+          "DiD_pp": -12.58,
+          "student_cluster_ci95_pp": [
+            -42.83,
+            16.03
+          ],
+          "excludes_zero": false,
+          "only_changed_DiD_pp": -19.34
+        },
+        "TC_minus_Ctrl": {
+          "DiD_pp": -42.45,
+          "student_cluster_ci95_pp": [
+            -66.38,
+            -17.34
+          ],
+          "excludes_zero": true,
+          "only_changed_DiD_pp": -43.98
+        }
+      }
+    },
+    "multistep_stopping_score": {
+      "label": "pneed_minus_0.5_delta",
+      "n": 266,
+      "n_students": 88,
+      "median": 0.6344,
+      "n_hi": 133,
+      "n_lo": 133,
+      "covariates": {
+        "hi_step_mean": 2.23,
+        "lo_step_mean": 2.56,
+        "hi_nfail_mean": 5.52,
+        "lo_nfail_mean": 7.28,
+        "hi_next_changed_rate": 0.797,
+        "lo_next_changed_rate": 0.85
+      },
+      "arms": {
+        "NL_minus_Ctrl": {
+          "DiD_pp": -18.58,
+          "student_cluster_ci95_pp": [
+            -48.4,
+            7.91
+          ],
+          "excludes_zero": false,
+          "only_changed_DiD_pp": -10.81
+        },
+        "TC_minus_Ctrl": {
+          "DiD_pp": -38.15,
+          "student_cluster_ci95_pp": [
+            -72.24,
+            -8.73
+          ],
+          "excludes_zero": true,
+          "only_changed_DiD_pp": -32.7
+        }
+      }
+    },
+    "allrand_p_need_hist": {
+      "label": "p_need_hist",
+      "n": 560,
+      "n_students": 137,
+      "median": 0.67918,
+      "n_hi": 304,
+      "n_lo": 256,
+      "covariates": {
+        "hi_step_mean": 1.05,
+        "lo_step_mean": 1.54,
+        "hi_nfail_mean": 6.73,
+        "lo_nfail_mean": 7.32,
+        "hi_next_changed_rate": 0.809,
+        "lo_next_changed_rate": 0.832
+      },
+      "arms": {
+        "NL_minus_Ctrl": {
+          "DiD_pp": -16.64,
+          "student_cluster_ci95_pp": [
+            -40.39,
+            7.24
+          ],
+          "excludes_zero": false,
+          "only_changed_DiD_pp": -7.63
+        },
+        "TC_minus_Ctrl": {
+          "DiD_pp": -28.95,
+          "student_cluster_ci95_pp": [
+            -51.71,
+            -5.9
+          ],
+          "excludes_zero": true,
+          "only_changed_DiD_pp": -27.15
+        }
+      }
+    },
+    "allrand_PIL_t": {
+      "label": "PIL_t",
+      "n": 560,
+      "n_students": 137,
+      "median": 0.00109,
+      "n_hi": 280,
+      "n_lo": 280,
+      "covariates": {
+        "hi_step_mean": 2.42,
+        "lo_step_mean": 0.13,
+        "hi_nfail_mean": 6.7,
+        "lo_nfail_mean": 7.3,
+        "hi_next_changed_rate": 0.825,
+        "lo_next_changed_rate": 0.814
+      },
+      "arms": {
+        "NL_minus_Ctrl": {
+          "DiD_pp": 12.21,
+          "student_cluster_ci95_pp": [
+            -8.87,
+            34.37
+          ],
+          "excludes_zero": false,
+          "only_changed_DiD_pp": 13.88
+        },
+        "TC_minus_Ctrl": {
+          "DiD_pp": -9.62,
+          "student_cluster_ci95_pp": [
+            -27.67,
+            9.67
+          ],
+          "excludes_zero": false,
+          "only_changed_DiD_pp": -1.56
+        }
+      }
+    }
+  },
+  "qwen25_7b": {
+    "multistep_low_delta_t": {
+      "label": "low_delta_t_saturated",
+      "n": 266,
+      "n_students": 88,
+      "median": -0.00074,
+      "n_hi": 133,
+      "n_lo": 133,
+      "covariates": {
+        "hi_step_mean": 2.46,
+        "lo_step_mean": 2.33,
+        "hi_nfail_mean": 5.67,
+        "lo_nfail_mean": 7.13,
+        "hi_next_changed_rate": 0.774,
+        "lo_next_changed_rate": 0.872
+      },
+      "arms": {
+        "NL_minus_Ctrl": {
+          "DiD_pp": -25.01,
+          "student_cluster_ci95_pp": [
+            -51.46,
+            -0.63
+          ],
+          "excludes_zero": true,
+          "only_changed_DiD_pp": -12.19
+        },
+        "TC_minus_Ctrl": {
+          "DiD_pp": -26.5,
+          "student_cluster_ci95_pp": [
+            -54.43,
+            0.23
+          ],
+          "excludes_zero": false,
+          "only_changed_DiD_pp": -28.95
+        }
+      }
+    },
+    "multistep_stopping_score": {
+      "label": "pneed_minus_0.5_delta",
+      "n": 266,
+      "n_students": 88,
+      "median": 0.88707,
+      "n_hi": 133,
+      "n_lo": 133,
+      "covariates": {
+        "hi_step_mean": 2.36,
+        "lo_step_mean": 2.43,
+        "hi_nfail_mean": 6.06,
+        "lo_nfail_mean": 6.74,
+        "hi_next_changed_rate": 0.835,
+        "lo_next_changed_rate": 0.812
+      },
+      "arms": {
+        "NL_minus_Ctrl": {
+          "DiD_pp": -11.2,
+          "student_cluster_ci95_pp": [
+            -39.92,
+            15.71
+          ],
+          "excludes_zero": false,
+          "only_changed_DiD_pp": 3.63
+        },
+        "TC_minus_Ctrl": {
+          "DiD_pp": -8.82,
+          "student_cluster_ci95_pp": [
+            -39.16,
+            19.14
+          ],
+          "excludes_zero": false,
+          "only_changed_DiD_pp": -5.67
+        }
+      }
+    },
+    "allrand_p_need_hist": {
+      "label": "p_need_hist",
+      "n": 560,
+      "n_students": 137,
+      "median": 0.99593,
+      "n_hi": 295,
+      "n_lo": 265,
+      "covariates": {
+        "hi_step_mean": 0.47,
+        "lo_step_mean": 2.16,
+        "hi_nfail_mean": 7.17,
+        "lo_nfail_mean": 6.81,
+        "hi_next_changed_rate": 0.824,
+        "lo_next_changed_rate": 0.815
+      },
+      "arms": {
+        "NL_minus_Ctrl": {
+          "DiD_pp": -17.96,
+          "student_cluster_ci95_pp": [
+            -40.04,
+            4.41
+          ],
+          "excludes_zero": false,
+          "only_changed_DiD_pp": -14.49
+        },
+        "TC_minus_Ctrl": {
+          "DiD_pp": 5.98,
+          "student_cluster_ci95_pp": [
+            -14.63,
+            25.06
+          ],
+          "excludes_zero": false,
+          "only_changed_DiD_pp": -6.55
+        }
+      }
+    },
+    "allrand_PIL_t": {
+      "label": "PIL_t",
+      "n": 560,
+      "note": "degenerate_median_split"
+    }
+  }
+}
