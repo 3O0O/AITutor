@@ -1,5 +1,7 @@
 # AI Tutor 研究审计与实验归档
 
+**2026-12-20 更新（PR #1 `854f957` 诊断与评审意见）**　已完成对 PR #1（`audit/synergy_probes/` @ `854f957`）的代码、数据构造、算力对等性、先前工作撞车审计与 `deepseek-flash` Day-1 饱和门测试；评审结论为 **Merge = `REQUEST CHANGES`，暂停 14B/32B 扩展与蒸馏，DLT 降级为小模型固定算力定位探索**。详见[PR #1 诊断意见清单](audit/pr1_review/PR1_854f957_DIAGNOSIS.md)与[完整法医审计报告](audit/pr1_review/DLT_AUDIT_REPORT.md)（[CPU 对照汇总](audit/pr1_review/dlt_controls.json) · [Flash 饱和门汇总](audit/pr1_review/flash_gate_metrics.json)）。
+
 **2026-12-17 更新**　新一轮 CCF-A 选题审查结束，当前立项数为 0。五个候选中，只有编程方向 B 保留一次可选的 CPU 核验。此前的 SECSA Route 1 已完成 192 个题族的一次性确认，结论为 **Narrow**。本仓库保留各阶段的假设、反证、分析脚本和汇总结果，供协作者复查立项依据。
 
 ## 协作者阅读顺序
@@ -37,6 +39,7 @@
 
 ```text
 audit/
+├── pr1_review/              PR #1 (854f957) 诊断清单、法医审计报告及汇总数据
 ├── aitutor_fresh_scout/     两轮选题、书目、CPU 探针及输出
 ├── longtutor/               长程诊断、教学证据与切分审计
 ├── mathtutorbench/          评分规则、基线与汇总结果

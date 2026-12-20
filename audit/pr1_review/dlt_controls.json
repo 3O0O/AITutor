@@ -1,0 +1,219 @@
+{
+  "all": 1002,
+  "unique": 612,
+  "train": 687,
+  "threshold": 76,
+  "threshold_dev": {
+    "n": 687,
+    "err": 612,
+    "val": 596,
+    "both": 529,
+    "bal": 87.918
+  },
+  "threshold_test": {
+    "n": 150,
+    "err": 133,
+    "val": 140,
+    "both": 125,
+    "bal": 91.0
+  },
+  "coefficients": [
+    -1.102373212912819,
+    -0.9107171716911855,
+    0.06540105403385149
+  ],
+  "logit_test": {
+    "n": 150,
+    "err": 139,
+    "val": 136,
+    "both": 127,
+    "bal": 91.667
+  },
+  "logit_flash_slice": {
+    "n": 15,
+    "err": 13,
+    "val": 14,
+    "both": 12,
+    "bal": 90.0
+  },
+  "folds": [
+    {
+      "n": 196,
+      "err": 169,
+      "val": 177,
+      "both": 153,
+      "bal": 88.265
+    },
+    {
+      "n": 193,
+      "err": 182,
+      "val": 165,
+      "both": 156,
+      "bal": 89.896
+    },
+    {
+      "n": 226,
+      "err": 199,
+      "val": 192,
+      "both": 171,
+      "bal": 86.504
+    },
+    {
+      "n": 194,
+      "err": 175,
+      "val": 174,
+      "both": 158,
+      "bal": 89.948
+    },
+    {
+      "n": 193,
+      "err": 179,
+      "val": 167,
+      "both": 155,
+      "bal": 89.637
+    }
+  ],
+  "oof_both": 793,
+  "paired_shorter": 142,
+  "conflicts": {
+    "50": {
+      "stems": 49,
+      "inputs": 49,
+      "conflict_groups": 0,
+      "conflict_rows": 0,
+      "max_exact": 50
+    },
+    "100": {
+      "stems": 96,
+      "inputs": 96,
+      "conflict_groups": 1,
+      "conflict_rows": 2,
+      "max_exact": 99
+    },
+    "150": {
+      "stems": 138,
+      "inputs": 138,
+      "conflict_groups": 6,
+      "conflict_rows": 13,
+      "max_exact": 144
+    }
+  },
+  "index_mismatch": {
+    "50": 7,
+    "100": 10
+  },
+  "v1_v3_sv_ids_equal": true,
+  "v1_v3_math_common": [
+    27,
+    24
+  ],
+  "sv_gsm_common_stems": 11,
+  "last_number_regex": "[-+]?\\d+(?:[.,]\\d+)*",
+  "last_number": {
+    "15": {
+      "err": 15,
+      "val": 15,
+      "both": 15
+    },
+    "50": {
+      "err": 50,
+      "val": 50,
+      "both": 50
+    },
+    "100": {
+      "err": 100,
+      "val": 100,
+      "both": 100
+    },
+    "150": {
+      "err": 150,
+      "val": 150,
+      "both": 150
+    },
+    "1002": {
+      "err": 1002,
+      "val": 1002,
+      "both": 1002
+    }
+  },
+  "sv_reparsed_visible_prompt_hits": 2004,
+  "PB_numeric_final": {
+    "gsm": 0,
+    "math": 0
+  },
+  "raw_sizes": {
+    "gsm8k": {
+      "total": 400,
+      "eligible": 398,
+      "eligible_err": 205
+    },
+    "math": {
+      "total": 1000,
+      "eligible": 875,
+      "eligible_err": 491
+    }
+  },
+  "sv_step_statistics": {
+    "err_steps": {
+      "total": 888,
+      "median_mean_length": 59.0
+    },
+    "corr_steps": {
+      "total": 544,
+      "median_mean_length": 108.33333333333334
+    }
+  },
+  "deterministic_checks": {
+    "qwen25_7b": {
+      "exloc": {
+        "NoHiR_Mono": 43,
+        "NoHiR_Checklist": 96,
+        "HiR_Mono": 98,
+        "HiR_Checklist": 137,
+        "SC_HiR_Mono": 117,
+        "PISV_Only": 171,
+        "CPC_Mono_Only": 176,
+        "DLT_v3_Fused": 171,
+        "DLT_v3_Refined": 127
+      },
+      "flagged": 350,
+      "err_all3_pass_pct_p_range": [
+        4.76837158203125e-07,
+        0.012774595538064903
+      ],
+      "val_preserve_ok_pct_p_range": [
+        0.125,
+        0.454498291015625
+      ]
+    },
+    "llama31_8b": {
+      "exloc": {
+        "NoHiR_Mono": 52,
+        "NoHiR_Checklist": 118,
+        "HiR_Mono": 128,
+        "HiR_Checklist": 131,
+        "SC_HiR_Mono": 135,
+        "PISV_Only": 141,
+        "CPC_Mono_Only": 164,
+        "DLT_v3_Fused": 173,
+        "DLT_v3_Refined": 126
+      },
+      "flagged": 374,
+      "err_all3_pass_pct_p_range": [
+        7.450580596923828e-09,
+        0.0023245412880887038
+      ],
+      "val_preserve_ok_pct_p_range": [
+        0.0001220703125,
+        0.012540951371192932
+      ]
+    }
+  },
+  "table_audit": {
+    "exp1_cells": 140,
+    "contrasts": 174,
+    "loc_contrasts": 106,
+    "exp1_display_rates_within_0.05_pp": 226,
+    "exp2_display_rates_exact": 72
+  }
+}
