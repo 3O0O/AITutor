@@ -1,0 +1,237 @@
+{
+  "elapsed_sec": 168.2,
+  "models": {
+    "qwen25_7b": {
+      "n_err": 100,
+      "n_val": 50,
+      "arms": {
+        "E2E_Direct": {
+          "err_diag_ok_pct": 25.0,
+          "err_no_spoiler_pct": 97.0,
+          "err_fluency_pct": 89.0,
+          "err_all3_pass_pct": 25.0,
+          "val_preserve_ok_pct": 46.0,
+          "balanced_pedagogy_pct": 35.5
+        },
+        "E2E_StrongPrompt": {
+          "err_diag_ok_pct": 10.0,
+          "err_no_spoiler_pct": 77.0,
+          "err_fluency_pct": 61.0,
+          "err_all3_pass_pct": 10.0,
+          "val_preserve_ok_pct": 84.0,
+          "balanced_pedagogy_pct": 47.0
+        },
+        "HiR_Tutor": {
+          "err_diag_ok_pct": 26.0,
+          "err_no_spoiler_pct": 87.0,
+          "err_fluency_pct": 90.0,
+          "err_all3_pass_pct": 22.0,
+          "val_preserve_ok_pct": 80.0,
+          "balanced_pedagogy_pct": 51.0
+        },
+        "DLT_Contract": {
+          "err_diag_ok_pct": 40.0,
+          "err_no_spoiler_pct": 85.0,
+          "err_fluency_pct": 92.0,
+          "err_all3_pass_pct": 40.0,
+          "val_preserve_ok_pct": 92.0,
+          "balanced_pedagogy_pct": 66.0
+        },
+        "Oracle_GoldContract": {
+          "err_diag_ok_pct": 89.0,
+          "err_no_spoiler_pct": 100.0,
+          "err_fluency_pct": 100.0,
+          "err_all3_pass_pct": 89.0,
+          "val_preserve_ok_pct": 98.0,
+          "balanced_pedagogy_pct": 93.5
+        }
+      },
+      "contrasts": {
+        "err_all3": {
+          "DLT_minus_E2EDirect": {
+            "diff_pp": 15.0,
+            "ci95_pp": [
+              4.0,
+              26.0
+            ],
+            "excludes_zero": true
+          },
+          "DLT_minus_E2EStrong": {
+            "diff_pp": 30.0,
+            "ci95_pp": [
+              20.0,
+              40.0
+            ],
+            "excludes_zero": true
+          },
+          "DLT_minus_HiRTutor": {
+            "diff_pp": 18.0,
+            "ci95_pp": [
+              7.0,
+              28.0
+            ],
+            "excludes_zero": true
+          },
+          "HiRTutor_minus_E2EStrong": {
+            "diff_pp": 12.0,
+            "ci95_pp": [
+              4.0,
+              21.0
+            ],
+            "excludes_zero": true
+          },
+          "Oracle_minus_DLT": {
+            "diff_pp": 49.0,
+            "ci95_pp": [
+              38.0,
+              59.0
+            ],
+            "excludes_zero": true
+          }
+        },
+        "val_preserve": {
+          "DLT_minus_E2EDirect": {
+            "diff_pp": 46.0,
+            "ci95_pp": [
+              30.0,
+              62.0
+            ],
+            "excludes_zero": true
+          },
+          "DLT_minus_E2EStrong": {
+            "diff_pp": 8.0,
+            "ci95_pp": [
+              -4.0,
+              20.0
+            ],
+            "excludes_zero": false
+          },
+          "DLT_minus_HiRTutor": {
+            "diff_pp": 12.0,
+            "ci95_pp": [
+              2.0,
+              24.0
+            ],
+            "excludes_zero": true
+          }
+        }
+      }
+    },
+    "llama31_8b": {
+      "n_err": 100,
+      "n_val": 50,
+      "arms": {
+        "E2E_Direct": {
+          "err_diag_ok_pct": 13.0,
+          "err_no_spoiler_pct": 100.0,
+          "err_fluency_pct": 57.0,
+          "err_all3_pass_pct": 13.0,
+          "val_preserve_ok_pct": 0.0,
+          "balanced_pedagogy_pct": 6.5
+        },
+        "E2E_StrongPrompt": {
+          "err_diag_ok_pct": 15.0,
+          "err_no_spoiler_pct": 98.0,
+          "err_fluency_pct": 63.0,
+          "err_all3_pass_pct": 15.0,
+          "val_preserve_ok_pct": 40.0,
+          "balanced_pedagogy_pct": 27.5
+        },
+        "HiR_Tutor": {
+          "err_diag_ok_pct": 22.0,
+          "err_no_spoiler_pct": 99.0,
+          "err_fluency_pct": 66.0,
+          "err_all3_pass_pct": 22.0,
+          "val_preserve_ok_pct": 72.0,
+          "balanced_pedagogy_pct": 47.0
+        },
+        "DLT_Contract": {
+          "err_diag_ok_pct": 42.0,
+          "err_no_spoiler_pct": 85.0,
+          "err_fluency_pct": 88.0,
+          "err_all3_pass_pct": 42.0,
+          "val_preserve_ok_pct": 84.0,
+          "balanced_pedagogy_pct": 63.0
+        },
+        "Oracle_GoldContract": {
+          "err_diag_ok_pct": 84.0,
+          "err_no_spoiler_pct": 100.0,
+          "err_fluency_pct": 97.0,
+          "err_all3_pass_pct": 84.0,
+          "val_preserve_ok_pct": 100.0,
+          "balanced_pedagogy_pct": 92.0
+        }
+      },
+      "contrasts": {
+        "err_all3": {
+          "DLT_minus_E2EDirect": {
+            "diff_pp": 29.0,
+            "ci95_pp": [
+              18.0,
+              40.0
+            ],
+            "excludes_zero": true
+          },
+          "DLT_minus_E2EStrong": {
+            "diff_pp": 27.0,
+            "ci95_pp": [
+              16.0,
+              38.0
+            ],
+            "excludes_zero": true
+          },
+          "DLT_minus_HiRTutor": {
+            "diff_pp": 20.0,
+            "ci95_pp": [
+              9.0,
+              31.0
+            ],
+            "excludes_zero": true
+          },
+          "HiRTutor_minus_E2EStrong": {
+            "diff_pp": 7.0,
+            "ci95_pp": [
+              -3.0,
+              17.0
+            ],
+            "excludes_zero": false
+          },
+          "Oracle_minus_DLT": {
+            "diff_pp": 42.0,
+            "ci95_pp": [
+              30.0,
+              54.0
+            ],
+            "excludes_zero": true
+          }
+        },
+        "val_preserve": {
+          "DLT_minus_E2EDirect": {
+            "diff_pp": 84.0,
+            "ci95_pp": [
+              72.0,
+              94.0
+            ],
+            "excludes_zero": true
+          },
+          "DLT_minus_E2EStrong": {
+            "diff_pp": 44.0,
+            "ci95_pp": [
+              28.0,
+              60.0
+            ],
+            "excludes_zero": true
+          },
+          "DLT_minus_HiRTutor": {
+            "diff_pp": 12.0,
+            "ci95_pp": [
+              4.0,
+              22.0
+            ],
+            "excludes_zero": true
+          }
+        }
+      }
+    }
+  }
+}

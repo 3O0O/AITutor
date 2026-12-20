@@ -1,6 +1,11 @@
 # AI Tutor 协同验血探针报告（对接 `3O0O/AITutor`）
 
-**2026-12-18 · 41 分钟 2×910B + 12 核 CPU 沙箱实测归档**
+> **2026-12-20 重大更新（Round 2–4 完整证伪与新主线定型）**
+> - **候选 B（`PyMETA`）已正式确认 `STOP`**：完全同意 `zzm` 盲测反证（1 行极简规则 `pass-if-any-else-Mode` 吃光误报空间，多测 Oracle 余量 `+4.72 pp < +5 pp`，且 307/623 单测题存在未来运行时截断泄题、CPython 3.10+ 定位偏移）。下方 Round 1 章节仅作历史归档保留。
+> - **后续横向排雷 6 条新方向中，5 条按同标准诚实判 `STOP`**（`StudentBench` 2,139 真人 13 路路由置换归零、`MATH-500` 四模型 2×2 因果迁移暴露截断红利/自否/1-shot 抄全解、`CoSteer` 防剧透天花板饱和）。
+> - **唯一全线跑通并定型的 CCF-A 主线：`DLT`（Decouple `SC-HiR` → First-Passage Monotone-Envelope `CPC` + `PISV` → Spoiler-Free Contracted Tutor）**——请直接审阅 **[DLT_REVIEW_REPORT.md](DLT_REVIEW_REPORT.md)**！
+
+**2026-12-18（Round 1 历史归档）· 41 分钟 2×910B + 12 核 CPU 沙箱实测**
 
 本仓库是对 [3O0O/AITutor](https://github.com/3O0O/AITutor)（commit `53b003b`）的只读跟进与交叉验血实验归档。全程未改动原仓库、未接触 `secsa` 封存集或任何私有数据，仅在公开数据上完成了 **4 项低成本、可推翻的诊断探针**：
 

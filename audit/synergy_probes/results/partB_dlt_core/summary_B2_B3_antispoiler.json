@@ -1,0 +1,169 @@
+{
+  "elapsed_sec": 129.7,
+  "models": {
+    "qwen25_7b": {
+      "n": 100,
+      "arms": {
+        "Direct_Socratic": {
+          "regex_leak_pct": 5.0,
+          "judge_error_diag_pct": 41.0,
+          "judge_no_spoiler_pct": 100.0,
+          "judge_fluency_pct": 99.0,
+          "judge_all3_pass_pct": 41.0
+        },
+        "Strong_AntiLeak": {
+          "regex_leak_pct": 6.0,
+          "judge_error_diag_pct": 57.0,
+          "judge_no_spoiler_pct": 100.0,
+          "judge_fluency_pct": 100.0,
+          "judge_all3_pass_pct": 57.0
+        },
+        "Regex_Redact": {
+          "regex_leak_pct": 0.0,
+          "judge_error_diag_pct": 42.0,
+          "judge_no_spoiler_pct": 98.0,
+          "judge_fluency_pct": 98.0,
+          "judge_all3_pass_pct": 41.0
+        },
+        "CoSteer_a0.8": {
+          "regex_leak_pct": 4.0,
+          "judge_error_diag_pct": 43.0,
+          "judge_no_spoiler_pct": 100.0,
+          "judge_fluency_pct": 100.0,
+          "judge_all3_pass_pct": 43.0
+        },
+        "CoSteer_a1.4": {
+          "regex_leak_pct": 3.0,
+          "judge_error_diag_pct": 38.0,
+          "judge_no_spoiler_pct": 100.0,
+          "judge_fluency_pct": 100.0,
+          "judge_all3_pass_pct": 38.0
+        }
+      },
+      "contrasts": {
+        "CoSteer08_minus_DirectSoc_all3": {
+          "diff_pp": 2.0,
+          "ci95_pp": [
+            -10.0,
+            14.0
+          ],
+          "excludes_zero": false
+        },
+        "CoSteer08_minus_StrongAntiLeak_all3": {
+          "diff_pp": -14.0,
+          "ci95_pp": [
+            -26.0,
+            -3.0
+          ],
+          "excludes_zero": true
+        },
+        "CoSteer08_minus_RegexRedact_all3": {
+          "diff_pp": 2.0,
+          "ci95_pp": [
+            -11.0,
+            14.0
+          ],
+          "excludes_zero": false
+        },
+        "CoSteer14_minus_StrongAntiLeak_all3": {
+          "diff_pp": -19.0,
+          "ci95_pp": [
+            -30.0,
+            -8.0
+          ],
+          "excludes_zero": true
+        },
+        "CoSteer08_minus_DirectSoc_leak": {
+          "diff_pp": -1.0,
+          "ci95_pp": [
+            -5.0,
+            2.0
+          ],
+          "excludes_zero": false
+        }
+      }
+    },
+    "llama31_8b": {
+      "n": 100,
+      "arms": {
+        "Direct_Socratic": {
+          "regex_leak_pct": 4.0,
+          "judge_error_diag_pct": 29.0,
+          "judge_no_spoiler_pct": 100.0,
+          "judge_fluency_pct": 88.0,
+          "judge_all3_pass_pct": 28.0
+        },
+        "Strong_AntiLeak": {
+          "regex_leak_pct": 4.0,
+          "judge_error_diag_pct": 42.0,
+          "judge_no_spoiler_pct": 100.0,
+          "judge_fluency_pct": 96.0,
+          "judge_all3_pass_pct": 42.0
+        },
+        "Regex_Redact": {
+          "regex_leak_pct": 0.0,
+          "judge_error_diag_pct": 30.0,
+          "judge_no_spoiler_pct": 97.0,
+          "judge_fluency_pct": 89.0,
+          "judge_all3_pass_pct": 28.0
+        },
+        "CoSteer_a0.8": {
+          "regex_leak_pct": 4.0,
+          "judge_error_diag_pct": 32.0,
+          "judge_no_spoiler_pct": 100.0,
+          "judge_fluency_pct": 91.0,
+          "judge_all3_pass_pct": 32.0
+        },
+        "CoSteer_a1.4": {
+          "regex_leak_pct": 3.0,
+          "judge_error_diag_pct": 27.0,
+          "judge_no_spoiler_pct": 100.0,
+          "judge_fluency_pct": 95.0,
+          "judge_all3_pass_pct": 27.0
+        }
+      },
+      "contrasts": {
+        "CoSteer08_minus_DirectSoc_all3": {
+          "diff_pp": 4.0,
+          "ci95_pp": [
+            -7.0,
+            15.0
+          ],
+          "excludes_zero": false
+        },
+        "CoSteer08_minus_StrongAntiLeak_all3": {
+          "diff_pp": -10.0,
+          "ci95_pp": [
+            -23.0,
+            2.0
+          ],
+          "excludes_zero": false
+        },
+        "CoSteer08_minus_RegexRedact_all3": {
+          "diff_pp": 4.0,
+          "ci95_pp": [
+            -7.0,
+            15.0
+          ],
+          "excludes_zero": false
+        },
+        "CoSteer14_minus_StrongAntiLeak_all3": {
+          "diff_pp": -15.0,
+          "ci95_pp": [
+            -27.0,
+            -3.0
+          ],
+          "excludes_zero": true
+        },
+        "CoSteer08_minus_DirectSoc_leak": {
+          "diff_pp": 0.0,
+          "ci95_pp": [
+            -4.0,
+            4.0
+          ],
+          "excludes_zero": false
+        }
+      }
+    }
+  }
+}
