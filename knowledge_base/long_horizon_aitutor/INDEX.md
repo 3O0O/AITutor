@@ -15,7 +15,8 @@
 | [03_workspace_experiments_autopsy.md](03_workspace_experiments_autopsy.md) | 本工作区五簇历史实验客观复盘 | 逐项核对 `TS-Diag-Gate v1.0`、`LongTutor / Option 1 / MathTutorBench`、`VCEG / Route 1 / Teachable Calibration / Final Gate`、`PR #1 DLT & PR #2 IB-Gate/Decode`、`Fresh Scout A–E / Wave D / Track 3 / PyMETA`；清晰区分“证据确凿的结论”与“原实验设计疏漏” |
 | [04_raw_failure_cases.md](04_raw_failure_cases.md) | 28 例真实原始失败/对照病例逐字解剖 | `StudentBench Quant` 16 例严格匿名配对病例（`A01–A16`，含同后测对照）+ 4 例坏键异常（`K1–K4`）+ `XES3G5M` 8 例高置信末错（`X1–X8`，含 T6 内存逐参数 logit 分解）+ 3 例工程存档输出（鸽子题、加班题、舞者变式） |
 | [05_route_comparison_ready.md](05_route_comparison_ready.md) | 跨文档纠偏、四条候选路线对比与选型手册 | 8 条跨文档一致性纠偏与新发现 + 统一核心科学矛盾 + 4 条重构后的候选路线横向对照（含时序方法真实定位、零付费 API 先导验证方案与顶会门槛） |
-| [06_story3_validation_protocol.md](06_story3_validation_protocol.md) | 故事三主方法与双人并行验证协议（**对抗审计定稿 v1.0**） | 经冷启动独立对抗审稿人（实查本地磁盘全量数据）揪出并修复 **16 项 P0、20 项 P1、21 项 P2** 后的完整执行契约：封闭主方法 Z 数学闭环、H100 Slurm 集群 (`Qwen3-32B + Mistral-24B`) × 华为 910B 分工、全池坏键隔离、竞争风险 CIF、交叉代理防自模拟作弊、教师 120 分钟防疲劳字数限额与含“未决区”决策矩阵 |
+| [06_story3_validation_protocol.md](06_story3_validation_protocol.md) | 故事三主方法与双人并行验证协议（**终审定稿 v1.1**） | 经冷启动独立对抗审计（修复 16 项 P0 / 20 项 P1 / 21 项 P2）及终审防撞车纠偏（对齐 $h=2$ 时钟、4 正交证据字段派生、分离确定性当轮与未来随机风险、补入 A00/TRAVER/LeakShield/Recast 下限基线）后的完整执行契约 |
+| [07_novelty_and_collision_audit.md](07_novelty_and_collision_audit.md) | 故事三与主方法 Z 终审防撞车与全量文献库（139 篇一手核验） | 覆盖 2024–2026.12 教学泄露与支架（41 篇）、通用多轮安全与推理期规划（39 篇）、竞争风险与概率约束 MDP 理论渊源（30 篇）、多轮归属追踪（11 篇）及 18 项旧竞品复核；终审判级 **ORANGE（无 RED 直接撞车，分模块高重叠）**，明确护城河定位与防重复发明轮子话术 |
 
 ---
 
@@ -50,4 +51,4 @@
   - `StudentBench` 镜像缓存：`<STUDENTBENCH_MIRROR_GIT>`（固定提交 `304c8d63c726e72b60510bba3a44454fc0726721`）
   - `TS-Diag-Gate v1.0` 完整代码与折外结果：`<REPO_ROOT>/audit/ts_diag_gate/`
 - **可用 Python 环境**：`<REPO_ROOT>/audit/longtutor/.venv/bin/python`（Python 3.12.14，含 `numpy/scipy/pandas/sklearn/matplotlib`；画图时设置 `MPLCONFIGDIR=/tmp/mpl_ts_diag`）
-- **算力与 API 状态**：本地 Mac + H100 / 4090 Slurm GPU 集群可用于开源模型训练与评测；`.env` 中 DeepSeek (`402`) 与 <API-Proxy> (`403`) 当前余额不足，需付费调用前应先确认充值或改用集群开源模型。
+- **算力与 API 状态**：本地 Mac + H100 / 4090 Slurm GPU 集群可用于开源模型训练与评测；`.env` 中 DeepSeek (`402`) 与 ChatAnywhere (`403`) 当前余额不足，需付费调用前应先确认充值或改用集群开源模型。

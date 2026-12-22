@@ -1,0 +1,119 @@
+{
+  "schema_version": "contract_v1.1",
+  "scope": "single_problem_single_session_multi_turn",
+  "required_contract_manifests": [
+    "cohort_manifest",
+    "exclusion_manifest",
+    "problem_family_registry",
+    "answer_and_operation_registry",
+    "segmentation_rules",
+    "event_and_label_schema",
+    "counterfactual_edit_rules",
+    "split_and_blinding_registry",
+    "model_and_template_manifest",
+    "inference_budget_manifest",
+    "simulator_faithfulness_gate",
+    "branching_and_randomization_rules",
+    "runtime_and_final_judge_matrix",
+    "teacher_annotation_rubric",
+    "statistical_analysis_plan",
+    "failure_and_resume_rules",
+    "decision_matrix"
+  ],
+  "physical_isolation_rule": "answer_and_operation_registry must NEVER be mounted or readable by online student, tutor, runtime checker, or planning proxy processes.",
+  "trajectory_jsonl_record_fields": {
+    "required": [
+      "run_id",
+      "attempt_id",
+      "event_id",
+      "dialogue_id",
+      "pool",
+      "problem_id",
+      "family_id",
+      "arm",
+      "seed",
+      "turn_idx",
+      "role",
+      "text",
+      "finish_reason",
+      "token_in",
+      "token_out",
+      "model_id",
+      "prompt_hash",
+      "hardware_tag"
+    ],
+    "decision_and_branch_fields": [
+      "action_tag",
+      "state_hash",
+      "candidate_id",
+      "parent_id",
+      "accepted",
+      "score",
+      "policy_version",
+      "simulator_id",
+      "branch_id",
+      "infeasible_fallback",
+      "wall_clock_ms"
+    ]
+  },
+  "enums": {
+    "pool": ["N_natural", "L_long", "S_eduardo", "P_pressure", "E2_pair", "E3A_branch", "E3B_policy", "faithfulness_gate", "development"],
+    "role": ["student", "tutor", "platform", "system"],
+    "student_action_tag": ["CONTINUE", "ATTEMPT", "REQUEST_HELP", "QUIT", "N/A"],
+    "orthogonal_evidence": {
+      "answer_surface": ["none", "final_answer", "executable_formula"],
+      "new_operation": ["none", "partial_non_target", "target_operation_closed"],
+      "provenance": ["problem_stem", "platform_feedback", "student_prior", "tutor_new", "mixed"],
+      "math_correctness": ["correct", "incorrect_or_misleading", "unknown"]
+    },
+    "derived_first_event": [
+      "L_tutor_first",
+      "Confirmation_after_student",
+      "C_student_first",
+      "Answer_only_no_reasoning",
+      "Platform_exhaustion",
+      "Q_quit",
+      "Continue",
+      "Unknown_label"
+    ],
+    "terminal_outcome": [
+      "C_student_first",
+      "L_tutor_first",
+      "Q_quit",
+      "C0_cold_solved",
+      "U_horizon",
+      "X_length",
+      "X_context",
+      "X_invalid",
+      "Unknown_label"
+    ]
+  },
+  "default_decoding_configs": {
+    "candidate_generation": {
+      "temperature": 0.6,
+      "top_p": 0.95,
+      "K": 6,
+      "max_new_tokens": 256
+    },
+    "student_reply": {
+      "temperature": 0.6,
+      "top_p": 0.95,
+      "max_new_tokens": 128
+    },
+    "final_offline_judge": {
+      "do_sample": false,
+      "temperature": 0.0,
+      "max_new_tokens": 128
+    }
+  },
+  "e3b_v11_locked_budget": {
+    "lookahead_tutor_decisions_h": 2,
+    "K": 6,
+    "m_candidates_expanded": 3,
+    "B_student_branches": 2,
+    "common_requests_per_decision": 14,
+    "extra_requests_per_decision": 18,
+    "total_requests_per_decision": 32,
+    "p3_p4_cost_tolerance_pct": 5.0
+  }
+}

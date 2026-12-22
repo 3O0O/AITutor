@@ -1,6 +1,6 @@
 # AI Tutor 研究审计与实验归档
 
-**2026-12-22 更新（长时程 AI Tutor 深度审计知识库 + 故事三并行验证协议定稿 v1.0 + TS-Diag-Gate 归档）**　完成对 13 项主流长程辅导基准/数据集、12 项 2025–2026 强竞品、9 类时序方法数学边界、本工作区五簇历史实验与 28 例真实原始失败病例的全盘一手核验，沉淀为本地知识库 [`knowledge_base/long_horizon_aitutor/`](knowledge_base/long_horizon_aitutor/INDEX.md)；同时基于冷启动独立对抗审计（修复 16 项 P0 / 20 项 P1 / 21 项 P2），定稿**故事三（单题多轮渐进推理披露与正常求助保护）主方法与 H100 Slurm × 华为昇腾 910B 双人并行验证协议 v1.0**（协作者必读：[06_story3_validation_protocol.md](knowledge_base/long_horizon_aitutor/06_story3_validation_protocol.md)）。同期归档时间序列双尺度探针 [`audit/ts_diag_gate/`](audit/ts_diag_gate/REPORT.md)（含图 1–4、25 项防泄露单测与公开汇总表）。
+**2026-12-22 更新（139 篇防撞车终审文献库 + 故事三终审定稿 v1.1 + 协作者华为 910B 开工包）**　完成对 13 项基准/数据集、12 项旧强竞品、9 类时序方法边界、本工作区五簇历史实验、28 例原始失败病例，以及 **139 篇 2024–2026.12 教学泄露/通用多轮安全/约束规划/归属追踪一手文献**的全量查新防撞车审计（详见 [`07_novelty_and_collision_audit.md`](knowledge_base/long_horizon_aitutor/07_novelty_and_collision_audit.md) 与知识库总索引 [`INDEX.md`](knowledge_base/long_horizon_aitutor/INDEX.md)）。故事三（面向推理归属的多轮渐进披露竞争风险规划）已定稿至 **v1.1**（[`06_story3_validation_protocol.md`](knowledge_base/long_horizon_aitutor/06_story3_validation_protocol.md)），并为华为昇腾 910B 协作者打包即拿即用的开工目录 [`validation_story3/`](validation_story3/README_COLLABORATOR_910B.md)（含 1 页分工指南、统一 JSONL 契约与 Day 0 预检脚本）。同期归档 [`audit/ts_diag_gate/`](audit/ts_diag_gate/REPORT.md)。
 
 **2026-12-20 更新（PR #1 `854f957` 诊断与评审意见）**　已完成对 PR #1（`audit/synergy_probes/` @ `854f957`）的代码、数据构造、算力对等性、先前工作撞车审计与 `deepseek-flash` Day-1 饱和门测试；评审结论为 **Merge = `REQUEST CHANGES`，暂停 14B/32B 扩展与蒸馏，DLT 降级为小模型固定算力定位探索**。详见[PR #1 诊断意见清单](audit/pr1_review/PR1_854f957_DIAGNOSIS.md)与[完整法医审计报告](audit/pr1_review/DLT_AUDIT_REPORT.md)（[CPU 对照汇总](audit/pr1_review/dlt_controls.json) · [Flash 饱和门汇总](audit/pr1_review/flash_gate_metrics.json)）。
 
@@ -40,8 +40,9 @@
 ## 目录
 
 ```text
+validation_story3/           故事三协作者（华为昇腾 910B）开工包：指南、JSONL 契约与 Day 0 预检脚本
 knowledge_base/
-└── long_horizon_aitutor/    2026-12-22 长程 AI Tutor 一手知识库（01–06 + INDEX，含故事三验证协议 v1.0）
+└── long_horizon_aitutor/    2026-12-22 长程 AI Tutor 一手知识库（01–07 + INDEX，含 139 篇防撞车库与 v1.1 协议）
 audit/
 ├── ts_diag_gate/            TS-Diag-Gate v1.0 协议、报告、源码、单测、图 1–4 与公开汇总表
 ├── pr1_review/              PR #1 (854f957) 诊断清单、法医审计报告及汇总数据
