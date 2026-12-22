@@ -1,5 +1,7 @@
 # AI Tutor 研究审计与实验归档
 
+**2026-12-22 更新（长时程 AI Tutor 深度审计知识库 + 故事三并行验证协议定稿 v1.0 + TS-Diag-Gate 归档）**　完成对 13 项主流长程辅导基准/数据集、12 项 2025–2026 强竞品、9 类时序方法数学边界、本工作区五簇历史实验与 28 例真实原始失败病例的全盘一手核验，沉淀为本地知识库 [`knowledge_base/long_horizon_aitutor/`](knowledge_base/long_horizon_aitutor/INDEX.md)；同时基于冷启动独立对抗审计（修复 16 项 P0 / 20 项 P1 / 21 项 P2），定稿**故事三（单题多轮渐进推理披露与正常求助保护）主方法与 H100 Slurm × 华为昇腾 910B 双人并行验证协议 v1.0**（协作者必读：[06_story3_validation_protocol.md](knowledge_base/long_horizon_aitutor/06_story3_validation_protocol.md)）。同期归档时间序列双尺度探针 [`audit/ts_diag_gate/`](audit/ts_diag_gate/REPORT.md)（含图 1–4、25 项防泄露单测与公开汇总表）。
+
 **2026-12-20 更新（PR #1 `854f957` 诊断与评审意见）**　已完成对 PR #1（`audit/synergy_probes/` @ `854f957`）的代码、数据构造、算力对等性、先前工作撞车审计与 `deepseek-flash` Day-1 饱和门测试；评审结论为 **Merge = `REQUEST CHANGES`，暂停 14B/32B 扩展与蒸馏，DLT 降级为小模型固定算力定位探索**。详见[PR #1 诊断意见清单](audit/pr1_review/PR1_854f957_DIAGNOSIS.md)与[完整法医审计报告](audit/pr1_review/DLT_AUDIT_REPORT.md)（[CPU 对照汇总](audit/pr1_review/dlt_controls.json) · [Flash 饱和门汇总](audit/pr1_review/flash_gate_metrics.json)）。
 
 **2026-12-17 更新**　新一轮 CCF-A 选题审查结束，当前立项数为 0。五个候选中，只有编程方向 B 保留一次可选的 CPU 核验。此前的 SECSA Route 1 已完成 192 个题族的一次性确认，结论为 **Narrow**。本仓库保留各阶段的假设、反证、分析脚本和汇总结果，供协作者复查立项依据。
@@ -38,7 +40,10 @@
 ## 目录
 
 ```text
+knowledge_base/
+└── long_horizon_aitutor/    2026-12-22 长程 AI Tutor 一手知识库（01–06 + INDEX，含故事三验证协议 v1.0）
 audit/
+├── ts_diag_gate/            TS-Diag-Gate v1.0 协议、报告、源码、单测、图 1–4 与公开汇总表
 ├── pr1_review/              PR #1 (854f957) 诊断清单、法医审计报告及汇总数据
 ├── aitutor_fresh_scout/     两轮选题、书目、CPU 探针及输出
 ├── longtutor/               长程诊断、教学证据与切分审计

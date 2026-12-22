@@ -1,0 +1,64 @@
+{
+  "XES3G5M/primary": {
+    "n": 127388,
+    "N": 666,
+    "n_unseen_in_train": 216,
+    "n_cold": 1451,
+    "n_no_prior_matching_kc": 63093
+  },
+  "XES3G5M/calendar": {
+    "n": 24829,
+    "N": 576,
+    "n_unseen_in_train": 24019,
+    "n_cold": 0,
+    "n_no_prior_matching_kc": 11263
+  },
+  "XES3G5M/relaxed": {
+    "n": 127388,
+    "N": 666,
+    "n_unseen_in_train": 216,
+    "n_cold": 1451,
+    "n_no_prior_matching_kc": 9641
+  },
+  "XES3G5M/full": {
+    "n": 131774,
+    "N": 666,
+    "n_unseen_in_train": 219,
+    "n_cold": 1451,
+    "n_no_prior_matching_kc": 63093
+  },
+  "gold": {
+    "PE": 506,
+    "RF": 212,
+    "CG": 180,
+    "TD": 102
+  },
+  "MOOCRadar/primary": {
+    "n": 14896,
+    "N": 151,
+    "n_unseen_in_train": 106,
+    "n_cold": 151,
+    "n_no_prior_matching_kc": 5151
+  },
+  "MOOCRadar/calendar": {
+    "n": 2393,
+    "N": 43,
+    "n_unseen_in_train": 464,
+    "n_cold": 10,
+    "n_no_prior_matching_kc": 825
+  },
+  "MOOCRadar/relaxed": {
+    "n": 14896,
+    "N": 151,
+    "n_unseen_in_train": 106,
+    "n_cold": 151,
+    "n_no_prior_matching_kc": 3561
+  },
+  "MOOCRadar/full": {
+    "n": 14949,
+    "N": 151,
+    "n_unseen_in_train": 106,
+    "n_cold": 151,
+    "n_no_prior_matching_kc": 5151
+  }
+}

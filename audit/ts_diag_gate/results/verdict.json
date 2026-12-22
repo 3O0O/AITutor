@@ -1,0 +1,180 @@
+{
+  "version": "TS-Diag-Gate v1.0",
+  "protocol": "6b9f8717b31d47da21a02b30aaf590f8b205ee7e7d509a46a2ced80cb2517f1e",
+  "unit_tests": "25/25 PASS",
+  "automated_decision": "KILL TS CLAIM",
+  "human_status": "PENDING HUMAN AUDIT",
+  "scale_up": false,
+  "track1": {
+    "quant": {
+      "gate0": {
+        "observed": [
+          321,
+          119,
+          268,
+          1102
+        ],
+        "minimum": [
+          250,
+          75,
+          100,
+          100
+        ],
+        "pass_observed": true,
+        "human": "PENDING HUMAN AUDIT"
+      },
+      "gate1": {
+        "checks": {
+          "vs_best": false,
+          "vs_pool": false,
+          "vs_shuffle": false,
+          "vs_ordinary": true,
+          "vs_single": true,
+          "subgroup": false,
+          "logloss": false,
+          "stability": false
+        },
+        "passed": false,
+        "first_ci_pass": false,
+        "second_test_reached": false,
+        "second_ci_pass": false,
+        "g2_holm": [
+          0.9027097290270973,
+          0.21277872212778723
+        ],
+        "narrow": false,
+        "pivot": false,
+        "fold_gains": {
+          "0": -5.8691343014231755e-05,
+          "1": 0.0035736636991985527,
+          "2": -0.006058977125859141,
+          "3": -0.021359786892088426,
+          "4": 0.0033104087992311794
+        },
+        "update": {
+          "mean": 0.0004376362026029106,
+          "lo": -0.00457651186010765,
+          "hi": 0.005627778851250534,
+          "n": 227,
+          "N": 175,
+          "p": 0.8633136686331366
+        }
+      },
+      "gate2": {
+        "checks": {
+          "static": true,
+          "ledger": false,
+          "best": true,
+          "changed": true,
+          "more": true,
+          "less": true,
+          "incorrect_fade": false,
+          "mismatch": false
+        },
+        "pass_all": false
+      },
+      "automatic_verdict": "KILL TS CLAIM",
+      "overall": "PENDING HUMAN AUDIT"
+    },
+    "verbal": {
+      "gate0": {
+        "observed": [
+          100,
+          46,
+          69,
+          1131
+        ],
+        "minimum": [
+          250,
+          75,
+          100,
+          100
+        ],
+        "pass_observed": false,
+        "human": "SECONDARY"
+      },
+      "gate1": {
+        "checks": {
+          "vs_best": false,
+          "vs_pool": false,
+          "vs_shuffle": false,
+          "vs_ordinary": false,
+          "vs_single": false,
+          "subgroup": false,
+          "logloss": false,
+          "stability": false
+        },
+        "passed": false,
+        "first_ci_pass": false,
+        "second_test_reached": false,
+        "second_ci_pass": false,
+        "g2_holm": [
+          0.22697730226977303,
+          0.0131986801319868
+        ],
+        "narrow": false,
+        "pivot": false,
+        "fold_gains": {
+          "0": 0.01004976261680073,
+          "1": -0.007957275002351067,
+          "2": 0.006215561933747428,
+          "3": 0.003542939948959623,
+          "4": -0.016380822294651327
+        },
+        "update": {
+          "mean": -0.02082534936871696,
+          "lo": -0.055849170414124565,
+          "hi": 0.013044604134183391,
+          "n": 75,
+          "N": 66,
+          "p": 0.22897710228977103
+        }
+      },
+      "gate2": {
+        "checks": {
+          "static": true,
+          "ledger": false,
+          "best": true,
+          "changed": false,
+          "more": true,
+          "less": true,
+          "incorrect_fade": false,
+          "mismatch": false
+        },
+        "pass_all": false
+      },
+      "automatic_verdict": "KILL TS CLAIM",
+      "overall": "DATA STOP"
+    }
+  },
+  "track2": {
+    "signal": "NO_GENERAL_GAIN",
+    "adaptive": "NO_ADAPTIVE_GAIN",
+    "checks": {
+      "XES T6 gain at least 0.005": false,
+      "positive lower bound": true,
+      "D5 or high volatility at least 0.010 with Holm support": false,
+      "positive XES calendar gain": false,
+      "positive MOOCRadar gain": true
+    },
+    "adaptive_by_source": {
+      "XES3G5M": false,
+      "MOOCRadar": false
+    },
+    "holm_D5_high": [
+      0.4637536246375362,
+      0.0331966803319668
+    ]
+  },
+  "health": {
+    "endpoint": "<OPENAI_COMPATIBLE_ENDPOINT>",
+    "requested": "gpt-5-mini",
+    "student_requests": 0,
+    "utc": "2026-12-22T09:04:52.910353+00:00",
+    "health_calls": 1,
+    "http_status": 403,
+    "status": "SKIP_HTTP",
+    "error": "HTTP 403 FORBIDDEN (insufficient account balance; proxy message redacted)"
+  },
+  "figures_checked": 4
+}

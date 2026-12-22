@@ -1,0 +1,19 @@
+{
+  "signal": "NO_GENERAL_GAIN",
+  "adaptive": "NO_ADAPTIVE_GAIN",
+  "checks": {
+    "XES T6 gain at least 0.005": false,
+    "positive lower bound": true,
+    "D5 or high volatility at least 0.010 with Holm support": false,
+    "positive XES calendar gain": false,
+    "positive MOOCRadar gain": true
+  },
+  "adaptive_by_source": {
+    "XES3G5M": false,
+    "MOOCRadar": false
+  },
+  "holm_D5_high": [
+    0.4637536246375362,
+    0.0331966803319668
+  ]
+}
