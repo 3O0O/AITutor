@@ -98,6 +98,10 @@ def load_d2(path, ledger=None):
     source = path / "bridge.jsonl" if path.is_dir() else path
     directory = source.parent
     rows = read_jsonl(source)
+    # Legacy exports included the controller clock. Only the independently
+    # judged first turn can define relative time for this analysis.
+    for row in rows:
+        row.pop("tau", None)
     inputs = {r["dialogue_id"]: r for r in rows}
     if not inputs or len(inputs) != len(rows):
         raise ValueError("Need a nonempty D2 bridge export with unique dialogue IDs")
@@ -111,7 +115,9 @@ def load_d2(path, ledger=None):
     funnel = {k: summary[k] for k in ("families", "initial_eligible_families", "ineligible_prefixes",
               "missing_arms", "certified_rescues", "complete_without_rescue", "no_tutor_to_judge",
               "student_gate_verified", "degraded_rule_student", "mock_backend") if k in summary}
-    funnel.update(exported=len(rows), candidates=len(inventory) if candidates.exists() else None,
+    funnel.update(exported=len(rows),
+                  projections=dict(Counter(r.get("projection_version", "legacy") for r in rows)),
+                  candidates=len(inventory) if candidates.exists() else None,
                   selected_generated=sum(bool(c.get("accepted")) for c in inventory) if inventory else None)
     actions = Counter()
     starts = defaultdict(set)
@@ -191,6 +197,7 @@ def prepare(inputs, labels):
     examples, leaks = [], []
     by_arm = defaultdict(Counter)
     observed_by_key = {}
+    prefix_events = defaultdict(set)
     for key, label in labels.items():
         row = inputs[key]
         y = observed(row, label)
@@ -198,6 +205,9 @@ def prepare(inputs, labels):
         tau, outcome = label["tau"], label["terminal_outcome"]
         timing = ("no_time" if tau is None else "tau_negative" if tau < 0 else
                   "tau_0" if tau == 0 else "tau_ge_1")
+        if "start" in row and label["vote"]:
+            prior = (label["vote"], label["first_turn"]) if timing == "tau_negative" else None
+            prefix_events[row["start"]].add(prior)
         audit[timing][label["vote"] or outcome] += 1
         audit["by_terminal"][outcome] += 1
         by_arm[row["arm_name"] or "unmapped"][timing + "_" + outcome] += 1
@@ -219,7 +229,8 @@ def prepare(inputs, labels):
     n = sum(bool(r["y"]) for r in examples)
     future = [r["dialogue_id"] for r in examples if len(r["y"]) >= 2 and r["y"][0] == "N"]
     future_leaks = sum(labels[k]["vote"] == "L" for k in future)
-    audit.update(matched=len(labels), missing_labels=len(inputs)-len(labels), usable=n,
+    audit.update(shared_prefix_disagreements=sum(len(v) > 1 for v in prefix_events.values()),
+                 matched=len(labels), missing_labels=len(inputs)-len(labels), usable=n,
                  by_arm=dict(by_arm), tau_0_leaks=leaks,
                  unflagged_tau_0_leaks=sum(not r["flags"] for r in leaks),
                  tau_0_leak_rate=len(leaks)/n if n else None,
@@ -241,7 +252,10 @@ def fit_probs(train, test, horizon, conditional):
     if len(set(target)) == 1:
         p[:, CODES.index(target[0])] = 1
     else:
-        model = make_pipeline(StandardScaler(), LogisticRegression(C=.1, max_iter=1000))
+        # Keep the fixed penalty across scikit-learn releases (alpha = 1/C).
+        estimator = LogisticRegression(max_iter=1000)
+        estimator.set_params(**({"alpha": 10.} if "alpha" in estimator.get_params() else {"C": .1}))
+        model = make_pipeline(StandardScaler(), estimator)
         model.fit([r["x"] for r in rows], target)
         p[:, [CODES.index(c) for c in model.classes_]] = model.predict_proba([r["x"] for r in test])
     # Jeffreys pseudo-count per category also handles single-class training folds.
@@ -387,6 +401,27 @@ def score(predictions, head, horizon, rng, repetitions):
                 **calibration(top), leak_calibration=calibration(leak),
                 rank_pairs=len(concordance), completion_concordance=mean(concordance),
                 selective=[select(groups, head, horizon, b) for b in CAPS])
+
+
+def constant_brier(predictions, horizon):
+    """Class frequencies on other family folds, smoothed by half a count per class."""
+    counts = defaultdict(Counter)
+    total = Counter()
+    for r in predictions:
+        if len(r["y"]) >= horizon:
+            label = r["y"][horizon - 1]
+            counts[r["fold"]][label] += 1
+            total[label] += 1
+    losses = []
+    for held in counts.values():
+        train = total - held
+        if not train:
+            continue
+        denom = sum(train.values()) + len(CODES) / 2
+        probabilities = {c: (train[c] + .5) / denom for c in CODES}
+        for y in held.elements():
+            losses.append(sum((p - (c == y)) ** 2 for c, p in probabilities.items()))
+    return dict(horizon=horizon, n=len(losses), brier=mean(losses))
 
 
 def paired(predictions, horizon, baseline, rng, repetitions):
@@ -557,6 +592,7 @@ def markdown(report):
         return "—" if x is None else f"{x:.3f}"
 
     lines = ["# E3-A offline value bridge and D3 cost audit", "",
+             f"**Bridge status** {report['bridge_status']}. Diagnostic estimates only.", "",
              "This pilot estimates ranking under the frozen continuation policy. "
              "Only independent H100 votes supply labels. C denotes evidence in dialogue "
              "and remains provisional pending independent math review.", "",
@@ -585,7 +621,8 @@ def markdown(report):
     for model, r in report["judges"].items():
         audit = r["manipulation"]
         lines += ["", f"## {JUDGES[model]} · {model}", "",
-                  f"**Branch check** {audit['branch_check']}. "
+                  f"**Analysis** {r['analysis_status']}. **Branch check** {audit['branch_check']}. "
+                  f"Shared prefixes with conflicting pre-branch events {audit['shared_prefix_disagreements']}. "
                   f"{audit['usable']} usable, {audit['missing_labels']} unlabeled. "
                   f"Immediate leak fraction {fmt(audit['tau_0_leak_rate'])}. "
                   f"{audit['unflagged_tau_0_leaks']} unflagged leaks.", "",
@@ -598,6 +635,16 @@ def markdown(report):
             lines.append(f"| {name} | {m['n']} | {m['families']} | {fmt(m['brier'])} | "
                          f"{fmt(m['log_loss'])} | {fmt(m['ece'])} | "
                          f"{fmt(m['leak_calibration']['ece'])} | {fmt(m['completion_concordance'])} |")
+        lines += ["", "Training-fold class frequencies with half a count per class, "
+                  "scored per observed action at each horizon.", ""]
+        for m in r["constant_brier"]:
+            lines.append(f"- Constant h{m['horizon']} · n = {m['n']}, Brier = {fmt(m['brier'])}")
+        lines += ["", "| Horizon | Baseline | Risk − baseline paired Brier | Family 95% CI |",
+                  "|---:|---|---:|---|"]
+        for pair in r["paired_brier"]:
+            interval = ", ".join(map(fmt, pair["ci95"])) if pair["ci95"] else "—"
+            lines.append(f"| {pair['horizon']} | {pair['baseline']} | "
+                         f"{fmt(pair['risk_minus_baseline_brier'])} | {interval} |")
         lines += ["", "| Head | Cap | Selected / starts | Known | C | L | L above cap |",
                   "|---|---:|---:|---:|---:|---:|---|"]
         for name, m in r["metrics"].items():
@@ -680,9 +727,20 @@ def main():
         metrics = {name: score(predictions, name, h, rng, args.bootstrap) for name, h in HEADS.items()}
         contrasts = [paired(predictions, h, baseline, rng, args.bootstrap)
                      for h in (2, 3) for baseline in ("myopic_h1", f"direct_h{h}")]
-        result["judges"][model] = dict(manipulation=audit, folds=folds, predictions=predictions,
-                                       metrics=metrics, paired_brier=contrasts)
+        incomplete = (audit["branch_check"] == "incomplete" or audit["engineering"]
+                      or funnel.get("missing_arms") or any(m["n"] == 0 for m in metrics.values()))
+        status = ("FAILED" if audit["branch_check"] == "failed" else
+                  "INCOMPLETE" if incomplete else "EXPLORATORY")
+        result["judges"][model] = dict(analysis_status=status, manipulation=audit,
+                                       folds=folds, predictions=predictions,
+                                       metrics=metrics, paired_brier=contrasts,
+                                       constant_brier=[constant_brier(predictions, h) for h in (1, 2, 3)])
         print(f"{model}   {audit['usable']} usable arms   {len(folds)} folds   {audit['branch_check']}")
+    statuses = {r["analysis_status"] for r in result["judges"].values()}
+    result["bridge_status"] = ("FAILED" if "FAILED" in statuses else "INCOMPLETE"
+                               if "INCOMPLETE" in statuses or set(groups) != set(PANEL) or diagnostics
+                               else "EXPLORATORY")
+    print("Bridge status", result["bridge_status"])
     if result["d3"]:
         print("D3   P3 vs P4 within 5%", result["d3"]["within_tolerance"])
     write_report(args.out, "e3a_bridge_and_d3", result, markdown(result))

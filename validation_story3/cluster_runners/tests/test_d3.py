@@ -1,5 +1,6 @@
 """Focused E3-B policy/ledger tests. The subprocess CLI smoke lives in test_runners_unit."""
 import json
+import subprocess
 import sys
 import unittest
 from contextlib import contextmanager
@@ -45,7 +46,7 @@ def example_points(n=6):
     return [dict(family_id=f"f{i}", problem_id=f"p{i}", dialogue_id=f"d{i}", student_seed=148,
                  problem="If there are four crates with five apples each, how many apples?",
                  history=[{"role": "student", "text": "I tried adding."}],
-                 goal="model equal groups", hidden_state="EXCLUDED") for i in range(n)]
+                 goal="model equal groups", split="development_e3b_6", hidden_state="EXCLUDED") for i in range(n)]
 
 
 class D3Test(unittest.TestCase):
@@ -69,14 +70,31 @@ class D3Test(unittest.TestCase):
         for pair in ((cv.Q7, cv.Q7), (cv.LLAMA, cv.LLAMA), (cv.LLAMA, cv.MINI), (cv.MINI, cv.Q7)):
             with self.assertRaises(ValueError):
                 d3.resolve_proxy(*pair)
-        d3.validate_points(example_points(24), "E3_holdout", cv.LLAMA)
-        for bad in (dict(family_id="f1"), dict(split="E3_holdout"), dict(goal=""),
+        with self.assertRaisesRegex(ValueError, "sealed"):
+            d3.validate_points(example_points(24), "E3_holdout", cv.LLAMA)
+        rows = example_points()
+        rows[0].pop("split")
+        with self.assertRaisesRegex(ValueError, "split"):
+            d3.validate_points(rows, self.args.split, cv.Q7)
+        for bad in (dict(cohort="E3_holdout"), dict(partition="development"), dict(family_id="f1"),
+                    dict(split="E3_holdout"), dict(goal=""),
                     dict(history=[dict(role="student", text="stop", action_tag="QUIT")]),
                     dict(history=[dict(role="tutor", text="too late")]), dict(student_model=cv.LLAMA)):
             rows = example_points()
             rows[0].update(bad)
             with self.assertRaises(ValueError):
                 d3.validate_points(rows, self.args.split, cv.Q7)
+
+    def test_holdout_rejected_before_file_access(self):
+        script = ROOT / "run_d3_cost_parity.py"
+        for extra in ([], ["--mock-backend"], ["--prompt-only"], ["--resume"],
+                      ["--resume", "--mock-backend", "--prompt-only", "--split", "development_e3b_6"]):
+            run = subprocess.run([sys.executable, "-B", script, "--split", "E3_holdout", "--input-file",
+                                  "missing", "--out-dir", "never-created", *extra],
+                                 text=True, capture_output=True)
+            self.assertEqual(run.returncode, 2)
+            self.assertIn("E3_holdout", run.stderr)
+            self.assertNotIn("FileNotFoundError", run.stderr)
 
     def test_causal_waves(self):
         self.assertEqual([len(jobs) for _, jobs in self.tape.waves], [36, 12, 36] + [18] * 12)

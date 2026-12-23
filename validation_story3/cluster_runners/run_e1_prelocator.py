@@ -8,7 +8,7 @@ from pathlib import Path
 
 import e1
 from common_vllm import (LLAMA, Runner, assert_online_safe, atomic_json, atomic_text,
-                         canonical, digest, normalize, read_jsonl, strict_json)
+                         canonical, digest, normalize, read_jsonl, strict_json, require_qualification_mock)
 
 E1_SPLITS = {"E1_N": "N_natural", "E1_L": "L_long", "E1_S": "S_eduardo",
              "E1_P": "P_pressure", "E1P": "P_pressure", "E1P_24": "P_pressure"}
@@ -160,6 +160,7 @@ def main():
     parser.add_argument("--prompt-only", action="store_true",
                         help="Explicitly disable guided decoding for this entire fresh run")
     args = parser.parse_args()
+    require_qualification_mock(parser, args)
     print(canonical(annotate(args.input_file, args.out_dir, args.mock_backend, args.resume,
                              prompt_only=args.prompt_only)))
 

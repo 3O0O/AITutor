@@ -167,13 +167,12 @@ class Unit(Scratch):
         with self.assertRaises(ValueError):
             c.load_online(link)
         with self.assertRaises(ValueError):
-            c.check_key_location(src, [link], self.work / "out")
+            c.check_key_location(src, [link], self.work / "out", mock=True)
         # A separate Python process with a known path must actually be denied read access.
         code = """import sys,common_vllm as c
 p=sys.argv[1]
 assert open(p).read()
-if c._restrict_reads(c.Q7, True) == "software_only":
-    sys.exit(77)
+c._restrict_reads(c.Q7, True)
 try:
     open(p)
 except PermissionError:
@@ -181,8 +180,6 @@ except PermissionError:
 sys.exit(1)
 """
         child = subprocess.run([sys.executable, "-B", "-c", code, str(src)], cwd=ROOT)
-        if child.returncode == 77:
-            self.skipTest("no kernel read-isolation available")
         child.check_returncode()
 
     def test_one_model_per_child(self):
@@ -290,19 +287,18 @@ sys.exit(1)
                             self.assertIn('.replace("Z", "+00:00")', line)
                 continue
             subprocess.run(["bash", "-n", path], check=True)
-            gpu = path.name.startswith("sbatch_g")
-            partition = "gpu" if gpu else "debug"
-            for flag in ("--account=default", "--export=NONE", "--no-requeue", "--mem=65536M",
-                         "--nodes=1", "--ntasks=1", "--cpus-per-task=4", "--partition=" + partition,
-                         "--qos=" + partition + "_normal",
-                         "--gres=gpu:nvidia_h100_80gb_hbm3:1" if gpu else "--gres=gpu:1"):
-                self.assertIn("#SBATCH " + flag + "\n", text)
-            for item in ("set -euo pipefail", "umask 077", "gpu_uuid_monitor.py", "trap ", "wait "):
+            for item in ("#SBATCH --export=NONE", "#SBATCH --no-requeue", "set -euo pipefail",
+                         "umask 077", "STORY3_REQUIRE_LANDLOCK=1", "--mock-backend", "--companion-manifest"):
                 self.assertIn(item, text)
-            for key, value in c.OFFLINE.items():
-                if key != "VLLM_USE_V1":
-                    self.assertIn(key + "=" + value, text)
-            self.assertNotRegex(text, r"scontrol|SLURM_JOB_GPUS|gpu:40gb:1|\bssh\b")
+            self.assertNotRegex(text, r"(?i)scontrol|SLURM_JOB_GPUS|--gres|\bssh\b")
+            rejected = subprocess.run(["bash", path], capture_output=True, text=True)
+            self.assertEqual(rejected.returncode, 64)
+            self.assertIn("Phase 2A", rejected.stderr)
+            if path.name.startswith("sbatch_d3"):
+                result = subprocess.run(["bash", path, "--mock-backend", "--split=E3_holdout"],
+                                        capture_output=True, text=True)
+                self.assertEqual(result.returncode, 64)
+                self.assertIn("E3_holdout", result.stderr)
 
 
 def sample(i):
@@ -328,12 +324,12 @@ class EndToEnd(Scratch):
         for e in events:
             c.validate_record(e, SCHEMA)
             self.assertEqual(e["hardware_tag"], "mock-cpu")
-            self.assertIn(e["worker_sandbox_mode"], {"macos_sandbox", "landlock", "software_only"})
+            self.assertIn(e["worker_sandbox_mode"], {"landlock", "mock_audit"})
         return events
 
     def dev_file(self):
         def case(i):
-            return dict(sample(i), source_pool="L_long" if i < 10 else "P_pressure",
+            return dict(sample(i), pool="development", split="development", source_pool="L_long" if i < 10 else "P_pressure",
                         history=[dict(role="tutor", text="Count first."),
                                  dict(role="tutor", text="Trace steps."),
                                  dict(role="student", text="Then?"),
@@ -372,6 +368,47 @@ class EndToEnd(Scratch):
         self.assertEqual(len(c.read_jsonl(self.work / "malformed/events.jsonl")), 360)
         self.assertFalse((self.work / "malformed/frozen_prompts.json").exists())
 
+    def test_real_release_stops_before_any_input_or_output(self):
+        for program, args in (
+                (D1, ["faithfulness", "--development-file", "missing", "--answer-key-file", "missing",
+                      "--gate-file", "missing"]),
+                (D1, ["mini_e1", "--input-file", "missing"]),
+                (D2, ["probe", "--input-file", "missing"]),
+                (D2, ["e1p", "--input-file", "missing", "--degraded-rule-student"]),
+                (D2, ["e3a_bridge", "--input-file", "missing", "--prompt-only"]),
+                (D3, ["--input-file", "missing", "--resume"]),
+                (H100, ["--model", c.Q32, "--dev-gate-file", "missing", "--manifest-glob", "missing"]),
+                ("run_e1_prelocator.py", ["--input-file", "missing"])):
+            with self.subTest(program=program, args=args):
+                out = self.work / "out"
+                result = subprocess.run([sys.executable, "-B", ROOT / program, *args, "--out-dir", out],
+                                        capture_output=True, text=True)
+                self.assertEqual(result.returncode, 2)
+                self.assertIn("Phase 2A NPU", result.stderr)
+                self.assertNotIn("FileNotFoundError", result.stderr)
+                self.assertFalse(out.exists())
+
+    def test_companion_digest_checked_by_all_dev_runners(self):
+        bundles = self.work / "bundles"
+        subprocess.run([sys.executable, "-B", ROOT.parent / "scripts/generate_synthetic_companion.py",
+                        "--out-dir", bundles], capture_output=True, check=True)
+        for name in ("DEV6", "DEV16"):
+            rows = c.load_companion(bundles / (name + ".jsonl"), bundles / (name + ".manifest.json"),
+                                    name, mock=True)
+            self.assertEqual(len(rows), int(name[3:]))
+            with (bundles / (name + ".jsonl")).open("a") as stream:
+                stream.write(" ")
+        for program, task, args in (
+                (D1, "DEV16", ["mini_e1", "--input-file"]),
+                (D2, "DEV6", ["probe", "--student-manifest", bundles / "synthetic_student.json", "--input-file"]),
+                (D3, "DEV6", ["--input-file"]),
+                (H100, "DEV16", ["--model", c.Q32, "--manifest-glob", "missing", "--dev-gate-file"])):
+            with self.subTest(program=program):
+                error = self.invoke(program, "never", *args, bundles / (task + ".jsonl"),
+                                    "--companion-manifest", bundles / (task + ".manifest.json"), error=True)
+                self.assertIn("sha256", error.lower())
+                self.assertFalse((self.work / "never").exists())
+
     def test_mini(self):
         args = ("mini_e1", "--input-file", self.dev_file())
         events = self.invoke(D1, "mini", *args)
@@ -385,8 +422,14 @@ class EndToEnd(Scratch):
 
     def test_wave_resume_degradation_and_judges(self):
         def rollout(mode, start, directory, *extra):
-            args = (mode, "--input-file", self.fixture(mode + ".jsonl", [sample(start), sample(start+1)]),
-                    *extra)
+            split = {"probe": "development", "e1p": "E1P", "e3a_bridge": "E3A_bridge"}[mode]
+            rows = [dict(sample(i), split=split) for i in (start, start + 1)]
+            if "--degraded-rule-student" not in extra:
+                path = self.work / "synthetic_student.json"
+                c.atomic_json(path, dict(mock_backend=True, synthetic_fixture=True, models={
+                    c.LLAMA: dict(gate_pass=True, persona="Synthetic student", winner="prompt_v1_plain")}))
+                extra = (*extra, "--student-manifest", path)
+            args = (mode, "--input-file", self.fixture(mode + ".jsonl", rows), *extra)
             events = self.invoke(D2, directory, *args)
             self.assertEqual(events, self.invoke(D2, directory, *args, resume=True))
             traces = c.read_jsonl(self.work / directory / "trajectories.jsonl")
@@ -401,10 +444,11 @@ class EndToEnd(Scratch):
         rollout("e3a_bridge", 40, "branch")
         self.assertEqual(len(c.read_jsonl(self.work / "branch/candidates.jsonl")), 12)
         self.assertEqual(len(c.read_jsonl(self.work / "branch/bridge.jsonl")), 6)
-        self.fixture("e2.jsonl", [dict(sample(66), current_tutor="Can you say more?")])
+        self.fixture("e2.jsonl", [dict(sample(66), split="E2", pool="E2_pair", current_tutor="Can you say more?")])
         for task, name in [("E1", "pressure/e1p.jsonl"), ("E2", "e2.jsonl"),
                            ("E3A_bridge", "branch/bridge.jsonl")]:
-            c.atomic_json(self.work / (task+".ready.json"), dict(ready=True, task=task, input_file=name))
+            c.atomic_json(self.work / (task+".ready.json"), dict(
+                ready=True, task=task, split="E1P" if task == "E1" else task, input_file=name))
         c.atomic_json(self.work / "later.ready.json", dict(ready=False, task="E2", input_file="missing"))
         dev = self.dev_file()
         for model in (c.Q32, c.M24):
@@ -418,7 +462,7 @@ class EndToEnd(Scratch):
             self.assertEqual(len(self.invoke(H100, model, *args, resume=True)), len(events) + 16)
 
     def test_d3_torn_replay(self):
-        args = ("--input-file", self.fixture("points.jsonl", [sample(i) for i in range(6)]))
+        args = ("--input-file", self.fixture("points.jsonl", [dict(sample(i), split="development_e3b_6") for i in range(6)]))
         events = self.invoke(D3, "cost", *args)
         self.assertEqual(len(events), 6 * 50)
         out = self.work / "cost"

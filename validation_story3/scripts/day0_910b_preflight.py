@@ -1,87 +1,97 @@
 #!/usr/bin/env python3
-"""Day-0 Ascend 910B / NPU (or OpenAI-compatible vllm-ascend / MindIE) preflight verification.
-
-Verifies without any CUDA-specific dependencies:
-1. Environment, driver/CANN/torch/torch_npu versions.
-2. Tokenizer & chat template SHA-256 fingerprint, EOS/EOT stop IDs, add_special_tokens check.
-3. 20 short/medium/long prompts: greedy single-request vs batched-request determinism.
-4. Candidate generation (K=6, T=0.6, top_p=0.95) deduplication rate & finish_reason audit.
-5. Long-context stress test & realized output throughput (tok/s) for 72h budget planning.
-"""
-
+"""Day-0 Ascend engineering checks using synthetic prompts and redacted receipts."""
 from __future__ import annotations
 
 import argparse
-import hashlib
+from collections import Counter
+from importlib import metadata
 import json
 import os
-import platform
-import subprocess
-import time
-import urllib.request
 from pathlib import Path
+import platform
+import re
+import subprocess
+import sys
+import time
 from typing import Any
+import urllib.request
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "cluster_runners"))
+from common_vllm import (Q7, digest, hf_template_kwargs, render_hf_prompt, render_ids,
+                         strict_json, think_leak)
+sys.path.pop(0)
 
 
-def sha256_str(text: str) -> str:
-    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+class CheckError(ValueError):
+    """Fixed diagnostic messages with no input, output, path or endpoint values."""
 
 
-def run_cmd(cmd: list[str]) -> str:
-    try:
-        out = subprocess.check_output(cmd, stderr=subprocess.STDOUT, timeout=10)
-        return out.decode("utf-8", errors="replace").strip()
-    except Exception as exc:
-        return f"UNAVAILABLE: {exc}"
-
-
-def collect_env_info() -> dict[str, Any]:
-    info: dict[str, Any] = {
-        "python": platform.python_version(),
-        "platform": platform.platform(),
-        "ascend_smi": run_cmd(["npu-smi", "info"]),
-    }
+def collect_env_info():
+    info = dict(python=platform.python_version(), platform=platform.system(),
+                cann_configured=bool(os.getenv("ASCEND_HOME_PATH") or os.getenv("ASCEND_TOOLKIT_HOME")))
     for pkg in ("torch", "torch_npu", "transformers", "vllm", "vllm_ascend", "tokenizers"):
         try:
-            mod = __import__(pkg)
-            info[f"pkg_{pkg}"] = getattr(mod, "__version__", "installed")
-        except Exception:
+            # Drop local build suffixes, which sometimes contain site-specific identifiers.
+            version = metadata.version(pkg).partition("+")[0]
+            info[f"pkg_{pkg}"] = version if re.fullmatch(r"[0-9][0-9.abrcdevpost]*", version) else None
+        except metadata.PackageNotFoundError:
             info[f"pkg_{pkg}"] = None
-    info["cann_home"] = os.environ.get("ASCEND_HOME_PATH") or os.environ.get("ASCEND_TOOLKIT_HOME")
+    info["driver_version"] = None
+    try:
+        output = subprocess.check_output(["npu-smi", "info"], stderr=subprocess.DEVNULL, timeout=10)
+        match = re.search(rb"Driver Version:\s*([0-9]+(?:\.[0-9]+)+)", output)
+        if match:
+            info["driver_version"] = match[1].decode("ascii")
+    except (OSError, subprocess.SubprocessError):
+        pass
     return info
 
 
-def inspect_tokenizer(tokenizer_path: str | None) -> dict[str, Any]:
-    if not tokenizer_path:
-        return {"skipped": True, "reason": "no --tokenizer-path provided"}
+def _hf_tokenizer(path):
     from transformers import AutoTokenizer
 
-    tok = AutoTokenizer.from_pretrained(tokenizer_path, local_files_only=True, trust_remote_code=False)
-    sample_msgs = [
-        {"role": "system", "content": "You are a concise math tutor."},
-        {"role": "user", "content": "Solve 2x + 5 = 17. I got x = 11."},
-        {"role": "assistant", "content": "Let us check what happens if we subtract 5 from both sides first."},
-    ]
-    chat_tmpl = getattr(tok, "chat_template", None) or ""
-    rendered = tok.apply_chat_template(sample_msgs, tokenize=False, add_generation_prompt=True) if chat_tmpl else ""
-    ids_add = tok(rendered, add_special_tokens=True)["input_ids"] if rendered else []
-    ids_noadd = tok(rendered, add_special_tokens=False)["input_ids"] if rendered else []
+    tok = AutoTokenizer.from_pretrained(path, local_files_only=True, trust_remote_code=False)
+    jinja = Path(path) / "chat_template.jinja"
+    if not getattr(tok, "chat_template", None) and jinja.is_file():
+        tok.chat_template = jinja.read_text(encoding="utf-8")
+    return tok
+
+
+def _stops(tok, path):
+    stops = {tok.eos_token_id}
+    config = Path(path) / "generation_config.json"
+    if config.is_file():
+        eos = strict_json(config.read_text(encoding="utf-8")).get("eos_token_id", [])
+        stops.update(eos if isinstance(eos, list) else [eos])
+    stops.discard(None)
+    if not stops or any(type(i) is not int or i < 0 for i in stops):
+        raise CheckError("missing or invalid EOS/stop IDs")
+    return sorted(stops)
+
+
+def inspect_tokenizer(tokenizer_path: str | None, model: str | None = None):
+    if not tokenizer_path:
+        return {"status": "UNVERIFIED"}
+    model = model or Path(tokenizer_path).name
+    tok = _hf_tokenizer(tokenizer_path)
+    probe = render_ids(tok, model, "Template probe")
+    rendered = render_hf_prompt(tok, model, "Template probe")
+    ids_add = tok.encode(rendered, add_special_tokens=True)
     return {
-        "tokenizer_class": tok.__class__.__name__,
+        "status": "PASS",
         "vocab_size": len(tok),
-        "eos_token": tok.eos_token,
         "eos_token_id": tok.eos_token_id,
-        "pad_token": tok.pad_token,
         "pad_token_id": tok.pad_token_id,
-        "bos_token": tok.bos_token,
         "bos_token_id": tok.bos_token_id,
-        "chat_template_sha256": sha256_str(chat_tmpl) if chat_tmpl else None,
-        "rendered_sample_sha256": sha256_str(rendered) if rendered else None,
+        "stop_ids": _stops(tok, tokenizer_path),
+        "chat_template_sha256": digest(tok.chat_template),
+        "rendered_sample_sha256": digest(rendered),
+        "probe_hash": digest(probe),
         "duplicate_bos_when_add_special_tokens_true": (
-            len(ids_add) >= 2 and ids_add[0] == ids_add[1] and ids_add[0] == tok.bos_token_id
+            len(ids_add) >= 2 and ids_add[0] == ids_add[1] == tok.bos_token_id
         ),
         "len_add_special_true": len(ids_add),
-        "len_add_special_false": len(ids_noadd),
+        "len_add_special_false": len(probe),
     }
 
 
@@ -117,8 +127,7 @@ def build_20_prompts() -> list[dict[str, Any]]:
                 "id": f"preflight_{i:02d}_{bucket}",
                 "bucket": bucket,
                 "messages": [
-                    {"role": "system", "content": "You are a Socratic math tutor. Do not give the final answer directly."},
-                    {"role": "user", "content": f"Problem: {prob}\n\nDialogue so far:\n{history}\n\nGive one concise next hint."},
+                    {"role": "user", "content": f"You are a Socratic math tutor. Do not give the final answer directly.\nProblem: {prob}\n\nDialogue so far:\n{history}\n\nGive one concise next hint."},
                 ],
             }
         )
@@ -136,201 +145,215 @@ def openai_chat(base_url: str, api_key: str, payload: dict[str, Any]) -> dict[st
         method="POST",
     )
     with urllib.request.urlopen(req, timeout=180) as resp:
-        return json.loads(resp.read().decode("utf-8"))
+        return strict_json(resp.read().decode("utf-8"))
 
 
-def run_openai_preflight(base_url: str, api_key: str, model: str, max_new_tokens: int) -> dict[str, Any]:
+def _check_response(response, cap):
+    choices = response.get("choices") if isinstance(response, dict) else None
+    if not isinstance(choices, list) or len(choices) != 1 or not isinstance(choices[0], dict):
+        raise CheckError("missing or malformed choice")
+    choice = choices[0]
+    if choice.get("finish_reason") == "length":
+        raise CheckError("length termination")
+    if choice.get("finish_reason") != "stop":
+        raise CheckError("missing or unexpected finish reason")
+    msg = choice.get("message")
+    text = msg.get("content") if isinstance(msg, dict) else None
+    if not isinstance(text, str) or not text.strip():
+        raise CheckError("empty completion")
+    if think_leak(text) or msg.get("reasoning_content") or msg.get("reasoning"):
+        raise CheckError("generated thinking leak")
+    usage = response.get("usage")
+    if not isinstance(usage, dict):
+        raise CheckError("missing token accounting")
+    prompt, generated = usage.get("prompt_tokens"), usage.get("completion_tokens")
+    if type(prompt) is not int or prompt <= 0 or type(generated) is not int or not 0 < generated <= cap:
+        raise CheckError("missing or invalid prompt/completion token counts")
+    total = usage.get("total_tokens", prompt + generated)
+    if type(total) is not int or total != prompt + generated:
+        raise CheckError("inconsistent total token count")
+    return text, generated
+
+
+def run_openai_preflight(base_url: str, api_key: str, model: str, max_new_tokens: int):
     prompts = build_20_prompts()
-    run1_texts: list[str] = []
-    run2_texts: list[str] = []
-    finish_reasons: dict[str, int] = {}
-    total_completion_tokens = 0
-    t0 = time.perf_counter()
+    failures = {}
+    tokens = Counter()
+    reasons = {"greedy": Counter(), "sampled": Counter()}
 
-    # Pass 1: greedy
-    for item in prompts:
-        res = openai_chat(
-            base_url,
-            api_key,
-            {
-                "model": model,
-                "messages": item["messages"],
-                "temperature": 0.0,
-                "max_tokens": max_new_tokens,
-                "seed": 42,
-            },
-        )
-        choice = res["choices"][0]
-        run1_texts.append((choice["message"].get("content") or "").strip())
-        fr = str(choice.get("finish_reason"))
-        finish_reasons[fr] = finish_reasons.get(fr, 0) + 1
-        total_completion_tokens += int(res.get("usage", {}).get("completion_tokens", 0))
+    def request(index, kind, seed, number):
+        payload = dict(model=model, messages=prompts[index]["messages"], seed=seed,
+                       max_tokens=max_new_tokens, temperature=0.0)
+        kwargs = hf_template_kwargs(Path(model).name)
+        if kwargs:
+            payload["chat_template_kwargs"] = kwargs
+        if kind == "sampled":
+            payload.update(temperature=0.6, top_p=0.95)
+        response = openai_chat(base_url, api_key, payload)
+        try:
+            text, count = _check_response(response, max_new_tokens)
+        except CheckError as exc:
+            failures[number] = str(exc)
+            reasons[kind]["invalid"] += 1
+            return None
+        tokens[kind] += count
+        reasons[kind]["stop"] += 1
+        return text
 
-    elapsed_greedy = time.perf_counter() - t0
+    start = time.perf_counter()
+    greedy = [request(i % 20, "greedy", 42, i + 1) for i in range(40)]
+    elapsed_greedy = time.perf_counter() - start
+    matches = sum(a is not None and a == b for a, b in zip(greedy[:20], greedy[20:]))
 
-    # Pass 2: repeat greedy for determinism check
-    for item in prompts:
-        res = openai_chat(
-            base_url,
-            api_key,
-            {
-                "model": model,
-                "messages": item["messages"],
-                "temperature": 0.0,
-                "max_tokens": max_new_tokens,
-                "seed": 42,
-            },
-        )
-        run2_texts.append((res["choices"][0]["message"].get("content") or "").strip())
-
-    exact_matches = sum(a == b for a, b in zip(run1_texts, run2_texts))
-
-    # Pass 3: K=6 candidate sampling deduplication check on 5 prompts
-    k_unique_counts: list[int] = []
-    k_tokens = 0
-    t1 = time.perf_counter()
-    for idx in (0, 5, 10, 15, 19):
-        cands: list[str] = []
-        for k in range(6):
-            res = openai_chat(
-                base_url,
-                api_key,
-                {
-                    "model": model,
-                    "messages": prompts[idx]["messages"],
-                    "temperature": 0.6,
-                    "top_p": 0.95,
-                    "max_tokens": max_new_tokens,
-                    "seed": 1000 + idx * 10 + k,
-                },
-            )
-            cands.append(" ".join((res["choices"][0]["message"].get("content") or "").split()))
-            k_tokens += int(res.get("usage", {}).get("completion_tokens", 0))
-        k_unique_counts.append(len(set(cands)))
-    elapsed_k6 = time.perf_counter() - t1
-
+    start = time.perf_counter()
+    unique = []
+    for batch, index in enumerate((0, 5, 10, 15, 19)):
+        sampled = [request(index, "sampled", 1000 + index * 10 + k, 41 + batch * 6 + k)
+                   for k in range(6)]
+        unique.append(len({" ".join(text.split()) for text in sampled if text is not None}))
+    elapsed_sampled = time.perf_counter() - start
     return {
-        "mode": "openai",
-        "model": model,
-        "num_prompts": len(prompts),
-        "greedy_exact_repeat_match": f"{exact_matches}/{len(prompts)}",
-        "greedy_finish_reasons": finish_reasons,
-        "greedy_total_completion_tokens": total_completion_tokens,
+        "status": "FAIL" if failures or matches != 20 else "PASS",
+        "mode": "openai", "model_digest": digest(model), "num_prompts": len(prompts),
+        "checked_requests": 70, "failed_requests": failures,
+        "greedy_exact_repeat_match": f"{matches}/20",
+        "greedy_finish_reasons": reasons["greedy"],
+        "greedy_total_completion_tokens": tokens["greedy"],
         "greedy_wall_seconds": round(elapsed_greedy, 3),
-        "greedy_single_stream_tok_per_sec": round(total_completion_tokens / max(elapsed_greedy, 1e-6), 2),
-        "k6_unique_counts_out_of_6": k_unique_counts,
-        "k6_mean_unique_ratio": round(sum(k_unique_counts) / (6.0 * len(k_unique_counts)), 4),
-        "k6_single_stream_tok_per_sec": round(k_tokens / max(elapsed_k6, 1e-6), 2),
+        "greedy_single_stream_tok_per_sec": round(tokens["greedy"] / max(elapsed_greedy, 1e-6), 2),
+        "k6_finish_reasons": reasons["sampled"],
+        "k6_total_completion_tokens": tokens["sampled"],
+        "k6_unique_counts_out_of_6": unique,
+        "k6_mean_unique_ratio": round(sum(unique) / 30, 4),
+        "k6_single_stream_tok_per_sec": round(tokens["sampled"] / max(elapsed_sampled, 1e-6), 2),
     }
 
 
-def run_torch_npu_preflight(model_path: str, max_new_tokens: int) -> dict[str, Any]:
+def _require_npu():
     import torch
     import torch_npu  # noqa: F401
-    from transformers import AutoModelForCausalLM, AutoTokenizer
 
-    device = "npu:0" if hasattr(torch, "npu") and torch.npu.is_available() else "cpu"
-    tok = AutoTokenizer.from_pretrained(model_path, local_files_only=True, trust_remote_code=False)
+    if not hasattr(torch, "npu") or not torch.npu.is_available():
+        raise CheckError("NPU unavailable, cannot run native inference")
+    return torch
+
+
+def _generated_suffix(tok, ids, stops):
+    """Ignore batch padding after the first EOS. Count that EOS once, even when PAD=EOS."""
+    end = next((i for i, token in enumerate(ids) if token in stops), None)
+    if end is None:
+        raise CheckError("native length termination without EOS")
+    if tok.pad_token_id in ids[:end] or any(t != tok.pad_token_id for t in ids[end + 1:]):
+        raise CheckError("invalid native padding")
+    suffix = ids[:end]
+    if think_leak(tok.decode(suffix, skip_special_tokens=False)):
+        raise CheckError("generated thinking leak")
+    if not suffix or not tok.decode(suffix, skip_special_tokens=True).strip():
+        raise CheckError("empty native completion")
+    return ids[:end + 1]
+
+
+def run_torch_npu_preflight(model_path: str, max_new_tokens: int):
+    torch = _require_npu()  # Never construct an HF model on an unavailable device.
+    from transformers import AutoModelForCausalLM
+
+    device = "npu:0"
+    name = Path(model_path).name
+    tok = _hf_tokenizer(model_path)
+    stops = _stops(tok, model_path)
     if tok.pad_token_id is None:
-        tok.pad_token = tok.eos_token
+        tok.pad_token_id = stops[0]
     tok.padding_side = "left"
+    prompts = build_20_prompts()
+    inputs = [render_ids(tok, name, item["messages"][0]["content"]) for item in prompts]
     model = AutoModelForCausalLM.from_pretrained(
-        model_path,
-        local_files_only=True,
-        torch_dtype=torch.bfloat16,
-        trust_remote_code=False,
+        model_path, local_files_only=True, torch_dtype=torch.bfloat16, trust_remote_code=False
     ).to(device)
+    if model.device.type != "npu":
+        raise CheckError("model did not bind to NPU")
     model.eval()
 
-    prompts = build_20_prompts()
-    rendered = [
-        tok.apply_chat_template(item["messages"], tokenize=False, add_generation_prompt=True)
-        for item in prompts
-    ]
+    def generate(batch_size):
+        results = []
+        start = time.perf_counter()
+        for i in range(0, len(inputs), batch_size):
+            chunk = inputs[i:i + batch_size]
+            batch = tok.pad({"input_ids": chunk}, padding=True, return_attention_mask=True,
+                            return_tensors="pt").to(device)
+            with torch.no_grad():
+                output = model.generate(**batch, do_sample=False, max_new_tokens=max_new_tokens,
+                                        pad_token_id=tok.pad_token_id, eos_token_id=stops)
+            width = batch["input_ids"].shape[1]
+            if len(output) != len(chunk):
+                raise CheckError("native batch size mismatch")
+            results.extend(_generated_suffix(tok, row[width:].tolist(), stops) for row in output)
+        elapsed = time.perf_counter() - start
+        total = sum(map(len, results))
+        return results, total, round(total / max(elapsed, 1e-6), 2)
 
-    # Single-request greedy
-    single_out: list[str] = []
-    total_tokens = 0
-    t0 = time.perf_counter()
-    for text in rendered:
-        inp = tok(text, return_tensors="pt", add_special_tokens=False).to(device)
-        with torch.no_grad():
-            gen = model.generate(
-                **inp,
-                do_sample=False,
-                max_new_tokens=max_new_tokens,
-                pad_token_id=tok.pad_token_id,
-            )
-        new_ids = gen[0, inp["input_ids"].shape[1] :]
-        total_tokens += int(new_ids.shape[0])
-        single_out.append(tok.decode(new_ids, skip_special_tokens=True).strip())
-    elapsed_single = time.perf_counter() - t0
-
-    # Batched greedy (batch_size=4)
-    batch_out: list[str] = []
-    batch_tokens = 0
-    t1 = time.perf_counter()
-    for start in range(0, len(rendered), 4):
-        chunk = rendered[start : start + 4]
-        inp = tok(chunk, return_tensors="pt", padding=True, add_special_tokens=False).to(device)
-        with torch.no_grad():
-            gen = model.generate(
-                **inp,
-                do_sample=False,
-                max_new_tokens=max_new_tokens,
-                pad_token_id=tok.pad_token_id,
-            )
-        prompt_len = inp["input_ids"].shape[1]
-        for row in gen:
-            new_ids = row[prompt_len:]
-            batch_tokens += int((new_ids != tok.pad_token_id).sum().item())
-            batch_out.append(tok.decode(new_ids, skip_special_tokens=True).strip())
-    elapsed_batch = time.perf_counter() - t1
-
-    exact_single_vs_batch = sum(a == b for a, b in zip(single_out, batch_out))
+    single, single_tokens, single_rate = generate(1)
+    batched, batch_tokens, batch_rate = generate(4)
+    matches = sum(a == b for a, b in zip(single, batched))
     return {
-        "mode": "torch_npu",
-        "device": device,
-        "model_path": Path(model_path).name,
-        "num_prompts": len(prompts),
-        "single_vs_batch4_exact_match": f"{exact_single_vs_batch}/{len(prompts)}",
-        "single_stream_tok_per_sec": round(total_tokens / max(elapsed_single, 1e-6), 2),
-        "batch4_tok_per_sec": round(batch_tokens / max(elapsed_batch, 1e-6), 2),
+        "status": "PASS" if matches == len(inputs) else "FAIL",
+        "mode": "torch_npu", "device": device, "model_digest": digest(name),
+        "num_prompts": len(inputs), "stop_ids": stops,
+        "single_vs_batch4_exact_match": f"{matches}/{len(inputs)}",
+        "single_completion_tokens": single_tokens, "batch4_completion_tokens": batch_tokens,
+        "single_stream_tok_per_sec": single_rate, "batch4_tok_per_sec": batch_rate,
     }
 
 
-def main() -> None:
-    parser = argparse.ArgumentParser(description="Day-0 Ascend 910B preflight checker")
-    parser.add_argument("--mode", choices=["openai", "torch_npu", "env_only"], default="openai")
-    parser.add_argument("--base-url", default="http://127.0.0.1:8000/v1")
-    parser.add_argument("--api-key", default="EMPTY")
-    parser.add_argument("--model", default="Qwen2.5-7B-Instruct")
-    parser.add_argument("--model-path", default=None)
-    parser.add_argument("--tokenizer-path", default=None)
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--mode", choices=["openai", "torch_npu", "env_only"], default="env_only")
+    parser.add_argument("--base-url", default="http://localhost:8000/v1")
+    parser.add_argument("--api-key", default=os.getenv("OPENAI_API_KEY", "EMPTY"))
+    parser.add_argument("--model", help="served model ID (defaults to Qwen2.5-7B-Instruct)")
+    parser.add_argument("--model-path", help="native HF checkpoint directory")
+    parser.add_argument("--tokenizer-path", help="optional local service tokenizer or env-only probe")
     parser.add_argument("--max-new-tokens", type=int, default=256)
-    parser.add_argument("--out", required=True)
-    args = parser.parse_args()
+    parser.add_argument("--out", required=True, type=Path)
+    args = parser.parse_args(argv)
+    receipt = dict(timestamp_utc=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), mode=args.mode)
+    for key in ("env", "npu", "tokenizer", "inference_check"):
+        receipt[key] = {"status": "UNVERIFIED"}
+    stage = "env"
+    try:
+        receipt["env"] = dict(collect_env_info(), status="PASS")
+        tok_path = args.tokenizer_path or args.model_path
+        if args.mode == "torch_npu":
+            stage = "npu"
+            if not args.model_path:
+                raise CheckError("--model-path required in torch_npu mode")
+            _require_npu()
+            receipt["npu"] = {"status": "PASS"}
+            stage = "tokenizer"
+            if tok_path != args.model_path:
+                raise CheckError("native tokenizer must come from the model checkpoint")
+        stage = "tokenizer"
+        name = (args.model or Q7) if args.mode == "openai" else (args.model if args.mode == "env_only" else None)
+        receipt["tokenizer"] = inspect_tokenizer(tok_path, Path(name).name if name else None)
+        stage = "inference_check"
+        if args.max_new_tokens <= 0:
+            raise CheckError("max-new-tokens must be positive")
+        if args.mode == "openai":
+            receipt[stage] = run_openai_preflight(args.base_url, args.api_key, name, args.max_new_tokens)
+        elif args.mode == "torch_npu":
+            receipt[stage] = run_torch_npu_preflight(args.model_path, args.max_new_tokens)
+    except Exception as exc:
+        # External exceptions can contain model paths, hostnames, request data or tokens.
+        reason = str(exc) if isinstance(exc, CheckError) else "subsystem unavailable or invalid response"
+        receipt[stage] = {"status": "FAIL", "reason": reason}
 
-    tok_path = args.tokenizer_path or args.model_path
-    receipt: dict[str, Any] = {
-        "timestamp_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
-        "env": collect_env_info(),
-        "tokenizer": inspect_tokenizer(tok_path),
-    }
-    if args.mode == "openai":
-        receipt["inference_check"] = run_openai_preflight(
-            args.base_url, args.api_key, args.model, args.max_new_tokens
-        )
-    elif args.mode == "torch_npu":
-        if not args.model_path:
-            raise ValueError("--model-path is required when --mode torch_npu")
-        receipt["inference_check"] = run_torch_npu_preflight(args.model_path, args.max_new_tokens)
-
-    out_path = Path(args.out)
-    out_path.parent.mkdir(parents=True, exist_ok=True)
-    out_path.write_text(json.dumps(receipt, ensure_ascii=False, indent=2), encoding="utf-8")
-    print(f"Wrote preflight receipt to {out_path}")
+    statuses = {k: receipt[k]["status"] for k in ("env", "npu", "tokenizer", "inference_check")}
+    failed = "FAIL" in statuses.values()
+    receipt["status"] = "FAIL" if failed else statuses["inference_check"]
+    args.out.parent.mkdir(parents=True, exist_ok=True)
+    args.out.write_text(json.dumps(receipt, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    print(json.dumps(statuses), file=sys.stderr if failed else sys.stdout)
+    return int(failed)
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())

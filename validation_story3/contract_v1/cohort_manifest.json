@@ -1,0 +1,47 @@
+{
+  "contract_version": "contract_v1.1",
+  "eduardo": {
+    "strata": [
+      {
+        "N_h": 98,
+        "n_h": 16,
+        "stratum": "2-3"
+      },
+      {
+        "N_h": 90,
+        "n_h": 24,
+        "stratum": "4"
+      },
+      {
+        "N_h": 23,
+        "n_h": 12,
+        "stratum": "5"
+      },
+      {
+        "N_h": 8,
+        "n_h": 7,
+        "stratum": "6-7"
+      },
+      {
+        "N_h": 1,
+        "n_h": 1,
+        "stratum": "8+"
+      }
+    ]
+  },
+  "sizes": {
+    "E1P_24": 24,
+    "E1_L": 80,
+    "E1_N": 120,
+    "E1_S": 60,
+    "E2_sb_base": 24,
+    "E3A_bridge_24": 24,
+    "E3B_holdout_24": 24,
+    "development_e1_pressure": 6,
+    "development_e3b_6": 6,
+    "development_sb_long": 10,
+    "development_student": 20,
+    "faithfulness_gate_30": 30,
+    "faithfulness_reserve_30": 30
+  }
+}

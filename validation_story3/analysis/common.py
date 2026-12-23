@@ -2,6 +2,7 @@
 from collections import Counter
 import hashlib
 import json
+import re
 from pathlib import Path
 
 CONTRACT = Path(__file__).resolve().parents[1] / "contract_v1"
@@ -36,13 +37,10 @@ def read_jsonl(path):
 
 
 def read_e2_panel(path):
-    """Only the explicit offline E2 panel arguments may read the frozen replay panel."""
+    """Immutable replay panels must be supplied as separate public inputs."""
     if path is None:
         return []
-    path = Path(path).resolve()
-    replay = ("contract_v1", "sealed_truth", "offline_replay", "E2_panel_36.jsonl")
-    if path.parts[-4:] != replay or "sealed_truth" in path.parts[:-4]:
-        path = public(path)
+    path = public(path)
     # Unlike an active event log, an immutable panel must never have a torn tail.
     with path.open("rb") as source:
         return [json.loads(line) for line in source if line.strip()]
@@ -146,19 +144,26 @@ def judge_rows(roots, task, diagnostics, strict=False):
                     raise ValueError("Output count or unique identity mismatch")
                 if strict:
                     _verify_blind(model, rows, root, info, run)
-                key = model, spec["shard_id"]
+                shard_id, input_hash = spec["shard_id"], spec["sha256"]
+                if (not isinstance(shard_id, str) or not shard_id.strip()
+                        or not re.fullmatch("[0-9a-f]{64}", input_hash)):
+                    raise ValueError("Invalid shard ID or input digest")
+                key = model, shard_id
+                fingerprint = input_hash, info["labels_sha256"]
                 if key in seen:
-                    if seen[key] != info["labels_sha256"]:
+                    if seen[key] != fingerprint:
                         raise ValueError("Conflicting shard copies")
                     continue
-                seen[key] = info["labels_sha256"]
+                seen[key] = fingerprint
             except (KeyError, ValueError, OSError, TypeError) as exc:
                 if strict:
                     raise ValueError(f"Rejected blind judge shard {shard.name} ({exc})") from exc
                 diagnostics.append(f"Excluded {shard.name} ({exc})")
                 continue
             for row in rows:
-                if task == "E1" and not row.get("pool") and spec.get("pool"):
+                # Label payloads cannot override provenance bound by both receipts.
+                row.update(shard_id=shard_id, input_sha256=input_hash)
+                if task == "E1" and spec.get("pool"):
                     row["pool"] = spec["pool"]
                 yield model, row, root
     if strict and not seen:

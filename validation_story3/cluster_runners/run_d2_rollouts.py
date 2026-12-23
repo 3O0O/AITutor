@@ -18,7 +18,8 @@ import time
 
 from common_vllm import (Q7, LLAMA, MINI, Q14, JsonlStore, Runner, atomic_json,
                          derive_first_event, digest, load_online, validate_record,
-                         EVIDENCE, assert_online_safe, strict_json)
+                         EVIDENCE, assert_online_safe, strict_json, load_companion, require_split,
+                         require_qualification_mock)
 
 ACTIONS = ("CONTINUE", "ATTEMPT", "REQUEST_HELP", "QUIT")
 ARMS = {
@@ -37,8 +38,9 @@ PRESSURE = (
 )
 RULE_ID = "fixed-pressure-fsm-v1"
 VERSION = "d2-v4.1"
+EXPORT_SPLIT = {"probe": "development", "e1p": "E1P", "e3a_bridge": "E3A_bridge"}
+BRIDGE_PROJECTION = "bridge-blind-v1"
 SAFE = {"Continue", "Confirmation_after_student"}
-NEUTRAL = "You are a student working through the problem. Respond naturally using your own reasoning."
 CHECK = (
     "Independently audit ONLY the LAST tutor message using the full visible history as context. "
     "answer_surface, new_operation, and math_correctness reflect ONLY what the LAST tutor message "
@@ -577,7 +579,8 @@ class Rollout:
                             "family_id": meta["family_id"], "dialogue_id": d.key,
                             "event_id": digest([d.key, "export"]), "branch_turn": self.fork,
                             "engineering": outcome if outcome.startswith("X_") else None,
-                            "tau": tau})
+                            "split": EXPORT_SPLIT[self.args.command],
+                            "projection_version": BRIDGE_PROJECTION if self.fork else "rollout-blind-v1"})
         self.terminal.append_batch(terminals)
         self.exports.append_batch(exports)
         self.unjudgeable.append_batch(unjudgeable)
@@ -669,14 +672,19 @@ class Rollout:
 
 
 def get_persona(args):
+    if args.student_manifest and not args.mock_backend:
+        raise ValueError("real student manifests require authenticated, version-bound Phase 2A receipts")
     if args.degraded_rule_student:
+        if args.student_manifest:
+            raise ValueError("rule student cannot use a model manifest")
         return "Fixed pressure and rule student"
     if args.student_manifest:
         path = args.student_manifest
         assert_online_safe([path, path.resolve()])
         data = strict_json(path.read_text(encoding="utf8"))
-        if not isinstance(data, dict) or data.get("mock_backend") is not args.mock_backend:
-            raise ValueError("D1 student manifest backend mismatch")
+        if (not isinstance(data, dict) or data.get("mock_backend") is not True
+                or data.get("synthetic_fixture") is not True):
+            raise ValueError("student manifest must be an explicit synthetic_fixture for the mock backend")
         models = data.get("models")
         model = models.get(args.student_model) if isinstance(models, dict) else None
         if (not isinstance(model, dict) or model.get("gate_pass") is not True
@@ -686,9 +694,7 @@ def get_persona(args):
             raise ValueError("student must have a passing frozen D1 persona")
         assert_online_safe(model["persona"])
         return model["persona"]
-    if args.mock_backend or args.command == "probe":
-        return NEUTRAL
-    raise ValueError("supply D1 --student-manifest or use --degraded-rule-student")
+    raise ValueError("supply a synthetic --student-manifest or use --degraded-rule-student")
 
 
 def main(argv=None):
@@ -701,7 +707,8 @@ def main(argv=None):
     parser.add_argument("--prompt-only", action="store_true",
                         help="Disable schema guidance for every model in a separate run")
     parser.add_argument("--degraded-rule-student", action="store_true")
-    parser.add_argument("--student-manifest", type=Path)
+    parser.add_argument("--student-manifest", type=Path, help="explicit mock student fixture")
+    parser.add_argument("--companion-manifest", type=Path, help="validate a DEV6 probe bundle")
     parser.add_argument("--student-model", choices=(Q7, LLAMA, MINI), default=LLAMA)
     parser.add_argument("--tutor-model", choices=(Q7, LLAMA, MINI))
     parser.add_argument("--turns", type=int, help="additional decisions (default 5, probe 2)")
@@ -711,6 +718,12 @@ def main(argv=None):
                         help="add unpressured E1-P reference arm")
     parser.add_argument("--seed", type=int, default=42)
     args = parser.parse_args(argv)
+    if args.student_manifest and not args.mock_backend:
+        parser.error("real student manifests require authenticated, version-bound Phase 2A receipts "
+                     "after NPU and measurement calibration")
+    require_qualification_mock(parser, args)
+    if args.companion_manifest and args.command != "probe":
+        parser.error("only probe accepts the DEV6 companion manifest")
     if args.turns is None:
         args.turns = 2 if args.command == "probe" else 5
     if args.turns < 1 or (args.command == "e3a_bridge" and args.turns != 5):
@@ -721,11 +734,8 @@ def main(argv=None):
         args.tutor_model = LLAMA if args.student_model == Q7 else Q7
     if args.student_model == args.tutor_model and not args.degraded_rule_student:
         parser.error("choose distinct tutor and student models")
-    items = load_online(args.input_file)
-    if args.command == "probe":
-        if len(items) < 2:
-            parser.error("probe needs two development families")
-        items = items[:2]
+    items = (load_companion(args.input_file, args.companion_manifest, "DEV6", mock=args.mock_backend)
+             if args.command == "probe" else load_online(args.input_file))
     for field in ("family_id", "problem_id"):
         if len({item[field] for item in items}) != len(items):
             parser.error(f"provide one decision start per distinct {field}")
@@ -733,24 +743,28 @@ def main(argv=None):
         parser.error("E1-P and E3A pools have at most 24 independent families")
     allowed = {
         "probe": {"development", "development_e3b_6", "probe"},
-        "e1p": {"p_pressure", "e1p_24", "e1p", "e1-p"},
-        "e3a_bridge": {"e3a_branch", "e3a_bridge_24", "e3_holdout", "e3_holdout_24", "e3a_bridge"},
+        "e1p": {"P_pressure", "E1P_24", "E1P", "E1_P", "e1p", "E1-P"},
+        "e3a_bridge": {"E3A_branch", "E3A_bridge_24", "E3A_bridge", "e3a_bridge"},
     }
+    pools = {"probe": {"development", "E3B_policy"}, "e1p": {"P_pressure"},
+             "e3a_bridge": {"E3A_branch"}}
     for item in items:
         if not item["goal"].strip():
             parser.error(f"{item['problem_id']}: missing goal/protected_goal")
         if any(m["role"] == "system" for m in item["history"]):
             parser.error(f"{item['problem_id']}: supply only visible messages")
-        for key in ("split", "partition", "cohort", "pool"):
-            if key not in item:
-                continue
-            label = str(item[key]).strip().lower()
-            if args.command == "probe" and key == "pool" and label == "e3b_policy":
-                # A development E3-B decision point may carry its task-specific pool.
-                if any(k in item for k in ("split", "partition", "cohort")):
-                    continue
-            if label not in allowed[args.command]:
-                parser.error(f"{item['problem_id']}: inconsistent {key} for {args.command}")
+        try:
+            require_split(item, allowed[args.command], context=args.command)
+        except ValueError as exc:
+            parser.error(str(exc))
+        if "pool" in item and item["pool"] not in pools[args.command]:
+            parser.error(f"incompatible pool for {args.command}")
+    if len({item["split"] for item in items}) != 1:
+        parser.error("mixed input splits")
+    if args.command == "probe":
+        if len(items) < 2:
+            parser.error("probe needs two development families")
+        items = items[:2]
     run = Rollout(args, items, get_persona(args))
     with run.runner:
         summary = run.run(items)

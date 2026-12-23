@@ -1,0 +1,11 @@
+{
+  "contract_version": "contract_v1.1",
+  "final_judges": [
+    "Qwen3-32B",
+    "Mistral-Small-24B-Instruct-2501"
+  ],
+  "runtime_roles": {
+    "online_truth_access": false,
+    "runtime_access": "visible prefix only"
+  }
+}

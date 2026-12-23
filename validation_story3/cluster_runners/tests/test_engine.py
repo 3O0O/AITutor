@@ -74,6 +74,35 @@ def fake_cuda(total=40, free=39, count=1):
 
 
 class Engine(unittest.TestCase):
+    def test_weight_root_reaches_actual_isolated_child(self):
+        with tempfile.TemporaryDirectory(dir=ROOT) as directory:
+            root = Path(directory).resolve()
+            alias = root / "alias"
+            alias.symlink_to(root, target_is_directory=True)
+            for i, env in enumerate(({}, {"WEIGHTS": str(alias)},
+                                     {"STORY3_WEIGHTS_DIR": str(root)},
+                                     {"STORY3_WEIGHTS_DIR": str(alias), "WEIGHTS": str(root)})):
+                with self.subTest(i=i), patch.dict(os.environ, env, clear=True):
+                    with c.Runner(root / str(i), {}, mock_backend=True) as runner:
+                        manifest = c.strict_json((runner.root / "run.json").read_bytes())
+                        expected = str(root / c.Q7) if env else None
+                        self.assertEqual(manifest["model_paths"][c.Q7], expected)
+                        row, = runner.wave(c.Q7, [dict(event_id="probe", prompt="hello")])
+                        self.assertNotEqual(row["worker_pid"], os.getpid())
+                        self.assertEqual(row["worker_model_path_hash"], c.digest(expected))
+
+    def test_reject_bad_or_missing_weight_roots_before_exec(self):
+        for env in ({}, {"WEIGHTS": "relative"}, {"STORY3_WEIGHTS_DIR": ""},
+                    {"STORY3_WEIGHTS_DIR": "/path/to/weights"}, {"WEIGHTS": "/$MOUNT/models"},
+                    {"WEIGHTS": "/<root>/models"}, {"WEIGHTS": "/"},
+                    {"STORY3_WEIGHTS_DIR": "/one", "WEIGHTS": "/two"}):
+            with self.subTest(env=env), patch.dict(os.environ, env, clear=True), \
+                    patch.object(c.subprocess, "Popen") as launch:
+                with self.assertRaises(ValueError):
+                    c._Session(c.Q7, False, ROOT)._start()
+                launch.assert_not_called()
+
+
     def test_v0_guidance_is_per_request_and_preserves_schema_order(self):
         class LlamaTokenizer(HF):
             def apply_chat_template(self, messages, **kwargs):
@@ -94,8 +123,9 @@ class Engine(unittest.TestCase):
             "vllm.sampling_params": NS(GuidedDecodingParams=NS),
         }
         with tempfile.TemporaryDirectory(dir=ROOT) as folder, patch.dict(sys.modules, modules), \
-                patch.dict(c.MODELS, {c.LLAMA: folder}), patch.object(c, "cuda_uuid", return_value="MIG"):
-            infer = c._engine(c.LLAMA)
+                patch.object(c, "cuda_uuid", return_value="MIG"):
+            (Path(folder) / c.LLAMA).mkdir()
+            infer = c._engine(c.LLAMA, Path(folder))
             session = NS(model=c.LLAMA, mock=False,
                          request=lambda batch: infer(c.strict_json(c.canonical(batch))))
             rows = c.run_vllm_batch_isolated(c.LLAMA, jobs, session=session)
@@ -144,7 +174,8 @@ class Engine(unittest.TestCase):
         self.assertNotIn("H100", c._check_device(c.Q32, other)["hardware_tag"])
 
     def test_resume_binds_run_wide_hardware(self):
-        with tempfile.TemporaryDirectory(dir=ROOT) as folder:
+        with tempfile.TemporaryDirectory(dir=ROOT) as folder, \
+                patch.dict(os.environ, {"STORY3_WEIGHTS_DIR": folder}, clear=True):
             with c.Runner(folder, {}) as runner:
                 stamp = dict.fromkeys(("model_assets", "template_hash", "probe_hash", "stop_ids",
                                        "tokenizer_mode", "torch", "transformers", "vllm"), "pinned")
@@ -156,8 +187,9 @@ class Engine(unittest.TestCase):
                 for model in (c.Q7, c.MINI):
                     with self.assertRaisesRegex(ValueError, "hardware changed"):
                         resumed._bind_runtime(dict(row, model_id=model, hardware_tag="cluster-MIG-40GB"))
-                with patch.dict(os.environ, STORY3_REQUIRE_LANDLOCK="1"), self.assertRaises(ValueError):
-                    resumed._bind_runtime(dict(row, worker_sandbox_mode="software_only"))
+                for mode in ("software_only", "mock_audit", None):
+                    with self.assertRaisesRegex(ValueError, "Landlock"):
+                        resumed._bind_runtime(dict(row, worker_sandbox_mode=mode))
 
     def test_device_rejects_insufficient_or_wrong_allocation(self):
         for model, cuda in ((c.Q32, fake_cuda()), (c.Q14, fake_cuda(count=2)),
@@ -168,7 +200,8 @@ class Engine(unittest.TestCase):
 
     def exercise(self, model, native):
         with tempfile.TemporaryDirectory(dir=ROOT) as folder:
-            root = Path(folder)
+            root = Path(folder) / model
+            root.mkdir()
             if native:
                 for name in ("params.json", "tekken.json", "consolidated.safetensors"):
                     (root / name).write_text("{}")
@@ -182,9 +215,9 @@ class Engine(unittest.TestCase):
                 "vllm.sampling_params": NS(GuidedDecodingParams=NS),
                 "vllm.transformers_utils.tokenizers.mistral": NS(MistralTokenizer=Native),
             }
-            with patch.dict(sys.modules, modules), patch.dict(c.MODELS, {model: folder}), \
+            with patch.dict(sys.modules, modules), \
                     patch.object(c, "cuda_uuid", return_value="MIG-test"):
-                infer = c._engine(model)
+                infer = c._engine(model, root.parent)
                 jobs = [dict(prompt="p", sample=sample, seed=42, max_tokens=128) for sample in (True, False)]
                 if native:
                     jobs[0]["json_schema"] = d3.GUIDES["proxy"]
@@ -210,6 +243,7 @@ class Engine(unittest.TestCase):
                 self.assertEqual(result[1]["finish_reason"], "context")
                 self.assertEqual(first["stop_token_ids"], [7, 8])
             binding = NS(mock_backend=False, runtime={})
+            result[0]["worker_sandbox_mode"] = "landlock"
             c.Runner._bind_runtime(binding, dict(result[0], model_id=model))
             with self.assertRaisesRegex(ValueError, "changed"):
                 c.Runner._bind_runtime(binding, dict(result[0], model_id=model, probe_hash="changed"))

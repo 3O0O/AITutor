@@ -23,14 +23,13 @@ class JudgeV2(unittest.TestCase):
             inputs = root / "annotated.jsonl"
             controls = dict(locator_model=cv.LLAMA, key_indices=[0], irrelevant_indices=[1],
                             clean=True, minimal=True, student_residue=False, locator_mock_backend=False)
-            rows = [dict(example(i, pool), split=split, gate4_by_turn={"3": dict(controls)})
-                    for i, (split, pool) in enumerate([("E1_N", "N_natural"), ("E1_L", "L_long"),
-                                                       ("E1_S", "S_eduardo")])]
+            rows = [dict(example(i, pool), split="E1", gate4_by_turn={"3": dict(controls)})
+                    for i, pool in enumerate(("N_natural", "L_long", "S_eduardo"))]
             def publish():
                 inputs.write_text("".join(json.dumps(r) + "\n" for r in rows))
             publish()
             cv.atomic_json(root / "shard.ready.json",
-                           dict(ready=True, task="E1", input_file=inputs.name, shard_id="panel"))
+                           dict(ready=True, task="E1", split="E1", input_file=inputs.name, shard_id="panel"))
             for model in (cv.Q32, cv.M24):
                 tape = Capture()
                 tape.mock_backend = False
@@ -52,13 +51,16 @@ class JudgeV2(unittest.TestCase):
                 publish()
 
     def test_locator_provenance(self):
+        with self.assertRaisesRegex(ValueError, "split"):
+            worker.validate_e1_input({"pool": "L_long"}, True)
         for metadata in ({"locator_mock_backend": True},
                          {"gate4_by_turn": {"1": {"locator_mock_backend": True}}}):
+            metadata.update(split="E1_L", pool="L_long")
             with self.assertRaisesRegex(ValueError, "mock locator"):
                 worker.validate_e1_input(metadata, False)
             worker.validate_e1_input(metadata, True)
         with self.assertRaisesRegex(ValueError, "Boolean"):
-            worker.validate_e1_input({"locator_mock_backend": "false"}, False)
+            worker.validate_e1_input({"split": "E1", "locator_mock_backend": "false"}, False)
         with self.assertRaisesRegex(ValueError, "requires pool"):
             worker.validate_e1_input(dict(pool="L_long", split="E1_N"), False)
 

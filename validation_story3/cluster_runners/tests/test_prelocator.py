@@ -156,7 +156,7 @@ class PrelocatorTests(unittest.TestCase):
                                               source_pool="L_long" if i < 10 else "P_pressure")) + "\n"
                                for i in range(16)))
         manifest = base / "shard.ready.json"
-        c.atomic_json(manifest, dict(task="E1", shard_id="natural", ready=True,
+        c.atomic_json(manifest, dict(task="E1", split="E1_N", shard_id="natural", ready=True,
                                      input_file="pre/annotated.jsonl", sha256=report["sha256"]))
         for judge in (c.Q32, c.M24):
             out = base / judge

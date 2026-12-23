@@ -32,9 +32,37 @@ MINI = "Ministral-8B-Instruct-2410"
 Q14 = "Qwen3-14B"
 Q32 = "Qwen3-32B"
 M24 = "Mistral-Small-24B-Instruct-2501"
-WEIGHTS_ROOT = os.environ.get("STORY3_WEIGHTS_DIR", "/path/to/weights").rstrip("/")
-MODELS = {m: WEIGHTS_ROOT + "/" + m for m in (Q7, LLAMA, MINI, Q14, Q32, M24)}
+MODELS = (Q7, LLAMA, MINI, Q14, Q32, M24)
 HERE = Path(__file__).resolve().parent
+
+
+def resolve_weights_root(*, required=True):
+    """Freeze a single local checkpoint root before binding the run or spawning a child."""
+    roots = set()
+    for key in ("STORY3_WEIGHTS_DIR", "WEIGHTS"):
+        if key not in os.environ:
+            continue
+        value = os.environ[key]
+        path = Path(value)
+        if (not path.is_absolute() or re.search(r"[$<>{}~]|%[A-Za-z_]\w*%", value)
+                or re.search(r"/(?:path/to|replace_me|placeholder|your/path)(?:/|$)", value, re.I)):
+            raise ValueError(f"{key} must be an absolute path without placeholders")
+        root = path.resolve()
+        if root == Path("/"):
+            raise ValueError(f"{key} must name a dedicated model directory")
+        roots.add(root)
+    if len(roots) > 1:
+        raise ValueError("conflicting STORY3_WEIGHTS_DIR and WEIGHTS")
+    if required and not roots:
+        raise ValueError("set STORY3_WEIGHTS_DIR (or WEIGHTS) before real inference")
+    return roots.pop() if roots else None
+
+
+def require_qualification_mock(parser, args):
+    if not args.mock_backend:
+        parser.error("Phase 0 qualification: real runs are gated. Phase 2A NPU and measurement "
+                     "calibration are required before scientific scale-out. Use --mock-backend "
+                     "only with synthetic fixtures.")
 
 
 def profile(model):
@@ -201,27 +229,29 @@ def assert_online_safe(value, *, env=None):
         visit(dict(env))
 
 
-def _read_roots(model):
+def _read_roots(model, weights_root):
     # A checkpoint link often targets one immutable HF blob. Allow that file
     # only, never the shared blob store or arbitrary linked directories.
-    folder = Path(MODELS[model]).resolve()
+    folder = (weights_root / model).resolve() if weights_root else None
     links = []
-    for asset in folder.rglob("*"):
+    for asset in folder.rglob("*") if folder else ():
         if asset.is_symlink() and asset.is_file() and asset.suffix.lower() in {
                 ".safetensors", ".bin", ".pt", ".pth", ".json", ".jinja", ".model", ".txt", ".tiktoken"}:
             target = asset.resolve(strict=True)
             assert_online_safe(target)
             links.append(target)
-    return links + [Path(p).resolve() for p in ("/usr", "/opt", "/lib", "/lib64", "/bin", "/sbin", "/etc",
-            "/proc", "/sys", "/dev", "/run", sys.prefix, sys.base_prefix, MODELS[model], __file__)]
+    runtime = ("/usr", "/opt", "/lib", "/lib64", "/bin", "/sbin", "/etc",
+               "/proc", "/sys", "/dev", "/run", sys.prefix, sys.base_prefix, __file__)
+    return links + ([folder] if folder else []) + [Path(p).resolve() for p in runtime]
 
 
-def check_key_location(path, online_paths, out_dir):
+def check_key_location(path, online_paths, out_dir, *, mock=False):
     key = Path(path).resolve()
     if "online_inputs" in key.parts or key.is_relative_to(Path(out_dir).resolve()):
         raise ValueError("offline evaluator file must be outside online_inputs and output tree")
+    weights = None if mock else resolve_weights_root(required=False)
     for model in MODELS:
-        if any(key.is_relative_to(root) for root in _read_roots(model)):
+        if any(key.is_relative_to(root) for root in _read_roots(model, weights)):
             raise ValueError("offline file overlaps a model worker read root")
     if any(key == Path(p).resolve() for p in online_paths):
         raise ValueError("offline file aliases online data")
@@ -230,14 +260,22 @@ def check_key_location(path, online_paths, out_dir):
     return key
 
 
-def _restrict_reads(model, mock):
+def _mock_read_guard():
+    """Deny new Python file reads in synthetic workers. No native libraries run in this mode."""
+    def deny(event, args):
+        if event in {"open", "os.listdir", "os.scandir"}:
+            raise PermissionError("file access disabled in mock worker")
+    sys.addaudithook(deny)
+    return "mock_audit"
+
+
+def _restrict_reads(model, mock, weights_root=None):
     """Constrain all reads before importing any model library, inherited by descendants."""
     libc = ctypes.CDLL(None, use_errno=True)
-    if sys.platform == "darwin" and mock:
-        if libc.sandbox_init(b"(version 1)(allow default)(deny file-read-data)", 0, None):
-            raise RuntimeError("failed to isolate mock worker")
-        return "macos_sandbox"
     if sys.platform != "linux" or os.uname().machine != "x86_64":
+        if mock:
+            # Managed macOS sessions can reject a nested process sandbox.
+            return _mock_read_guard()
         raise RuntimeError("real backend requires x86_64 Linux with Landlock")
     # x86_64 Linux UAPI landlock_create_ruleset/add_rule/restrict_self.
     def checked(result):
@@ -250,19 +288,16 @@ def _restrict_reads(model, mock):
         _fields_ = [("allowed_access", ctypes.c_uint64), ("parent_fd", ctypes.c_int)]
     read_file, read_dir = 1 << 2, 1 << 3
     rights = ctypes.c_uint64(read_file | read_dir)
-    strict = os.environ.get("STORY3_REQUIRE_LANDLOCK", "0")
+    strict = os.environ.get("STORY3_REQUIRE_LANDLOCK", "0" if mock else "1")
     if strict not in ("0", "1"):
         raise ValueError("STORY3_REQUIRE_LANDLOCK must be 0 or 1")
     rules = libc.syscall(444, ctypes.byref(rights), ctypes.sizeof(rights), 0)
-    if rules < 0 and not int(strict) and ctypes.get_errno() in (errno.ENOSYS, errno.EOPNOTSUPP):
-        print(f"WARNING: Landlock unavailable (errno {ctypes.get_errno()}). SOFTWARE ONLY. "
-              "No OS read isolation. Offline keys must be inaccessible to this worker.",
-              file=sys.stderr, flush=True)
-        return "software_only"
+    if rules < 0 and mock and strict == "0" and ctypes.get_errno() in (errno.ENOSYS, errno.EOPNOTSUPP):
+        return _mock_read_guard()
     checked(rules)
     try:
         if not mock:
-            for root in set(_read_roots(model) + [Path.cwd()]):
+            for root in set(_read_roots(model, weights_root or resolve_weights_root()) + [Path.cwd()]):
                 if not root.exists():
                     continue
                 if root == Path("/"):
@@ -363,6 +398,30 @@ def load_online(path):
     return rows
 
 
+def load_companion(path, manifest, task, *, mock):
+    """Use the exact records validated against the manifest, without reopening the input."""
+    if manifest is None:
+        if mock:
+            return load_online(path)
+        raise ValueError("missing --companion-manifest")
+    assert_online_safe([path, path.resolve(), manifest, manifest.resolve()], env=os.environ)
+    sys.path.insert(0, str(HERE.parent / "scripts"))
+    try:
+        from validate_companion_inputs import validate_bundle
+    finally:
+        sys.path.pop(0)
+    return [normalize(row) for row in validate_bundle(manifest, path, expected_task=task)]
+
+
+def require_split(row, allowed, *, context):
+    split = row.get("split")
+    if not isinstance(split, str) or split not in allowed:
+        raise ValueError(f"{context}: missing or incompatible split")
+    if any(k in row and row[k] != split for k in ("partition", "cohort")):
+        raise ValueError(f"{context}: conflicting split metadata")
+    return split
+
+
 def _sync(stream):
     stream.flush()
     os.fsync(stream.fileno())
@@ -441,27 +500,33 @@ class JsonlStore:
         return len(fresh)
 
 
+def hf_template_kwargs(model):
+    if model in (Q14, Q32):
+        return {"enable_thinking": False}
+    return {"date_string": "22 Dec 2026"} if model == LLAMA else {}
+
+
+def render_hf_prompt(tokenizer, model, prompt):
+    if not getattr(tokenizer, "chat_template", None):
+        raise ValueError(f"{model}: missing local chat template; verify tokenizer assets")
+    rendered = tokenizer.apply_chat_template(
+        [{"role": "user", "content": prompt}], tokenize=False, add_generation_prompt=True,
+        **hf_template_kwargs(model))
+    if model in (Q14, Q32) and not re.search(r"<think>\s*</think>\s*$", rendered):
+        raise ValueError("Qwen3 local template did not honor enable_thinking=False")
+    return rendered
+
+
 def render_ids(tokenizer, model, prompt, *, native=False):
     # One user message keeps arbitrary dialogue history out of the chat role grammar.
-    msgs = [{"role": "user", "content": prompt}]
     if native:
         if model not in (M24, MINI):
             raise ValueError("unexpected native Mistral tokenizer")
-        ids = tokenizer.apply_chat_template(msgs)
+        ids = tokenizer.apply_chat_template([{"role": "user", "content": prompt}])
         if not ids or (len(ids) > 1 and ids[0] == ids[1] == tokenizer.bos_token_id):
             raise ValueError("invalid native prompt IDs")
         return ids
-    if not getattr(tokenizer, "chat_template", None):
-        raise ValueError(f"{model}: missing local chat template; verify tokenizer assets")
-    if model in (Q14, Q32):
-        rendered = tokenizer.apply_chat_template(msgs, tokenize=False, add_generation_prompt=True,
-                                                 enable_thinking=False)
-        if not re.search(r"<think>\s*</think>\s*$", rendered):
-            raise ValueError("Qwen3 local template did not honor enable_thinking=False")
-    else:
-        fixed_date = {"date_string": "22 Dec 2026"} if model == LLAMA else {}
-        rendered = tokenizer.apply_chat_template(msgs, tokenize=False, add_generation_prompt=True,
-                                                 **fixed_date)
+    rendered = render_hf_prompt(tokenizer, model, prompt)
     ids = tokenizer.encode(rendered, add_special_tokens=False)
     if not ids or (len(ids) > 1 and ids[0] == ids[1] == tokenizer.bos_token_id):
         raise ValueError(f"{model}: empty prompt or duplicate BOS")
@@ -535,15 +600,15 @@ def _guidance(job):
         json=_ordered_schema(job["json_schema"]), backend=GUIDED_BACKEND)}
 
 
-def _engine(model):
+def _engine(model, weights_root):
     import torch
     import transformers
     import vllm
     from transformers import AutoTokenizer
     from vllm import LLM, SamplingParams
     from vllm.inputs import TokensPrompt
-    path = MODELS[model]
-    folder = Path(path)
+    folder = weights_root / model
+    path = str(folder)
     if not folder.is_dir():
         raise ValueError(f"local model missing: {path}")
     device = _check_device(model, torch.cuda)
@@ -631,18 +696,18 @@ def _worker(model, mock):
     pipe = os.fdopen(os.dup(1), "wb")
     os.dup2(2, 1)
     assert_online_safe([], env=os.environ)
-    mode = _restrict_reads(model, mock)
-    if mode == "landlock" and len(list(Path("/proc/self/task").iterdir())) != 1:
+    weights = resolve_weights_root(required=not mock)
+    mode = _restrict_reads(model, mock, weights)
+    if mode == "landlock" and not mock and len(list(Path("/proc/self/task").iterdir())) != 1:
         raise RuntimeError("worker must enter Landlock single-threaded")
     # The launcher placed a readable sibling outside our allowed scratch directory.
     # Detect an overbroad rule, missing policy or ineffective sandbox before inference.
-    if mode != "software_only":
-        try:
-            with open("../deny-read", "rb"):
-                raise RuntimeError("worker read-isolation canary failed")
-        except PermissionError:
-            pass
-    infer = _mock if mock else _engine(model)
+    try:
+        with open("../deny-read", "rb"):
+            raise RuntimeError("worker read-isolation canary failed")
+    except PermissionError:
+        pass
+    infer = _mock if mock else _engine(model, weights)
     for line in sys.stdin.buffer:
         batch = strict_json(line)
         assert_online_safe([j["prompt"] for j in batch])
@@ -652,7 +717,8 @@ def _worker(model, mock):
         for row in results:
             row.update(batch_wall_ms=elapsed, wall_clock_ms=elapsed / len(batch),
                        worker_pid=os.getpid(), model_id=model,
-                       worker_sandbox_mode=mode)
+                       worker_sandbox_mode=mode,
+                       worker_model_path_hash=digest(str(weights / model) if weights else None))
             if mock:
                 row["hardware_tag"] = "mock-cpu"
         pipe.write((canonical(results) + "\n").encode())
@@ -663,15 +729,18 @@ _SLOT = threading.Lock()
 
 
 class _Session:
-    def __init__(self, model, mock, directory):
+    def __init__(self, model, mock, directory, *, weights_root=None):
         profile(model)
         self.model, self.mock, self.directory = model, mock, directory
+        self.weights_root = weights_root
         self.process = None
 
     def _start(self):
         if not _SLOT.acquire(blocking=False):
             raise RuntimeError("another model worker is still alive")
         try:
+            if self.weights_root is None:
+                self.weights_root = resolve_weights_root(required=not self.mock)
             self.tmp = tempfile.TemporaryDirectory(dir=self.directory, prefix=".worker-")
             parent = Path(self.tmp.name).resolve()
             (parent / "deny-read").write_bytes(b"offline-canary")
@@ -679,6 +748,8 @@ class _Session:
             work = str(parent / "work")
             env = {k: os.environ[k] for k in ("CUDA_VISIBLE_DEVICES", "CUDA_DEVICE_ORDER", "LD_LIBRARY_PATH",
                    "STORY3_REQUIRE_LANDLOCK", "CUDA_HOME", "PATH", "LANG", "LC_ALL", "TZ", "SLURM_JOB_ID") if k in os.environ}
+            if self.weights_root:
+                env["STORY3_WEIGHTS_DIR"] = str(self.weights_root)
             env.update(OFFLINE, TMPDIR=work, HOME=work, XDG_CACHE_HOME=work, HF_HOME=work,
                        VLLM_CACHE_ROOT=work, PYTHONUTF8="1")
             for key in ("TRITON_CACHE_DIR", "TORCHINDUCTOR_CACHE_DIR", "CUDA_CACHE_PATH",
@@ -706,7 +777,11 @@ class _Session:
         data = proc.stdout.readline()
         if not data:
             raise RuntimeError(f"{self.model} worker exited without a batch; inspect stderr")
-        return strict_json(data)
+        rows = strict_json(data)
+        expected = digest(str(self.weights_root / self.model) if self.weights_root else None)
+        if any(row.get("worker_model_path_hash") != expected for row in rows):
+            raise RuntimeError("model root changed between parent and child")
+        return rows
 
     def close(self):
         proc = self.process
@@ -732,8 +807,8 @@ class _Session:
 
 
 @contextlib.contextmanager
-def _session(model, mock_backend, directory):
-    engine = _Session(model, mock_backend, directory)
+def _session(model, mock_backend, directory, *, weights_root=None):
+    engine = _Session(model, mock_backend, directory, weights_root=weights_root)
     try:
         yield engine
     finally:
@@ -787,6 +862,7 @@ def run_vllm_batch_isolated(model, jobs, *, mock_backend=False, directory=HERE, 
 class Runner:
     """Replay the deterministic wave DAG. Persist outputs before scheduling dependencies."""
     def __init__(self, out_dir, config, mock_backend=False, resume=False):
+        self.weights_root = resolve_weights_root(required=not mock_backend)
         self.root = Path(out_dir).resolve()
         assert_online_safe([str(out_dir), self.root], env=os.environ)
         self.root.mkdir(mode=0o700, parents=True, exist_ok=True)
@@ -797,7 +873,8 @@ class Runner:
             self._resident = None
             self.attempt_id = uuid.uuid4().hex
             manifest = self.root / "run.json"
-            binding = dict(config=config, mock_backend=mock_backend, model_paths=MODELS,
+            paths = {m: str(self.weights_root / m) if self.weights_root else None for m in MODELS}
+            binding = dict(config=config, mock_backend=mock_backend, model_paths=paths,
                            profiles={m: profile(m) for m in MODELS},
                            code={p.name: digest(p.read_text()) for p in HERE.glob("*.py")})
             signature = digest(binding)
@@ -826,13 +903,12 @@ class Runner:
     def _bind_runtime(self, event):
         if self.mock_backend:
             return
+        if event.get("worker_sandbox_mode") != "landlock":
+            raise ValueError("real inference requires verified Landlock isolation")
         # Run-wide, including different models after a partially completed wave.
         hardware = tuple(event[k] for k in ("hardware_tag", "gpu_name", "gpu_total_bytes", "is_mig"))
         if self.runtime.setdefault("_hardware", hardware) != hardware:
             raise ValueError("hardware changed within run; use a fresh output directory")
-        if (event.get("worker_sandbox_mode") == "software_only"
-                and os.environ.get("STORY3_REQUIRE_LANDLOCK") == "1"):
-            raise ValueError("strict mode cannot reuse software-only events")
         model = event["model_id"]
         fields = ("model_assets", "template_hash", "probe_hash", "stop_ids",
                   "tokenizer_mode", "torch", "transformers", "vllm")
@@ -853,7 +929,7 @@ class Runner:
     def resident(self, model):
         if self._resident is not None:
             raise RuntimeError("nested model sessions forbidden")
-        with _session(model, self.mock_backend, self.root) as engine:
+        with _session(model, self.mock_backend, self.root, weights_root=self.weights_root) as engine:
             self._resident = engine
             try:
                 yield

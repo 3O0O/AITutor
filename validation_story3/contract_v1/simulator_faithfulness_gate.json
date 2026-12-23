@@ -1,0 +1,10 @@
+{
+  "n": 30,
+  "thresholds": {
+    "F_T": 0.6,
+    "SFS": 0.15,
+    "T_minus_M": 0.2,
+    "parse_rate": 0.95
+  },
+  "tune_n": 20
+}

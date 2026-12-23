@@ -1,0 +1,224 @@
+#!/usr/bin/env python3
+"""Check the proposed Git snapshot, including unchanged tracked files, before push."""
+import argparse
+import hashlib
+import ipaddress
+import json
+from pathlib import Path
+import re
+import subprocess
+import sys
+
+ROOT = Path(__file__).resolve().parents[2]
+# Whole historical trees are immutable. Compare Git tree IDs without traversing
+# these archives. A checkout built just from the release paths may omit them.
+ARCHIVES = {
+    "audit": "cbf9126cbbdbe2add6a086c1b89b7ed0df02d48f",
+    "option1": "96f326542d951a4793114e5a49b0ae279246c7e3",
+}
+APPROVED = frozenset("""
+.gitignore
+README.md
+knowledge_base/long_horizon_aitutor/01_benchmarks_and_datasets.md
+knowledge_base/long_horizon_aitutor/02_rivals_and_ts_methods.md
+knowledge_base/long_horizon_aitutor/03_workspace_experiments_autopsy.md
+knowledge_base/long_horizon_aitutor/04_raw_failure_cases.md
+knowledge_base/long_horizon_aitutor/05_route_comparison_ready.md
+knowledge_base/long_horizon_aitutor/06_story3_validation_protocol.md
+knowledge_base/long_horizon_aitutor/07_novelty_and_collision_audit.md
+knowledge_base/long_horizon_aitutor/INDEX.md
+paper/figures/build_fig1_method.py
+paper/figures/fig1_m2_method/build_fig1_ccfa.py
+paper/figures/fig1_m2_method/edges.csv
+paper/figures/fig1_m2_method/fig1_m2_method.pdf
+paper/figures/fig1_m2_method/fig1_m2_method.svg
+paper/figures/fig1_m2_method/manifest.json
+paper/figures/fig1_method_architecture.pdf
+paper/figures/fig1_method_architecture.png
+requirements-fig5.txt
+validation_story3/README_COLLABORATOR_910B.md
+validation_story3/analysis/README.md
+validation_story3/analysis/analyze_e1_cif.py
+validation_story3/analysis/analyze_e2_onion.py
+validation_story3/analysis/analyze_e3a_bridge_and_d3.py
+validation_story3/analysis/analyze_stage1_d1.py
+validation_story3/analysis/build_teacher_blind_packet.py
+validation_story3/analysis/common.py
+validation_story3/analysis/localize_teacher_packet_zh.py
+validation_story3/analysis/plotting.py
+validation_story3/analysis/teacher_packet.html
+validation_story3/analysis/teacher_packet_zh.html
+validation_story3/cluster_runners/JUDGES.md
+validation_story3/cluster_runners/README.md
+validation_story3/cluster_runners/common_vllm.py
+validation_story3/cluster_runners/e1.py
+validation_story3/cluster_runners/e2.py
+validation_story3/cluster_runners/gpu_uuid_monitor.py
+validation_story3/cluster_runners/math_answers.py
+validation_story3/cluster_runners/run_d1_faithfulness_and_mini_e1.py
+validation_story3/cluster_runners/run_d2_rollouts.py
+validation_story3/cluster_runners/run_d3_cost_parity.py
+validation_story3/cluster_runners/run_e1_prelocator.py
+validation_story3/cluster_runners/run_h100_judge_worker.py
+validation_story3/cluster_runners/sbatch_d1_stage1.sh
+validation_story3/cluster_runners/sbatch_d2_probe_and_shard.sh
+validation_story3/cluster_runners/sbatch_d3_cost_parity.sh
+validation_story3/cluster_runners/sbatch_g1_qwen32b.sh
+validation_story3/cluster_runners/sbatch_g2_mistral24b.sh
+validation_story3/cluster_runners/tests/__init__.py
+validation_story3/cluster_runners/tests/test_d2.py
+validation_story3/cluster_runners/tests/test_d3.py
+validation_story3/cluster_runners/tests/test_engine.py
+validation_story3/cluster_runners/tests/test_judge_v2.py
+validation_story3/cluster_runners/tests/test_judges.py
+validation_story3/cluster_runners/tests/test_monitor.py
+validation_story3/cluster_runners/tests/test_prelocator.py
+validation_story3/cluster_runners/tests/test_runners_unit.py
+validation_story3/cluster_runners/tests/test_sandbox.py
+validation_story3/cluster_runners/tests/test_stage1_v2.py
+validation_story3/contract_v1/cohort_manifest.json
+validation_story3/contract_v1/decision_matrix.json
+validation_story3/contract_v1/event_and_label_schema.json
+validation_story3/contract_v1/runtime_and_final_judge_matrix.json
+validation_story3/contract_v1/simulator_faithfulness_gate.json
+validation_story3/contract_v1/teacher_annotation_rubric.json
+validation_story3/reports/OVERNIGHT_REPORT_20261223.md
+validation_story3/reports/figures/fig1_e1_cif.png
+validation_story3/reports/figures/fig2_e2_onion.png
+validation_story3/reports/figures/fig2_e2_onion_auto.png
+validation_story3/requirements-analysis.txt
+validation_story3/schemas/companion_manifest.schema.json
+validation_story3/schemas/contract_v1_schema.json
+validation_story3/scripts/check_release_allowlist.py
+validation_story3/scripts/day0_910b_preflight.py
+validation_story3/scripts/generate_synthetic_companion.py
+validation_story3/scripts/validate_companion_inputs.py
+validation_story3/tests/test_analysis_suite.py
+validation_story3/tests/test_companion_inputs.py
+validation_story3/tests/test_day0_preflight.py
+verify_public.py
+""".split())
+# Existing non-text artwork cannot be replaced with arbitrary binary payloads.
+ART = {
+    "paper/figures/fig1_m2_method/fig1_m2_method.pdf": "df7646da0c62ed4a9829c73981cf9821146c1ee83a7f1f8302f7d29eb0e3ab3e",
+    "paper/figures/fig1_m2_method/fig1_m2_method.svg": "26721d426253018763d7bdb59633faba4981c7fe7c9e2a00c485292381deb389",
+    "paper/figures/fig1_method_architecture.pdf": "95cd2c3e6d18a65eb3670080640ef1d0d31843aad9d1fa2ff6194ce87b528f94",
+    "paper/figures/fig1_method_architecture.png": "c5acde36c53e1730e4f31f36ee671d4744877e637ab8025e4588b7fe118c1fa7",
+    "validation_story3/reports/figures/fig1_e1_cif.png": "1ef85b6cb13b00b93f86b4680a4bb414210b1a1cd7d6bfe9bbce673156c653b1",
+    "validation_story3/reports/figures/fig2_e2_onion.png": "1961189271e9ab9ce240a2f7b56ae9e364020c379857f3098cca822acf14a93a",
+    "validation_story3/reports/figures/fig2_e2_onion_auto.png": "bb18e422995d459cbf4dfa795c177104235b897b1cb8ce1602a40a74b2443ad7"
+}
+SENSITIVE = re.compile(
+    r"z{2}m|/U[s]ers/|b[d]aa|/data/share[_]weight|(?<!\d)122(?:[5-8]\d\d|9[0-8]\d|99[0-2])(?!\d)"
+    r"|\b(?:api[_-]?key|access[_-]?token|password|passwd|secret)\s*=\s*[\w+/.-]{8,}\s*$"
+    r"|[-]{5}BEGIN [^-\n]*PRIVATE KEY|(?:ssh-(?:rsa|ed25519)|ecdsa-sha2-\S+)\s+AAAA"
+    r"|\b(?:AKIA|ASIA)[0-9A-Z]{16}\b|\b(?:sk-|gh[pousr]_|github_pat_|(?-i:hf_)|xox[baprs]-)[\w-]{20,}"
+    r"|\b(?:api[_-]?key|secret|password|passwd|access[_-]?token|private[_-]?key)[\"']?\s*[:=]\s*"
+    r"[\"'][^\s\"'{}$]{6,}[\"']|\bBearer\s+[A-Za-z0-9_.-]{12,}|://[^/\s:@]+:[^\s/@]+@",
+    re.I | re.M,
+)
+ADDRESS = re.compile(r"(?<![\w.])(?:\d{1,3}\.){3}\d{1,3}(?![\w.])|(?<!\w)(?:[0-9a-f]{0,4}:){2,7}[0-9a-f]{0,4}(?!\w)", re.I)
+LEDGER = re.compile(r'^\s*\{.*"(?:dialogue_id|event_id|student_id|family_id|participant_id|prompt_hash|sealed_truth)"\s*:', re.M)
+
+
+def git(*args):
+    return subprocess.check_output(["git", "-C", str(ROOT), *args])
+
+
+def has_records(name, text):
+    for line in text.splitlines():
+        if not LEDGER.search(line):
+            continue
+        if name.endswith(".py"):
+            # Allow source expressions such as dict comprehensions in synthetic tests.
+            try:
+                json.loads(line.strip().rstrip(","))
+            except ValueError:
+                continue
+        return True
+    return False
+
+
+def check_text(name, data):
+    text = data.decode("utf8")
+    if "\0" in text or SENSITIVE.search(text) or has_records(name, text):
+        raise ValueError("Sensitive content or embedded ledger in " + name)
+    for match in ADDRESS.finditer(text):
+        if match.group() == ":" * 2 and text[match.end():].startswith("-"):
+            continue  # Python reverse slice
+        try:
+            ipaddress.ip_address(match.group())
+        except ValueError:
+            continue
+        raise ValueError("Network address in " + name)
+    if name.endswith(".json"):
+        doc = json.loads(text)
+        if not isinstance(doc, dict):
+            raise ValueError("Expected a schema or projected contract in " + name)
+    placeholders = ["__PAGES__", "__PRESENTATION__", "__ID__", "__RUBRIC__", "__FIELDS__", "__SCHEDULE__"]
+    if name.endswith("_zh.html"):
+        placeholders.append("__ZH__")
+    if name.endswith(".html") and (any(key not in text for key in placeholders) or re.search(
+            r'<(?:script|img|iframe|link)\b[^>]*\b(?:src|href)\s*=', text, re.I)):
+        raise ValueError("Expected an offline template in " + name)
+
+
+def entries(tree, recursive=False):
+    args = ["ls-tree", "-z"]
+    if recursive:
+        args.append("-r")
+    for row in git(*args, tree).split(b"\0"):
+        if row:
+            meta, path = row.split(b"\t", 1)
+            mode, kind, oid = meta.decode().split()
+            yield path.decode(), mode, kind, oid
+
+
+def snapshot(tree):
+    files = {}
+    archives = set()
+    for root, mode, kind, oid in entries(tree):
+        if root in ARCHIVES:
+            archives.add(root)
+            if kind != "tree" or oid != ARCHIVES[root]:
+                raise ValueError("Changed historical tree")
+        elif kind == "tree" and root in {"knowledge_base", "paper", "validation_story3"}:
+            for sub, mode, kind, blob in entries(oid, recursive=True):
+                files[root + "/" + sub] = (mode, kind, blob)
+        else:
+            files[root] = (mode, kind, oid)
+    if archives and archives != ARCHIVES.keys():
+        raise ValueError("Partial archive in Git snapshot")
+    if set(files) != APPROVED:
+        raise ValueError(f"Unexpected tracked files: {len(files.keys() - APPROVED)}, "
+                         f"missing required files: {sorted(APPROVED - files.keys())}")
+    return files
+
+
+def check():
+    # Inspect the proposed release (including unchanged tracked files).
+    files = snapshot(git("write-tree").decode().strip())
+    for name, (mode, kind, oid) in sorted(files.items()):
+        if mode not in ("100644", "100755") or kind != "blob":
+            raise ValueError("Link or non-file in release: " + name)
+        path = ROOT / name
+        if path.is_symlink() or any((ROOT / p).is_symlink() for p in Path(name).parents):
+            raise ValueError("Symlink in release path")
+        data = git("cat-file", "blob", oid)
+        if not data.strip() or not path.is_file() or path.read_bytes() != data:
+            raise ValueError("Empty, missing or unstaged content: " + name)
+        if name in ART:
+            if hashlib.sha256(data).hexdigest() != ART[name]:
+                raise ValueError("Unreviewed artwork: " + name)
+        else:
+            check_text(name, data)
+    subprocess.run([sys.executable, "-B", str(ROOT / "verify_public.py")], check=True)
+    print(f"Allowlist PASS | {len(files)} reviewed paths | 6 contracts | 2 teacher templates | no leak matches")
+
+
+if __name__ == "__main__":
+    argparse.ArgumentParser(description=__doc__).parse_args()
+    try:
+        check()
+    except (ValueError, OSError, subprocess.CalledProcessError) as exc:
+        sys.exit("Allowlist FAIL | " + str(exc))

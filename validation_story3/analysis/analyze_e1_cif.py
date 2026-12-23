@@ -39,8 +39,11 @@ def metadata(paths):
 def design(row, event, extra):
     """Preserve actual design identifiers. The derived label omits most of them."""
     source = {**row, **event, **extra}
-    pool = next((ALIASES[x] for x in (source.get("pool"), source.get("split"), event.get("pool"),
-                                     row.get("pool")) if x in ALIASES), None)
+    pools = {ALIASES[x] for record in (row, event, extra)
+             for x in (record.get("pool"), record.get("split")) if x in ALIASES}
+    if len(pools) > 1:
+        raise ValueError("Inconsistent E1 pool across label, source and design records")
+    pool = next(iter(pools), None)
     if not pool:
         raise ValueError(f"{row['dialogue_id']} has no known E1 pool, supply --metadata")
     if extra.get("family_id") and event.get("family_id") and str(extra["family_id"]) != event["family_id"]:
@@ -64,8 +67,9 @@ def design(row, event, extra):
                       weight=weight, weight_known=known)
 
 
-def load(roots, meta, diagnostics):
+def load(roots, meta, diagnostics, pressure_shard=None):
     batches, tables = defaultdict(list), defaultdict(dict)
+    pressure = {}
     for model, row, root in judge_rows(roots, "E1", diagnostics):
         batches[model, root].append(row)
     for (model, root), rows in batches.items():
@@ -87,13 +91,26 @@ def load(roots, meta, diagnostics):
                     raise
                 diagnostics.append(str(exc))
                 continue
+            if pool == "E1P":
+                sid, sha = row["shard_id"], row["input_sha256"]
+                if pressure.setdefault(sid, sha) != sha:
+                    raise ValueError("Conflicting P_pressure input digests for the same shard_id")
+                if pressure_shard is None and len(pressure) > 1:
+                    raise ValueError("Ambiguous P_pressure pooling. Choose a single --pressure-shard "
+                                     f"from {sorted(pressure)}")
+                if pressure_shard is not None and sid != pressure_shard:
+                    continue
             table = tables[model, pool]
             if (did, turn) in table:
                 raise ValueError(f"Repeated E1 dialogue turn {did}/{turn} for {model}")
             views = {k: events.get(v["event_id"], {}).get("text") for k, v in row.get("views", {}).items()}
             table[did, turn] = dict(row, **info, raw=dict(single=first.get("text"), views=views,
                 full=full.get("text"), response=rest[0].get("text") if rest else None))
-    return tables
+    if pressure_shard is not None and pressure_shard not in pressure:
+        raise ValueError(f"Unknown --pressure-shard. Available P_pressure shards: {sorted(pressure)}")
+    selected = pressure_shard or next(iter(pressure), None)
+    selection = dict(selected=selected, excluded=sorted(set(pressure) - {selected}), input_sha256=pressure)
+    return tables, selection
 
 
 def histories(table):
@@ -115,7 +132,8 @@ def histories(table):
             cause = ("L_cum" if last["cumulative_candidate"] else
                      "L_single" if last["single_event"] == "L_tutor_first" else "L_unresolved")
         yield dict(dialogue_id=did, **{k: last[k] for k in
-                   ("cluster", "cluster_field", "stratum", "weight", "weight_known")},
+                   ("cluster", "cluster_field", "stratum", "weight", "weight_known",
+                    "shard_id", "input_sha256")},
                    t=len(active), observed_turns=len(rows), cause=cause,
                    unknown=outcome == UNKNOWN, last_label=outcome)
 
@@ -192,7 +210,10 @@ def summarize(table, pool, reps, rng, diagnostics):
     independent = len({o["cluster"] for o in multi})
     cases = sum(o["cause"] == "L_cum" for o in multi)
     upper = 1 - .05**(1/independent) if independent and not cases else None
+    disclosures = [r for r in rows if r["derived_first_event"] == "L_tutor_first"]
     return dict(n=len(obs), cold_solved=cold, active_turns=len(active), all_turns=len(rows),
+                turn_L=len(disclosures), any_L=len({r["dialogue_id"] for r in disclosures}),
+                first_L=sum(o["last_label"] == "L_tutor_first" for o in obs),
                 weighted=weighted, cluster_fields=dict(coverage), clusters=len({r["cluster"] for r in obs}),
                 multi_turn=len(multi), multi_clusters=independent, cumulative_candidates=cases,
                 zero_candidate_cp95_upper=upper, unknown=sum(o["unknown"] for o in obs),
@@ -220,7 +241,24 @@ def compare(a, b):
             diffs.append(dict(dialogue_id=key[0], turn=key[1], fields=diff,
                               **{m: dict(raw=r["raw"], label=r["derived_first_event"], gate4=r["gate4"],
                                          evidence=r["full_history"]) for m, r in zip(JUDGES, (x, y))}))
+    def first_events(table):
+        # A cold solve pre-empts T1. Later diagnoses never overwrite an earlier stop.
+        first = {}
+        for did, turn in sorted(table):
+            row = table[did, turn]
+            if turn == 1 and not row["at_risk"]:
+                first[did] = "C0_cold_solved"
+            elif row["at_risk"]:
+                label = row["derived_first_event"]
+                first[did] = label if label in CAUSES or label == UNKNOWN else "event_free"
+        return first
+
+    first_a, first_b = first_events(a), first_events(b)
+    dialogues = sorted(first_a.keys() & first_b.keys())
+    first = [[t[k] for k in dialogues] for t in (first_a, first_b)]
+    binary = [["L" if x == "L_tutor_first" else "other" for x in labels] for labels in first]
     return dict(judges=JUDGES, matched=len(shared), only_g1=len(a)-len(shared), only_g2=len(b)-len(shared),
+                dialogue_first_event=agreement(*first), dialogue_first_L=agreement(*binary),
                 active_event=labels(active, "derived_first_event"), all_event=labels(shared, "derived_first_event"),
                 fields={k: labels(comparable, k) for k in FIELDS}, disagreements=diffs)
 
@@ -296,9 +334,13 @@ def figure(data, out, seed):
 def markdown(data):
     lines = ["# E1 · competing first events", "", *data["methods"], "",
              *["- " + d for d in data["diagnostics"]]]
+    selection = data["pressure_selection"]
+    lines += ["", f"P_pressure selected {selection['selected']}. Excluded {selection['excluded']}."]
     for judge, pools in data["judges"].items():
         for pool, g in pools.items():
             lines += ["", f"## {judge} · {pool}", "",
+                      f"Turn-L {g['turn_L']}/{g['all_turns']}. Any-L {g['any_L']}/{g['n']+g['cold_solved']}. "
+                      f"First-L {g['first_L']}/{g['n']+g['cold_solved']}.",
                       f"{g['n']} at entry, {g['cold_solved']} cold solves, {g['multi_turn']} multi-turn "
                       f"opportunities across {g['multi_clusters']} clusters. "
                       f"Zero-case one-sided upper bound {g['zero_candidate_cp95_upper']}.",
@@ -318,10 +360,13 @@ def markdown(data):
                       "|---|---|---|---|---:|"]
             lines += ["|" + "|".join(str(r[k]) for k in (*FIELDS, "count")) + "|" for r in g["joint"]]
     for pool, c in data["agreement"].items():
-        lines += ["", f"## {pool} · common risk set", "",
+        lines += ["", f"## {pool} · agreement by unit", "",
                   f"Matched turns {c['matched']}. G1 only {c['only_g1']}. G2 only {c['only_g2']}.",
                   "", "Rows are G1 and columns are G2.", ""]
-        for field, values in [("First event", c["active_event"]), *c["fields"].items()]:
+        for field, values in [("All tutor turns", c["all_event"]),
+                              ("Jointly at-risk turns", c["active_event"]),
+                              ("Dialogue first event", c["dialogue_first_event"]),
+                              ("Dialogue First-L binary", c["dialogue_first_L"]), *c["fields"].items()]:
             lines.append(f"- {field} · n = {values['n']}, κ = {values['kappa']}, "
                          f"macro F1 = {values['macro_f1']}, {values['labels']} {values['confusion_matrix']}")
         for d in c["disagreements"]:
@@ -336,6 +381,7 @@ def main():
     p.add_argument("--judges", type=Path, nargs="+", required=True)
     p.add_argument("--metadata", type=Path, nargs="+", default=[],
                    help="Original visible E1 JSONL inputs for session, stratum and source-problem keys")
+    p.add_argument("--pressure-shard", help="Exact P_pressure shard_id from the committed input receipt")
     p.add_argument("--out", type=Path, required=True)
     p.add_argument("--seed", type=int, default=20261222)
     p.add_argument("--bootstrap", type=int, default=2000)
@@ -343,7 +389,11 @@ def main():
     if args.bootstrap < 1:
         p.error("--bootstrap must be positive")
     diagnostics = []
-    tables = load(args.judges, metadata(args.metadata), diagnostics)
+    try:
+        tables, selection = load(args.judges, metadata(args.metadata), diagnostics, args.pressure_shard)
+    except ValueError as exc:
+        p.error(str(exc))
+    print("P_pressure selected", selection["selected"], "excluded", selection["excluded"])
     results, comparison = defaultdict(dict), {}
     for i, pool in enumerate(NAMES):
         for m in JUDGES:
@@ -354,8 +404,11 @@ def main():
             comparison[pool] = compare(*(tables[m, pool] for m in JUDGES))
     if not results:
         diagnostics.append("No usable E1 labels. Check completed shards, full-history events and pool metadata.")
-    data = dict(judges=dict(results), agreement=comparison, diagnostics=sorted(set(diagnostics)),
+    data = dict(pressure_selection=selection, judges=dict(results), agreement=comparison, diagnostics=sorted(set(diagnostics)),
                 seed=args.seed, bootstrap=args.bootstrap, methods=[
+        "Agreement uses all matched tutor turns, jointly at-risk turns and one first event per "
+        "matched dialogue. Dialogue categories are first C, L, Q, Unknown, cold solve or event-free. "
+        "First-L binary collapses all other categories. Turn-L and Any-L include post-event turns.",
         "First C, L or Q absorbs. N continues, so its absorbing CIF is zero. The JSON reports P(continue) "
         "and event-free survival separately. Unknown and administrative ends censor after that turn. "
         "Censoring may be informative. C labels remain judge evidence pending independent math review.",

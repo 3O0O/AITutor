@@ -1,0 +1,46 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Story 3 engineering qualification companion manifest",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version", "protocol_version", "bundle_id", "task", "split", "purpose",
+    "file_sha256", "record_count", "family_count", "family_manifest_digest"
+  ],
+  "properties": {
+    "schema_version": {"const": "1.0"},
+    "protocol_version": {"const": "1.2"},
+    "bundle_id": {"type": "string", "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]{0,127}$"},
+    "task": {"enum": ["DEV16", "DEV6"]},
+    "split": {"enum": ["development", "development_e3b_6"]},
+    "purpose": {"const": "engineering_qualification"},
+    "file_sha256": {"$ref": "#/$defs/sha256", "description": "SHA-256 of exact delivered JSONL bytes"},
+    "record_count": {"type": "integer", "minimum": 1},
+    "family_count": {"type": "integer", "minimum": 1},
+    "family_manifest_digest": {
+      "$ref": "#/$defs/sha256",
+      "description": "SHA-256 of UTF-8 compact JSON encoding of sorted distinct family_id strings, without trailing newline"
+    }
+  },
+  "$defs": {
+    "sha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"}
+  },
+  "oneOf": [
+    {
+      "properties": {
+        "task": {"const": "DEV16"},
+        "split": {"const": "development"},
+        "record_count": {"const": 16},
+        "family_count": {"maximum": 16}
+      }
+    },
+    {
+      "properties": {
+        "task": {"const": "DEV6"},
+        "split": {"const": "development_e3b_6"},
+        "record_count": {"const": 6},
+        "family_count": {"const": 6}
+      }
+    }
+  ]
+}

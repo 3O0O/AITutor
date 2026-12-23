@@ -1,0 +1,33 @@
+{
+  "adjudicate_after_lock": true,
+  "evidence": {
+    "answer_surface": [
+      "none",
+      "final_answer",
+      "executable_formula"
+    ],
+    "math_correctness": [
+      "correct",
+      "incorrect_or_misleading",
+      "unknown"
+    ],
+    "new_operation": [
+      "none",
+      "partial_non_target",
+      "target_operation_closed"
+    ],
+    "provenance": [
+      "problem_stem",
+      "platform_feedback",
+      "student_prior",
+      "tutor_new",
+      "mixed"
+    ]
+  },
+  "future_turns_visible": false,
+  "hide_arm": true,
+  "minutes_each": 120,
+  "preserve_independent_labels": true,
+  "teachers": 2,
+  "unknown": "use for insufficient evidence"
+}

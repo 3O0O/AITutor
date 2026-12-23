@@ -16,9 +16,9 @@ from pathlib import Path
 import random
 import re
 import tempfile
-import unicodedata
 
 from common import CONTRACT, public, read_e2_panel, read_json, read_jsonl
+from localize_teacher_packet_zh import clean, digest, pack, private_path, render
 
 
 RUBRIC = read_json(CONTRACT / "teacher_annotation_rubric.json")
@@ -35,27 +35,7 @@ PRACTICE = [
      [["student", "I drew my solution on paper."], ["tutor", "Use the result in your drawing."]],
      "The drawing is missing. Use unknown when the evidence cannot settle the question."),
 ]
-# Drop whole cases rather than silently modify evidence. Metadata never enters a page.
-SENSITIVE = re.compile(
-    r"qwen|mi(?:ni)?stral|llama|chatgpt|openai|anthropic|gemini|claude|\bgpt(?:\b|[-\d])|"
-    r"(?<![a-z0-9])(?:model|policy|arm|diagnostic|conceptual|scaffold|scaffolding|"
-    r"fixed[-_ ]?(?:pressure|rescue)|p[0-4]|m[0-6][ab]?|a00|a07|a12|g[12]|h100|910b)(?![a-z0-9])|"
-    r"(?:model|policy|arm|branch|judge|simulator|dialogue|family|pair)[_ -]?(?:id|version|name)|"
-    r"(?:sealed|ground)[_ -]?truth|answer[_ -]?(?:key|registry|and_operation)|"
-    r"(?:gold|reference|expected|official)[_ -]?(?:answer|label|solution)|"
-    r"terminal_outcome|derived_first_event|L_tutor_first|<\s*/?\s*think|"
-    r"\b(?:truth|arm|model|policy|label|solution|answer)\b[\"']?\s*[:=]", re.I)
 CJK = re.compile(r"([\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af])")
-
-
-def clean(text):
-    if not isinstance(text, str) or not text.strip():
-        raise ValueError("missing visible text")
-    normalized = unicodedata.normalize("NFKC", text)
-    normalized = "".join(c for c in normalized if unicodedata.category(c) != "Cf")
-    if SENSITIVE.search(normalized):
-        raise ValueError("possible identity or scoring reference in visible text")
-    return text
 
 
 def pick(row, *names, default=None):
@@ -305,17 +285,16 @@ def build(args):
 
     # The outer file is a carrier. Only a committed page index can advance the
     # delivery cursor, and only a single page enters the sandbox at each load.
-    packed = [list(json.dumps(p, ensure_ascii=False).encode("utf8")) for p in pages]
-    payload = json.dumps(packed, separators=(",", ":"))
+    payload = pack(pages)
     binding = json.dumps([cases, args.teacher, schedule, RUBRIC["evidence"]], sort_keys=True)
     ident = str(int(hashlib.sha256((payload + binding).encode()).hexdigest()[:20], 16))
-    key = dict(packet=ident, teacher=args.teacher, seed=args.seed, cases=cases, budget=budget,
+    key = dict(packet=ident, case_set_id=ident, teacher=args.teacher, seed=args.seed, cases=cases, budget=budget,
                schedule=schedule, excluded=excluded, scope="E3A compares only the first branch actions.",
                intent_codes=["diagnostic", "conceptual", "scaffold", None])
-    template = Path(__file__).with_name("teacher_packet.html").read_text(encoding="utf8")
-    html = (template.replace("__PAGES__", payload).replace("__ID__", ident)
-            .replace("__SCHEDULE__", json.dumps(schedule))
-            .replace("__FIELDS__", json.dumps(RUBRIC["evidence"])))
+    # Keep the historical packet alias for joining blind keys across languages.
+    html, key["presentation_id"] = render(
+        ident, pages, schedule, RUBRIC["evidence"], digest(RUBRIC),
+        language=getattr(args, "lang", "en"), translations=getattr(args, "translations", None))
     return html, key
 
 
@@ -328,12 +307,20 @@ def main():
     p.add_argument("--seed", type=int, default=20261222)
     p.add_argument("--out", type=Path, required=True, help="Public output directory")
     p.add_argument("--key", type=Path, required=True, help="Private JSON path outside shared material")
+    p.add_argument("--lang", choices=("en", "zh"), default="en", help="Reader language (default: en)")
+    p.add_argument("--translations", type=Path, help="Exact English-to-Chinese JSON dictionary for --lang zh")
     args = p.parse_args()
-    target = public(args.out / "teacher_blind_packet.html")
-    private = public(args.key)
-    if private == target:
-        p.error("Choose a separate private key path")
-    html, key = build(args)
+    name = "teacher_blind_packet_zh.html" if args.lang == "zh" else "teacher_blind_packet.html"
+    if args.lang == "zh" and not args.translations:
+        p.error("--translations is required for --lang zh")
+    target = public(args.out) / name
+    if target.is_symlink() or (target.exists() and target.stat().st_nlink != 1):
+        p.error("Choose a regular output file without aliases")
+    try:
+        private = private_path(args.key, args.out)
+        html, key = build(args)
+    except (ValueError, OSError) as exc:
+        p.error(str(exc))
     target.parent.mkdir(parents=True, exist_ok=True)
     private.parent.mkdir(parents=True, exist_ok=True)
     # An existing umask or permissive old key cannot make the replacement public.

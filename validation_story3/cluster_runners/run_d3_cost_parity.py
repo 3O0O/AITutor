@@ -18,7 +18,7 @@ from pathlib import Path
 
 from common_vllm import (
     LLAMA, MINI, Q7, Q14, JsonlStore, Runner, assert_online_safe, atomic_json,
-    atomic_text, digest, load_online,
+    atomic_text, digest, load_companion, require_split, require_qualification_mock,
 )
 
 
@@ -43,7 +43,7 @@ PLAN = {
     "P4": {"proxy": (M * B, 128), "next": (M * B, 256), "stress": (M * B, 64)},
 }
 ARMS = ("P3", "P4")
-SIZES = {"development_e3b_6": 6, "E3_holdout": 24}
+SIZES = {"development_e3b_6": 6}
 RESCUE = "Which part of the problem would you like to examine first?"
 TAG = ("ATTEMPT", "CONTINUE", "REQUEST_HELP", "QUIT")
 SOURCES = ("STUDENT", "REPEATED", "UNCLEAR", "NONE")
@@ -95,17 +95,19 @@ def resolve_proxy(student, proxy=None):
 
 
 def validate_points(rows, split, student):
+    if split not in SIZES:
+        raise ValueError("E3_holdout is sealed. Only development_e3b_6 is permitted.")
     n = SIZES[split]
     if len(rows) != n or len({str(r["family_id"]) for r in rows}) != n:
         raise ValueError(f"{split} requires {n} distinct families, one point each")
-    labels = {"development", "development_e3b_6"} if n == 6 else {"e3_holdout", "e3_holdout_24"}
+    labels = {"development", "development_e3b_6"}
     for r in rows:
         if not r.get("goal", "").strip():
             raise ValueError(f"{r['family_id']} is missing the frozen teaching goal")
-        for field in ("split", "partition", "cohort"):
-            if r.get(field) and str(r[field]).lower() not in labels:
-                raise ValueError(f"{field}={r[field]!r} conflicts with {split}")
-        if r.get("pool") and r["pool"].lower() not in labels | {"e3b_policy"}:
+        require_split(r, labels, context=split)
+        if r["split"] != rows[0]["split"]:
+            raise ValueError("mixed development splits")
+        if "pool" in r and r["pool"] not in labels | {"E3B_policy"}:
             raise ValueError(f"Unexpected E3-B pool {r['pool']!r}")
         for field in ("student_model", "evaluation_student", "student_model_id"):
             if r.get(field) and Path(r[field]).name != student:
@@ -666,7 +668,9 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--input-file", type=Path, required=True)
     parser.add_argument("--out-dir", type=Path, required=True)
-    parser.add_argument("--split", choices=SIZES, default="development_e3b_6")
+    parser.add_argument("--split", choices=SIZES, default="development_e3b_6",
+                        help="development only. E3_holdout is sealed")
+    parser.add_argument("--companion-manifest", type=Path, help="validate a DEV6 bundle")
     parser.add_argument("--student-model", choices=[Q7, LLAMA], default=Q7)
     parser.add_argument("--proxy-model", choices=[Q7, LLAMA, MINI])
     parser.add_argument("--seed", default=20261222, type=int)
@@ -677,8 +681,14 @@ def main():
     parser.add_argument("--require-parity", action="store_true",
                         help="Exit nonzero if measured parity or response validation fails")
     args = parser.parse_args()
+    # argparse validates each --split, even when a second value follows. Also
+    # reject explicit holdout filenames under the default development split.
+    if any("e3_holdout" in str(path).lower() for path in
+           (args.input_file, args.input_file.resolve(), args.companion_manifest)):
+        parser.error("E3_holdout is sealed")
+    require_qualification_mock(parser, args)
     args.proxy_model = resolve_proxy(args.student_model, args.proxy_model)
-    rows = load_online(args.input_file)
+    rows = load_companion(args.input_file, args.companion_manifest, "DEV6", mock=args.mock_backend)
     validate_points(rows, args.split, args.student_model)
     config = dict(task="E3B", version=VERSION, source_digest=digest(rows), plan=PLAN,
                   guided_stages=list(guided_stages(args)),

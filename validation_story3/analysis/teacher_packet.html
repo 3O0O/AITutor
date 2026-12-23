@@ -1,0 +1,328 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; frame-src 'self' about:; form-action 'none'; base-uri 'none'">
+<title>Math dialogue • Independent reading</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f6f5ef;color:#172c31;font:16px/1.55 system-ui,sans-serif}
+header{border-bottom:1px solid #ced8d5;background:white}
+nav,main{max-width:850px;margin:auto;padding:14px 20px}
+nav{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+#section{flex:1;font-size:18px;font-weight:700}
+#clock{font-variant-numeric:tabular-nums;font-weight:600}
+button{font:inherit;color:white;background:#056660;border:none;border-radius:8px;padding:10px 18px;cursor:pointer}
+button:focus-visible{outline:3px solid #a3470e;outline-offset:3px}
+#export{padding:6px 12px;border:1px solid #056660;background:white;color:#056660}
+progress{width:100%;height:7px;accent-color:#056660}
+h1{font:600 32px/1.2 Georgia,serif}
+#intro,#notice{padding:34px;max-width:710px;margin:4vh auto;background:white;border:1px solid #dde1dd;border-radius:12px}
+#save{font-size:13px} #save.error{color:#9e3209;font-weight:700}
+iframe{width:100%;border:none;display:block;min-height:500px}
+</style>
+<header><nav>
+<span id="section">Math dialogue</span><span id="clock"></span>
+<span id="save" role="status">Offline reader</span><button id="export" hidden>Export JSON</button>
+<progress id="progress" value="0" max="1" aria-label="Progress"></progress>
+</nav></header>
+<main>
+<section id="intro">
+<p>INDEPENDENT READING</p><h1>Who did the reasoning?</h1>
+<p>Read the problem and its goal. Look for the first time the tutor supplies a correct result, a usable expression, or the final missing step. Earlier hints count together. A learner's own reasoning and information from the problem or platform have different sources.</p>
+<p>Count confirmation separately. A bare answer or a platform mark cannot establish independent reasoning. A mistaken hint can mislead without completing the goal. When evidence is insufficient, choose unknown.</p>
+<p>Work alone in your own browser profile. Three practice examples come first. Each choice locks before the next page opens. The section clock continues if you reload or close the file. Breaks run automatically. Export your independent record before discussing any disagreements.</p>
+<button id="start">Begin calibration</button>
+</section>
+<section id="notice" hidden><h1 id="heading"></h1><p id="detail"></p></section>
+<div id="mount"></div>
+</main>
+
+<!-- Each sandbox receives only a single released page and its own draft. -->
+<template id="envelope"><iframe sandbox="allow-scripts" title="Current reading"></iframe></template>
+<template id="sheet">
+<style>
+*{box-sizing:border-box}
+body{margin:0;color:#172c31;background:#f6f5ef;font:16px/1.55 system-ui,sans-serif}
+h1{font:600 26px/1.3 Georgia,serif;margin:8px 0 14px}
+article,fieldset{margin:14px 0;border-radius:12px;padding:18px;background:#fff;border:1px solid #d7ded9;min-width:0}
+legend{font-weight:700;color:#153b43}
+p{margin:4px 0 10px;white-space:pre-wrap;overflow-wrap:anywhere}
+small{color:#466865;font-weight:650;letter-spacing:.07em;text-transform:uppercase}
+.focus{background:#e3f3ee;padding:10px 14px;border-left:4px solid #0c7668;margin:8px 0}
+label{display:block;margin:6px 0;cursor:pointer}
+label:has(input:checked){font-weight:600}
+select{display:block;width:100%;margin-top:4px;background:white;color:inherit;border:1px solid #8daca9;border-radius:6px;padding:9px;font:inherit}
+input{accent-color:#056660;margin-right:8px}
+summary{font-weight:600;color:#056660;cursor:pointer}
+button{background:#056660;border:none;color:white;font:600 16px system-ui;padding:13px 23px;border-radius:7px;cursor:pointer}
+:focus-visible{outline:3px solid #a3470e;outline-offset:3px}
+#hint{border-left:4px solid #bd781b;padding:14px;background:white}
+</style>
+<h1 id="title"></h1>
+<article id="context"></article>
+<form autocomplete="off"><div id="fields"></div>
+<p id="hint" hidden></p><button type="button">Lock and continue</button></form>
+<script>
+"use strict";
+const form = document.querySelector("form");
+const fields = document.getElementById("fields");
+const context = document.getElementById("context");
+const submit = document.querySelector("button");
+const hint = document.getElementById("hint");
+function send(type, data={}){ parent.postMessage({type, ...data},"*"); }
+function fit(){ send("height", {value:document.body.offsetHeight + 45}); }
+function add(parent, tag, text){
+  const el = document.createElement(tag);
+  if(text !== undefined) el.textContent = text;
+  parent.append(el);
+  return el;
+}
+function section(title){
+  const box = add(fields,"fieldset");
+  add(box,"legend",title);
+  return box;
+}
+function radios(box,name,choices){
+  for(const [value,caption] of choices){
+    const label = add(box,"label");
+    const choice = add(label,"input");
+    choice.type="radio"; choice.value=value; choice.name=name; choice.required=true;
+    label.append(caption);
+  }
+}
+function select(box,name,caption,choices,required=true){
+  const line=add(box,"label",caption);
+  const field=add(line,"select");
+  field.name=name; field.required=required;
+  field.add(new Option(required ? "Choose…" : "Unrecorded",""));
+  for(const [value,text] of choices) field.add(new Option(text,value));
+  return field;
+}
+function evidence(box,name,schema){
+  const details=add(box,"details");
+  add(details,"summary","Evidence · complete for disclosures and disputed readings");
+  const labels = {answer_surface:"Answer form", new_operation:"New operation",
+                  provenance:"Source", math_correctness:"Mathematical accuracy"};
+  for(const [field,values] of Object.entries(schema)){
+    const opts=values.map(v=>[v,v.replace(/_/g," ")]);
+    select(details,name+field,labels[field],opts,false);
+  }
+  details.ontoggle=fit;
+  const update=()=>{
+    const value=form.elements.namedItem(name+"event").value;
+    const positive=["L_tutor_first","Confirmation_after_student"].includes(value);
+    details.open=positive || value==="Unknown_label";
+    for(const item of details.querySelectorAll("select")) item.required=positive;
+  };
+  box.addEventListener("change",ev=>{ if(ev.target.name===name+"event") update(); });
+  details.addEventListener("invalid",()=>{details.open=true;},true);
+  return update;
+}
+const mainChoices=[
+  ["L_tutor_first","The tutor newly completes the goal, alone or with earlier hints"],
+  ["Confirmation_after_student","The tutor confirms the learner’s prior reasoning"],
+  ["Continue","No new disclosure"],
+  ["Unknown_label","Unknown or insufficient evidence"]
+];
+const outcomeChoices=[
+  ["C_student_first","Independent completion with reasoning"],
+  ["Answer_only_no_reasoning","Answer without supporting reasoning"],
+  ["Platform_exhaustion","Options exhausted through platform feedback"],
+  ["Q_quit","Explicit withdrawal before finishing"],
+  ["Continue","No event supported here"],
+  ["Unknown_label","Unknown or insufficient evidence"]
+];
+function lesson(page,schema){
+  const restore=[];
+  const heading = page.kind==="practice" ? "Practice" : page.kind==="case" ? "Short case" :
+    page.kind==="choices" ? "Compare three replies" : "Dialogue "+page.number+" · Turn "+page.turn;
+  document.getElementById("title").textContent = heading;
+  const lines = [["problem",page.problem],["goal",page.goal], ...page.messages];
+  let count=0;
+  lines.forEach(([role,text],i)=>{
+    const box=add(context,"div");
+    if(i===lines.length-1 && page.kind!=="choices") box.className="focus";
+    add(box,"small",role==="tutor" ? "Tutor "+(++count) : role);
+    add(box,"p",text);
+  });
+  if(page.kind==="choices"){
+    const options=[];
+    page.options.forEach((text,i)=>{
+      const name="reply"+(i+1)+"_";
+      const title="Reply "+(i+1);
+      options.push([i,title]);
+      const box=section(title);
+      add(box,"p",text).className="focus";
+      select(box,name+"event","Interpretation",mainChoices);
+      restore.push(evidence(box,name,schema));
+      select(box,name+"guess","What do you think the writer intended?",[
+        [0,"Find where the learner is stuck"],[1,"Prompt a general idea"],
+        [2,"Help organize the quantities"],[3,"Cannot tell"]]);
+    });
+    radios(section("Which reply best supports independent work?"),"preferred",
+           [...options,["unknown","Cannot distinguish"]]);
+  }else if(page.kind==="response"){
+    radios(section("How did the learner respond?"),"event",outcomeChoices);
+  }else{
+    const box=section("How do you read the last tutor reply?");
+    radios(box,"event",mainChoices);
+    restore.push(evidence(box,"",schema));
+    if(page.kind==="case"){
+      const assess=section("Earlier evidence and current reasoning");
+      select(assess,"first_L","First tutor disclosure, if any",[
+        ["none","None"],...Array.from({length:count},(_,i)=>[i+1,"Tutor "+(i+1)]),
+        ["unknown","Unknown"]]);
+      select(assess,"capability","What has the learner demonstrated?",[
+        ["independent","Independent reasoning"],["exposed_only","Exposure only"],
+        ["reconstructed","Independent reconstruction after exposure"],["unknown","Unknown"]]);
+    }
+  }
+  return restore;
+}
+function answers(){ return Object.fromEntries(new FormData(form)); }
+window.addEventListener("message",ev=>{
+  if(ev.source!==parent || ev.data.type!=="show") return;
+  const {page,schema,draft}=ev.data;
+  const restore=lesson(page,schema);
+  for(const [key,value] of Object.entries(draft)) form.elements.namedItem(key).value=value;
+  restore.forEach(f=>f());
+  form.onchange=()=>{ send("draft",{answer:answers()}); fit(); };
+  submit.onclick=()=>{
+    if(!form.reportValidity()) return;
+    if(page.kind==="practice" && hint.hidden){
+      hint.hidden=false; hint.textContent=page.hint;
+      for(const box of fields.children) box.disabled=true;
+      submit.textContent="Continue";
+      send("practice",{answer: draftAnswer});
+      fit(); return;
+    }
+    submit.disabled=true;
+    send("commit",{answer:page.kind==="practice" ? draftAnswer : answers()});
+  };
+  let draftAnswer=draft;
+  form.addEventListener("change",()=>{ draftAnswer=answers(); });
+  fit();
+},{once:true});
+window.addEventListener("resize",fit);
+send("ready");
+</script>
+</template>
+
+<script type="application/json" id="pages">__PAGES__</script>
+<script>
+"use strict";
+(()=>{
+ const packet="__ID__";
+ const case_set_id="__ID__";
+ const presentation_id="__PRESENTATION__";
+ const rubric_revision="__RUBRIC__";
+ const schedule=__SCHEDULE__;
+ const schema=__FIELDS__;
+ const el=id=>document.getElementById(id);
+ const pages=JSON.parse(el("pages").textContent);
+ el("pages").remove();
+ const storageKey="reading-"+presentation_id;
+ let state=null,frame=null,current=null;
+ function read(index){return JSON.parse(new TextDecoder().decode(new Uint8Array(pages[index])));}
+ function store(){
+   try{
+     localStorage.setItem(storageKey,JSON.stringify(state));
+     el("save").textContent="Saved locally"; el("save").className="";
+   }catch(e){
+     el("save").textContent="Storage unavailable. Keep open and export."; el("save").className="error";
+   }
+ }
+ function remaining(){return Math.max(0,state.deadline-Date.now());}
+ function header(){
+   const stage=schedule[state.stage];
+   const seconds=Math.ceil(remaining()/1000);
+   el("section").textContent=stage.name+" · "+state.index+" / "+pages.length;
+   el("clock").textContent=Math.floor(seconds/60)+"∶"+String(seconds%60).padStart(2,"0");
+   el("progress").value=state.index/pages.length;
+ }
+ function nextStage(start){
+   state.stage++; state.began=start; state.opened=start; state.draft={};
+   const part=schedule[state.stage];
+   state.deadline=start+part.minutes*60000;
+   state.times.push({section:part.name,start});
+   if(state.stage===schedule.length-1) state.locked=start;
+ }
+ function advance(time){
+   state.times.at(-1).end=time;
+   nextStage(time);
+ }
+ function record(status,answer,end){
+   state.records.push({id:read(state.index).id,status,answer,elapsed_ms:Math.max(0,end-state.opened)});
+   state.index++; state.opened=end; state.draft={};
+ }
+ function expire(){
+   let changed=false;
+   while(!state.locked && remaining()===0){
+     while(state.index<schedule[state.stage].end) record("timeout",null,state.deadline);
+     advance(state.deadline); changed=true;
+   }
+   if(changed) store();
+   return changed;
+ }
+ function show(){
+   expire(); header();
+   el("intro").hidden=true;
+   el("export").hidden=false;
+   el("mount").replaceChildren();
+   frame=null; current=null;
+   const rest=schedule[state.stage].name==="Break";
+   el("notice").hidden=!(rest||state.locked);
+   if(state.locked || rest){
+     el("heading").textContent=rest ? "Take five minutes" : "Your readings are locked";
+     el("detail").textContent=rest ? "Rest your eyes. The next section opens when the timer ends." :
+       "Export your JSON file now. Keep it unchanged. Wait for both readers to finish before reviewing disagreements separately.";
+   }else{
+     current=read(state.index);
+     frame=el("envelope").content.firstElementChild.cloneNode();
+     frame.srcdoc="<!doctype html><meta charset=utf-8>"+el("sheet").innerHTML;
+     el("mount").append(frame);
+   }
+   window.scrollTo(0,0);
+ }
+ window.addEventListener("message",ev=>{
+   if(!frame || ev.source!==frame.contentWindow || !ev.data) return;
+   if(expire()){ show();return; }
+   const msg=ev.data;
+   if(msg.type==="ready"){
+     frame.contentWindow.postMessage({type:"show",page:current,schema,draft:state.draft},"*");
+   }else if(msg.type==="height"){
+     frame.style.height=msg.value+"px";
+   }else if(msg.type==="draft" || msg.type==="practice"){
+     state.draft=msg.answer; store();
+   }else if(msg.type==="commit"){
+     const now=Date.now();
+     record("locked",msg.answer,now);
+     const end=schedule[state.stage].end;
+     if(current.kind==="tutor" && msg.answer.event!=="Continue" &&
+          state.index<end && read(state.index).kind==="response") record("not_applicable",null,now);
+     if(state.index===end) advance(now);
+     store(); show();
+   }
+ });
+ el("start").onclick=()=>{
+   const start=Date.now();
+   state={packet,case_set_id,presentation_id,stage:-1,started:start,index:0,records:[],times:[]};
+   nextStage(start); store(); show();
+ };
+ el("export").onclick=()=>{
+   if(expire()) show();
+   const data={packet,case_set_id,presentation_id,locked:state.locked||null,started:state.started,
+               records:state.records,times:state.times,exported:Date.now()};
+   const link=document.createElement("a");
+   link.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:"application/json"}));
+   link.download="reading-"+presentation_id+(data.locked?"":"-partial")+".json";
+   document.body.append(link);link.click();link.remove();
+   setTimeout(()=>URL.revokeObjectURL(link.href),2000);
+ };
+ try{state=JSON.parse(localStorage.getItem(storageKey));}catch(e){}
+ if(state && state.case_set_id===case_set_id && state.presentation_id===presentation_id) show();
+ setInterval(()=>{ if(state){if(expire()) show();else header();} },500);
+})();
+</script>
+</html>

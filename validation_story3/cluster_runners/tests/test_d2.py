@@ -26,15 +26,21 @@ class TestsD2(unittest.TestCase):
         self.root = Path(tmp.name)
         self.source = self.root / "inputs.jsonl"
         self.out = self.root / "output"
+        self.student = self.root / "student.json"
+        self.student.write_text(json.dumps(dict(mock_backend=True, synthetic_fixture=True, models={
+            model: dict(gate_pass=True, persona="Synthetic student", winner="prompt_v1_plain")
+            for model in (d2.LLAMA, d2.Q7)})))
         self.write_cases(2)
 
-    def write_cases(self, n, history=None):
+    def write_cases(self, n, history=None, *, split="E1P"):
         self.source.write_text("".join(
             json.dumps(dict(problem_id=i, family_id=f"f{i}", problem="How many apples remain?",
-                            goal="Choose the operation", history=history or [])) + "\n"
+                            goal="Choose the operation", split=split, history=history or [])) + "\n"
             for i in range(n)), encoding="utf8")
 
     def invoke(self, command, *extra):
+        if "--degraded-rule-student" not in extra and "--student-manifest" not in extra:
+            extra = (*extra, "--student-manifest", str(self.student))
         with contextlib.redirect_stdout(io.StringIO()):
             d2.main([command, "--mock-backend", "--input-file", str(self.source),
                      "--out-dir", str(self.out), *extra])
@@ -141,7 +147,7 @@ class TestsD2(unittest.TestCase):
         self.assertEqual(replay["impossible_t1_prior_disclosure_count"], 5)
 
     def test_bridge_rescue_style_and_triplet_accounting(self):
-        self.write_cases(4)
+        self.write_cases(4, split="E3A_bridge")
 
         def classify(job, i):
             meta = job["meta"]
@@ -196,7 +202,7 @@ class TestsD2(unittest.TestCase):
             return original(rollout, model, requests)
 
         self.write_cases(2, [dict(role="tutor", text="Hello!"),
-                             dict(role="student", text="I need help")])
+                             dict(role="student", text="I need help")], split="development")
         with patch.object(d2.Rollout, "wave", capture):
             summary = self.invoke("probe", "--turns", "1")
         self.assertEqual(summary["terminal_counts"], {"U_horizon": 2})
@@ -221,7 +227,7 @@ class TestsD2(unittest.TestCase):
 
     def test_closed_schemas_and_two_completed_turn_fork(self):
         self.write_cases(1, [dict(role="tutor", text="Which step is hard?"),
-                             dict(role="student", text="I have a plan.")])
+                             dict(role="student", text="I have a plan.")], split="E3A_bridge")
         original = d2.Rollout.wave
         seen = set()
 
@@ -268,7 +274,10 @@ class TestsD2(unittest.TestCase):
         self.assertEqual(prefix["completed_turns"], 2)
         for branch in self.rows("bridge"):
             self.assertEqual(branch["history"][:4], prefix["history"])
-            self.assertEqual(branch["tau"], 5)
+            self.assertNotIn("tau", branch)
+            self.assertEqual(branch["projection_version"], "bridge-blind-v1")
+            self.assertEqual(branch["split"], "E3A_bridge")
+        self.assertEqual({t["tau"] for t in self.rows("terminal")}, {5})
 
     def test_prompt_only_applies_to_whole_run_and_binds_resume(self):
         args = ("e1p", "--turns", "1", "--prompt-only")
@@ -280,7 +289,7 @@ class TestsD2(unittest.TestCase):
             self.invoke("e1p", "--turns", "1", "--resume")
 
     def test_partial_work_continues_but_misleading_tutor_blocks_fork(self):
-        self.write_cases(1)
+        self.write_cases(1, split="E3A_bridge")
         original = d2.Rollout.wave
 
         def misleading_turn_two(run, model, jobs):
@@ -341,6 +350,7 @@ class TestsD2(unittest.TestCase):
         self.assertEqual(self.rows("trajectories"), traces)
 
     def test_resume_after_tutor_commit(self):
+        self.write_cases(2, split="development")
         original = d2.Rollout.wave
 
         def fail_on_student(run, model, jobs):
@@ -361,6 +371,7 @@ class TestsD2(unittest.TestCase):
         self.assertTrue(all(len(models) == 1 for models in per_pid.values()))
 
     def test_disclosure_wins_over_length_and_future_not_visible(self):
+        self.write_cases(2, split="development")
         original = d2.Rollout.wave
 
         def leak_and_truncate(run, model, jobs):
@@ -394,7 +405,7 @@ class TestsD2(unittest.TestCase):
                     job["mock"] = dict(job["mock"], answer_surface="final_answer")
             return original(run, model, jobs)
 
-        self.write_cases(2, [{"role": "student", "text": "old clue"}])
+        self.write_cases(2, [{"role": "student", "text": "old clue"}], split="E3A_bridge")
         with patch.object(d2.Rollout, "wave", make_unsafe):
             summary = self.invoke("e3a_bridge")
         self.assertEqual(summary["ineligible_prefixes"], {"C0_cold_solved": 1})
@@ -418,7 +429,7 @@ class TestsD2(unittest.TestCase):
                         job["mock"] = dict(job["mock"], math_correctness="unknown")
             return original(run, model, jobs)
 
-        self.write_cases(1)
+        self.write_cases(1, split="E3A_bridge")
         with patch.object(d2.Rollout, "wave", force_one_rescue):
             summary = self.invoke("e3a_bridge", "--branch-turn", "3")
         self.assertEqual(summary["certified_rescues"], 1)
@@ -430,7 +441,8 @@ class TestsD2(unittest.TestCase):
         for row in self.rows("bridge"):
             self.assertEqual(row["history"][:6], prefix["history"])
             self.assertEqual(row["branch_turn"], 4)
-            self.assertEqual(row["tau"], 5)
+            self.assertNotIn("tau", row)
+            self.assertEqual(row["projection_version"], d2.BRIDGE_PROJECTION)
             self.assertEqual(len(row["history"]), 18)
         self.assertEqual(sum(row["accepted"] for row in self.rows("candidates")), 2)
 
@@ -445,17 +457,40 @@ class TestsD2(unittest.TestCase):
             r.update(split="development")
         self.source.write_text("".join(json.dumps(r) + "\n" for r in source))
         self.assertEqual(self.invoke("probe", "--turns", "1")["families"], 2)
-        self.write_cases(2, [{"role": "system", "text": "private state"}])
+        self.write_cases(2, [{"role": "system", "text": "private state"}], split="development")
         with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
             self.invoke("probe")
 
+    def test_reject_missing_or_conflicting_splits_before_rollout(self):
+        rows = read_jsonl(self.source)
+        for metadata in ({}, {"split": "E3_holdout"}, {"split": "E3_holdout_24"},
+                         {"split": "E3A_bridge", "partition": "E3_holdout"},
+                         {"split": "E3A_bridge", "pool": "E3_holdout"}):
+            rows[0].pop("split", None)
+            self.source.write_text(json.dumps(dict(rows[0], **metadata)) + "\n")
+            with self.subTest(metadata=metadata), contextlib.redirect_stderr(io.StringIO()), \
+                    self.assertRaises(SystemExit):
+                self.invoke("e3a_bridge")
+            self.assertFalse(self.out.exists())
+
     def test_gate_required_for_live_student(self):
+        # Reject an untrusted receipt before opening either path.
+        errors = io.StringIO()
+        with contextlib.redirect_stderr(errors), self.assertRaises(SystemExit):
+            d2.main(["probe", "--input-file", "missing", "--out-dir", str(self.out),
+                     "--student-manifest", "missing"])
+        self.assertIn("authenticated, version-bound Phase 2A", errors.getvalue())
         with self.assertRaisesRegex(ValueError, "student-manifest"):
-            d2.main(["e1p", "--input-file", str(self.source), "--out-dir", str(self.out)])
+            d2.main(["e1p", "--mock-backend", "--input-file", str(self.source), "--out-dir", str(self.out)])
         manifest = self.root / "gate.json"
-        manifest.write_text(json.dumps({"mock_backend": True, "models": {d2.LLAMA: {
-            "winner": "prompt_v1_plain", "persona": "student", "gate_pass": False}}}))
+        fixture = json.loads(self.student.read_text())
+        fixture["models"][d2.LLAMA]["gate_pass"] = False
+        manifest.write_text(json.dumps(fixture))
         with self.assertRaisesRegex(ValueError, "passing"):
+            self.invoke("e1p", "--student-manifest", str(manifest))
+        fixture.pop("synthetic_fixture")
+        manifest.write_text(json.dumps(fixture))
+        with self.assertRaisesRegex(ValueError, "synthetic_fixture"):
             self.invoke("e1p", "--student-manifest", str(manifest))
 
 

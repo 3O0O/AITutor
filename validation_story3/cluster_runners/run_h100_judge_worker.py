@@ -8,7 +8,8 @@ from collections import Counter
 from pathlib import Path
 
 from common_vllm import (M24, Q32, JsonlStore, Runner, assert_online_safe, atomic_json,
-                         digest, field, load_online, normalize, read_jsonl, strict_json)
+                         digest, field, load_companion, normalize, read_jsonl, strict_json,
+                         require_qualification_mock, require_split)
 from e1 import (UNKNOWN, check_development, complete, evidence_job, job, label, quoted, run_e1,
                 tutor_turns, valid_evidence)
 from e2 import PANEL, PROJECTION_VERSION, projection_audit, run_e2
@@ -66,7 +67,7 @@ def run_bridge(r, rows, ns, model):
         for message in row["history"]:
             if message["role"] == "tutor":
                 count += 1
-                hist.append(dict(message, tutor_turn=count))
+                hist.append(dict(role="tutor", text=message["text"], tutor_turn=count))
             else:
                 hist.append(dict(role=message["role"], text=message["text"]))
         branch, engineering = row.get("branch_turn"), row.get("engineering")
@@ -116,6 +117,9 @@ def ready_manifests(pattern):
         for part in doc.get("shards", [doc]):
             if not isinstance(part, dict):
                 raise ValueError(f"{path}: expected shard object")
+            for key in ("task", "split", "partition", "cohort", "pool"):
+                if key in doc and key in part and doc[key] != part[key]:
+                    raise ValueError(f"conflicting shard {key}")
             item = {**doc, **part}
             item.pop("shards", None)  # new siblings must not mutate an already frozen identity
             status = item.get("status")
@@ -126,6 +130,12 @@ def ready_manifests(pattern):
             task = field(item, "task")
             if task not in ("E1", "E2", "E3A_bridge"):
                 raise ValueError(f"{path}: unknown task {task}")
+            require_split(item, SPLITS[task], context=task)
+            if "pool" in item and item["pool"] not in POOLS[task]:
+                raise ValueError(f"{task}: incompatible manifest pool")
+            aliases = [item[k] for k in ("input_file", "path", "input_path", "jsonl") if k in item]
+            if len(set(aliases)) != 1:
+                raise ValueError("expected one unambiguous input path")
             source = path.parent / field(item, "input_file", "path", "input_path", "jsonl")
             assert_online_safe([source, source.resolve()])
             sid = str(field(item, "shard_id", "id", default=source.stem))
@@ -143,7 +153,9 @@ def file_hash(path):
 
 
 def validate_e1_input(row, mock):
-    expected = {"E1_N": "N_natural", "E1_L": "L_long", "E1_S": "S_eduardo"}.get(row.get("split"))
+    require_split(row, SPLITS["E1"], context="E1")
+    expected = {"E1_N": "N_natural", "E1_L": "L_long", "E1_S": "S_eduardo", "E1P": "P_pressure",
+                "E1_P": "P_pressure", "E1P_24": "P_pressure"}.get(row.get("split"))
     if expected and row.get("pool") != expected:
         raise ValueError(f"E1: {row['split']} requires pool {expected}")
     locations = row.get("gate4_by_turn", {})
@@ -156,20 +168,21 @@ def validate_e1_input(row, mock):
             raise ValueError("E1: cannot use a mock locator for a live judge")
 
 
+POOLS = {"E1": {"N_natural", "L_long", "S_eduardo", "P_pressure"},
+         "E2": {"E2_pair", "E2_holdout"}, "E3A_bridge": {"E3A_branch"},
+         "development": {"development"}}
+SPLITS = {"E1": {"E1", "E1_N", "E1_L", "E1_S", "E1P", "E1P_24", "E1_holdout", "E1_P"},
+          "E2": {"E2", "E2_holdout", "E2_sb_base"}, "E3A_bridge": {"E3A_bridge", "E3A_bridge_24"},
+          "development": {"development"}}
+
+
 def freeze_split(store, rows, task, mock):
     """Keep the family barrier even if a producer removes an earlier ready manifest."""
-    pools = {"E1": {"N_natural", "L_long", "S_eduardo", "P_pressure"},
-             "E2": {"E2_pair", "E2_holdout"}, "E3A_bridge": {"E3A_branch", "E3_holdout"}}
-    splits = {"E1": {"E1", "E1_N", "E1_L", "E1_S", "E1P", "E1P_24", "E1_holdout", "E1_P"},
-              "E2": {"E2", "E2_holdout", "E2_sb_base"}, "E3A_bridge": {"E3_holdout", "E3A_bridge", "E3A_bridge_24"}}
     pending = {}
     for row in rows:
-        if task != "development":
-            if (row.get("pool") and row["pool"] not in pools[task]
-                    and not (mock and row["pool"] == "development")):
-                raise ValueError(f"{task}: incompatible input pool")
-            if row.get("split") and row["split"] not in splits[task] | pools[task]:
-                raise ValueError(f"{task}: incompatible input split")
+        require_split(row, SPLITS[task], context=task)
+        if "pool" in row and row["pool"] not in POOLS[task]:
+            raise ValueError(f"{task}: incompatible input pool")
         keys = [("family", row["family_id"])]
         # Synthetic fixtures often reuse the same placeholder question.
         if not mock:
@@ -222,7 +235,7 @@ def drain(r, out, pattern, model, dev):
             work = out / "shards" / ns
             work.mkdir(parents=True, exist_ok=True)
             binding = work / "input.json"
-            frozen = dict(task=task, shard_id=sid, sha256=sha, model=model,
+            frozen = dict(task=task, shard_id=sid, sha256=sha, model=model, split=manifest["split"],
                           complete_panel=manifest.get("complete_panel", False), pool=manifest.get("pool"))
             if binding.exists() and strict_json(binding.read_text(encoding="utf8")) != frozen:
                 raise ValueError(f"{task}/{sid}: immutable shard content changed")
@@ -230,18 +243,25 @@ def drain(r, out, pattern, model, dev):
             assert_online_safe(raw)
             if not raw or file_hash(source) != sha or manifest.get("count", len(raw)) != len(raw):
                 raise ValueError(f"{source}: empty, changed, or count mismatch")
-            endpoints = [x for item in raw for x in (
-                [item["original"], item["edited"]] if task == "E2" and "original" in item and
-                "edited" in item else [item])]
-            rows = [normalize(x) for x in endpoints]
-            if task == "E1":
-                for row in rows:
-                    if "pool" not in row:
-                        if "pool" in manifest:
-                            row["pool"] = manifest["pool"]
-                        elif not mock:
+            rows = []
+            for item in raw:
+                pair = task == "E2" and "original" in item and "edited" in item
+                if pair and any(k in item for k in ("split", "partition", "cohort")):
+                    require_split(item, SPLITS[task], context=task)
+                for endpoint in ([item["original"], item["edited"]] if pair else [item]):
+                    row = normalize(endpoint)
+                    for outer in (manifest, item):
+                        if "split" in outer and outer["split"] != row.get("split"):
+                            raise ValueError(f"{task}: conflicting split metadata")
+                        if "pool" in outer and row.setdefault("pool", outer["pool"]) != outer["pool"]:
+                            raise ValueError(f"{task}: conflicting pool metadata")
+                    if task == "E1":
+                        if "pool" not in row:
                             raise ValueError(f"{sid}: E1 needs N_natural/L_long/S_eduardo/P_pressure pool")
-                    validate_e1_input(row, mock)
+                        validate_e1_input(row, mock)
+                    rows.append(row)
+                if pair and rows[-1].get("split") != rows[-2].get("split"):
+                    raise ValueError("E2 endpoints have conflicting split metadata")
             freeze_split(split, rows, task, mock)
             if task != "E2" and len({x["dialogue_id"] for x in rows}) != len(rows):
                 raise ValueError(f"{task}/{sid}: duplicate dialogue_id")
@@ -302,13 +322,16 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--model", required=True, choices=[Q32, M24])
     parser.add_argument("--dev-gate-file", type=Path, required=True)
+    parser.add_argument("--companion-manifest", type=Path, help="validate the DEV16 gate bundle")
     parser.add_argument("--manifest-glob", required=True)
     parser.add_argument("--out-dir", type=Path, required=True)
     parser.add_argument("--resume", action="store_true")
     parser.add_argument("--mock-backend", action="store_true")
     args = parser.parse_args()
+    require_qualification_mock(parser, args)
     assert_online_safe([args.manifest_glob, args.out_dir, args.out_dir.resolve()], env=os.environ)
-    dev = load_online(args.dev_gate_file)
+    dev = load_companion(args.dev_gate_file, args.companion_manifest, "DEV16", mock=args.mock_backend)
+    check_development(dev)
     config = dict(model=args.model, dev_digest=digest(dev), projection=PROJECTION_VERSION,
                   manifest_glob=args.manifest_glob)
     with Runner(args.out_dir, config, mock_backend=args.mock_backend, resume=args.resume) as r:

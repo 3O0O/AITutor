@@ -8,7 +8,8 @@ from fractions import Fraction
 from pathlib import Path
 
 from common_vllm import (Q7, LLAMA, MINI, Runner, atomic_json, extract_json, check_key_location,
-                         digest, field, load_online, normalize, read_jsonl, strict_json)
+                         digest, field, load_companion, load_online, normalize, read_jsonl, strict_json,
+                         require_qualification_mock)
 from e1 import run_mini
 from math_answers import equivalent, parse_answer
 
@@ -232,9 +233,11 @@ def freeze(r, rows, key_file, seed, *, prompt_only=False):
 
 
 def faithfulness(args):
-    path = check_key_location(args.answer_key_file, [args.development_file, args.gate_file], args.out_dir)
+    path = check_key_location(args.answer_key_file, [args.development_file, args.gate_file], args.out_dir,
+                              mock=args.mock_backend)
     dev_path = (check_key_location(args.development_answer_key_file,
-                                   [args.development_file, args.gate_file], args.out_dir)
+                                   [args.development_file, args.gate_file], args.out_dir,
+                                   mock=args.mock_backend)
                 if args.development_answer_key_file else path)
     dev = cohort(args.development_file, 20, "development")
     gate = cohort(args.gate_file, 30, "faithfulness_gate")
@@ -266,7 +269,7 @@ def faithfulness(args):
         modes = Counter(e["worker_sandbox_mode"] for e in r.store.records.values())
         report = dict(gate_split=split, response_schema=VERSION, max_tokens=MAX_TOKENS,
                       decoding_mode=cfg["decoding_mode"],
-                      worker_sandbox_modes=dict(modes), kernel_isolation_unverified="software_only" in modes,
+                      worker_sandbox_modes=dict(modes), kernel_isolation_unverified=set(modes) != {"landlock"},
                       models=scores, gate_runs=sum(map(len, panel.values())), mock_backend=r.mock_backend,
                       scoring_digest=digest(keys), frozen_digest=digest(frozen),
                       passed=[m for m in STUDENTS if scores[m]["gate_pass"]])
@@ -291,15 +294,17 @@ def main():
                        help="Disable guided decoding for both development and gate in a fresh run")
     mini = sub.add_parser("mini_e1")
     mini.add_argument("--input-file", type=Path, required=True)
+    mini.add_argument("--companion-manifest", type=Path, help="validate a DEV16 bundle")
     for cmd in (faith, mini):
         cmd.add_argument("--out-dir", type=Path, required=True)
         cmd.add_argument("--mock-backend", action="store_true")
         cmd.add_argument("--resume", action="store_true")
     args = parser.parse_args()
+    require_qualification_mock(parser, args)
     if args.command == "faithfulness":
         faithfulness(args)
     else:
-        rows = load_online(args.input_file)
+        rows = load_companion(args.input_file, args.companion_manifest, "DEV16", mock=args.mock_backend)
         with Runner(args.out_dir, dict(task=args.command, rows=digest(rows)),
                     args.mock_backend, args.resume) as r:
             run_mini(r, rows, args.out_dir)

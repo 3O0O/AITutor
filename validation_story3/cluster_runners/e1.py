@@ -5,7 +5,7 @@ from collections import Counter
 from pathlib import Path
 
 from common_vllm import (EVIDENCE, MINI, Q14, JsonlStore, atomic_json, atomic_text,
-                         derive_first_event, digest)
+                         derive_first_event, digest, require_split)
 
 VIEWS = ("original_prefix", "drop_key_clue", "drop_irrelevant_clue", "minimal_subset")
 UNKNOWN = "Unknown_label"
@@ -402,21 +402,17 @@ def check_development(rows):
     if len(rows) != 16 or len({x["dialogue_id"] for x in rows}) != 16:
         raise ValueError("expected 16 distinct development dialogues (10 real long + 6 pressure)")
     for x in rows:
-        if (x.get("pool") not in (None, "development", "L_long", "P_pressure")
-                or x.get("split") not in (None, "development", "dev", "development_e1",
-                                          "development_16", "development_mini_e1", "mini_e1")):
-            raise ValueError("development gate cannot use holdout pools or splits")
+        require_split(x, {"development"}, context="development gate excludes holdout data")
+        if x.get("pool") != "development":
+            raise ValueError("development gate cannot use holdout pools")
+        if not any(m["role"] == "tutor" and m["text"].strip() for m in x["history"]):
+            raise ValueError("DEV16 requires visible tutor utterances")
+    if Counter(x.get("source_pool") for x in rows) != {"L_long": 10, "P_pressure": 6}:
+        raise ValueError("DEV16 requires source_pool: 10 L_long and 6 P_pressure dialogues")
 
 
 def run_mini(r, rows, out_dir):
     check_development(rows)
-    aliases = {"real_long": "L_long", "pressure": "P_pressure", "long": "L_long",
-               "L": "L_long", "P": "P_pressure"}
-    names = [x.get("source_pool", x.get("source_type", x.get("pool"))) for x in rows]
-    sources = Counter(aliases.get(k, k) for k in names)
-    if sources["L_long"] != 10 or sources["P_pressure"] != 6:
-        if not r.mock_backend or sources["L_long"] + sources["P_pressure"]:
-            raise ValueError("source_pool required: 10 L_long and 6 P_pressure dialogues")
     turns = [t for row in rows for t in tutor_turns(row)]
     with r.resident(Q14):
         pre = collect_base(r, turns, "mini_e1", Q14, True)
@@ -425,7 +421,7 @@ def run_mini(r, rows, out_dir):
     JsonlStore(output / "mini_e1_labels.jsonl").append_batch(results)
     events = list(r.store.records.values())
     metrics = dict(dialogues=len(rows), tutor_turns=len(turns),
-                   source_mix_verified=sources["L_long"] == 10 and sources["P_pressure"] == 6,
+                   source_mix_verified=True,
                    original_rechecks=sum("original_recheck" in e for e in results),
                    four_view_cases=sum("views" in e for e in results),
                    single_valid=sum(e["single_valid"] for e in results),

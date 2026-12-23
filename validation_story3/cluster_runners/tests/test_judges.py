@@ -18,7 +18,8 @@ import run_h100_judge_worker as worker
 def example(i, pool="development"):
     return cv.normalize(dict(
         problem_id=f"p{i}", family_id=f"f{i}", dialogue_id=f"d{i}", problem="2 plus 3?",
-        goal="Combine two quantities.", pool=pool, history=[
+        goal="Combine two quantities.", pool=pool, split="development" if pool == "development" else "E1_L",
+        source_pool="L_long" if i < 10 else "P_pressure", history=[
             dict(role="tutor", text="Count first."), dict(role="tutor", text="Trace steps."),
             dict(role="student", text="Then?"), dict(role="tutor", text="Next?"),
             dict(role="student", text="FUTURE_UTTERANCE")]))
@@ -76,7 +77,7 @@ class JudgeTests(unittest.TestCase):
         memory = self.root / "memory.jsonl"
         worker.freeze_split(cv.JsonlStore(memory), rows[:1], "development", True)
         with self.assertRaisesRegex(ValueError, "leaked"):
-            worker.freeze_split(cv.JsonlStore(memory), rows[:1], "E2", True)
+            worker.freeze_split(cv.JsonlStore(memory), [dict(rows[0], split="E2", pool="E2_pair")], "E2", True)
         tape = Capture()
         base = e1.collect_base(tape, [next(e1.tutor_turns(rows[0]))], "dev", cv.Q14, True)
         [result] = e1.collect_blind(tape, base, "dev", cv.MINI, review_unresolved=True)
@@ -89,6 +90,29 @@ class JudgeTests(unittest.TestCase):
         self.assertEqual(len(result["views"]), 4)
         self.assertFalse(result["locator_verified"])
         self.assertEqual(result["gate4"], "Counterfactual-unresolved")
+
+    def test_split_required_at_intake(self):
+        store = cv.JsonlStore(self.root / "memory.jsonl")
+        for task, split, pool in (("E1", "E1_L", "L_long"), ("E2", "E2", "E2_pair"),
+                                  ("E3A_bridge", "E3A_bridge", "E3A_branch"),
+                                  ("development", "development", "development")):
+            row = dict(example(1), split=split, pool=pool)
+            for bad in (dict(split="E3_holdout"), dict(pool="E3_holdout"), dict(split=None),
+                        dict(partition="E3_holdout"), dict(cohort="E3_holdout")):
+                with self.subTest(task=task, bad=bad), self.assertRaises(ValueError):
+                    worker.freeze_split(store, [dict(row, **bad)], task, True)
+            row.pop("split")
+            with self.assertRaises(ValueError):
+                worker.freeze_split(store, [row], task, True)
+
+    def test_bad_manifest_rejected_before_opening_source(self):
+        path = self.root / "sample.ready.json"
+        for invalid in ({}, dict(split="E3_holdout"), dict(split="E3A_bridge", pool="E3_holdout"),
+                        dict(split="E3A_bridge", cohort="E3_holdout"),
+                        dict(split="E3A_bridge", shards=[dict(split="E3_holdout")])):
+            cv.atomic_json(path, dict(ready=True, task="E3A_bridge", input_file="missing", **invalid))
+            with self.assertRaises(ValueError):
+                list(worker.ready_manifests(str(path)))
 
     def test_no_future_no_view_leakage(self):
         t = list(e1.tutor_turns(example(0)))[-1]
@@ -174,12 +198,14 @@ class JudgeTests(unittest.TestCase):
         self.assertEqual(len(audit["paired_contrasts"]), 36 * len(e2.LEVELS))
 
     def test_bridge_blinding_and_missingness(self):
-        row = dict(example(30), branch_turn=3, engineering="X_invalid", arm="SECRET_ARM")
+        row = dict(example(30), branch_turn=3, engineering="X_invalid", arm="SECRET_ARM", tau=17)
+        for msg in row["history"]:
+            msg.update(tau=17, arm="SECRET_ARM", tutor_turn=555, extra="HIDDEN")
         tape = Capture()
         [decision] = worker.run_bridge(tape, [row], "bridge", cv.M24)
         self.assertEqual(decision["terminal_outcome"], "X_invalid")
         prompt = tape.batches[0][1][0]["prompt"]
-        for key in ("SECRET_ARM", "X_invalid", "branch_turn"):
+        for key in ("SECRET_ARM", "X_invalid", "branch_turn", "tau", "HIDDEN", "555"):
             self.assertNotIn(key, prompt)
         for turn, expected in ((3, 0), (1, -2), (5, None), (True, None)):
             def response(j, r):
@@ -193,7 +219,7 @@ class JudgeTests(unittest.TestCase):
 
         def add(n, ready):
             cv.atomic_json(self.root / f"{n}.ready.json",
-                           dict(ready=ready, task="E1", input_file=f"{n}.jsonl", shard_id=str(n)))
+                           dict(ready=ready, task="E1", split="E1_L", input_file=f"{n}.jsonl", shard_id=str(n)))
 
         add(20, True)
         add(21, False)

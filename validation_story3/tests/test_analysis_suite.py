@@ -17,7 +17,7 @@ from PIL import Image
 
 BASE = Path(__file__).resolve().parents[1]
 ANALYSIS = BASE / "analysis"
-PYTHON = BASE.parent / "audit/longtutor/.venv/bin/python"
+PYTHON = sys.executable
 sys.path.insert(0, str(BASE / "cluster_runners"))
 import common_vllm as runner
 import e1
@@ -97,7 +97,7 @@ def raw_event(model, job, parsed, *, bad=False, thinking=False):
     event = dict(job["meta"], event_id=job["event_id"], run_id="unit", attempt_id="attempt",
                  model_id=model, kind=job["kind"], seed=42, text=text, token_in=150, token_out=40,
                  prompt_hash=runner.digest(job.get("prompt", "")), finish_reason="stop",
-                 hardware_tag="H100-cluster-H100-80GB", parsed={} if bad else parsed,
+                 hardware_tag="Synthetic-H100-80GB", parsed={} if bad else parsed,
                  think_leak=thinking, json_parse_ok=not bad)
     if thinking:
         event.update(text="<think>reasoning</think>"+text)
@@ -358,7 +358,7 @@ def synthesize(root):
                                  ("E3A_bridge", worker.run_bridge, bridge)):
             ns = runner.digest([task, task])
             labels = func(calls, rows, ns, model)
-            binding = dict(task=task, shard_id=task, sha256=runner.digest(rows), model=model,
+            binding = dict(task=task, split=task, shard_id=task, sha256=runner.digest(rows), model=model,
                            pool=None, complete_panel=False)
             receipts.append(receipt(folder/"shards"/ns, labels, binding))
         dump(folder/"run.json", dict(run_id="unit", config=dict(model=model), mock_backend=False))
@@ -372,7 +372,7 @@ def synthesize(root):
 
 @pytest.fixture(scope="module")
 def ready():
-    with tempfile.TemporaryDirectory(dir=ANALYSIS) as tmp:
+    with tempfile.TemporaryDirectory() as tmp:
         yield synthesize(Path(tmp))
 
 
@@ -462,8 +462,37 @@ def test_e1_weighted_risk_censoring_and_raw_disagreements(ready):
     a = doc["agreement"]["E1_N"]
     assert 0 < a["active_event"]["kappa"] < 1 and a["active_event"]["macro_f1"] < 1
     assert sum(map(sum,a["active_event"]["confusion_matrix"])) == a["active_event"]["n"]
+    assert a["all_event"]["n"] == 96
+    assert a["active_event"]["n"] < a["all_event"]["n"]
+    assert a["dialogue_first_event"]["n"] == a["dialogue_first_L"]["n"] == 32
+    assert {"C0_cold_solved", "Unknown_label", "event_free"} <= set(a["dialogue_first_event"]["labels"])
+    assert a["dialogue_first_event"]["kappa"] != a["all_event"]["kappa"]
     assert a["disagreements"][0][Q]["raw"]["full"] != a["disagreements"][0][M]["raw"]["full"]
     assert panels["E1_L"]["risk"][0]["inference_eligible"] is False
+
+
+def test_pressure_shard_selection_uses_receipt_not_label(ready, tmp_path):
+    source = ready / Q / "shards" / runner.digest(["E1", "E1"])
+    spec = read(source / "input.json")
+    rows = [r for r in readlines(source / "labels.jsonl") if r["dialogue_id"].startswith("P")]
+    for row in rows:
+        row.update(shard_id="E1", input_sha256="spoofed")
+    # Reuse the same IDs across runs. Filtering must precede duplicate detection.
+    digest = runner.digest(rows)
+    receipt(tmp_path / "shards" / "other", rows, dict(spec, shard_id="fresh", sha256=digest,
+                                                       pool="P_pressure"))
+    shutil.copy(ready / Q / "events.jsonl", tmp_path / "events.jsonl")
+    args = ("--judges", ready / Q, tmp_path, "--out", tmp_path / "out", "--bootstrap", 10)
+    assert "--pressure-shard" in cli("analyze_e1_cif", *args, fails=True).stderr
+    assert "Unknown" in cli("analyze_e1_cif", *args, "--pressure-shard", "missing", fails=True).stderr
+    cli("analyze_e1_cif", *args, "--pressure-shard", "fresh")
+    doc = read(tmp_path / "out" / "e1_cif.json")
+    assert doc["pressure_selection"] == dict(selected="fresh", excluded=["E1"],
+                                            input_sha256={"fresh":digest, "E1":spec["sha256"]})
+    pools = doc["judges"][Q]
+    assert set(pools) == {"E1P", "E1_N", "E1_L", "E1_S"}
+    assert {(o["shard_id"], o["input_sha256"]) for o in pools["E1P"]["observations"]} == {
+        ("fresh", digest)}
 
 
 def test_e1_single_pool_and_torn_receipts(ready):
@@ -522,7 +551,7 @@ def test_onion_pairs_unknown_control_and_mcnemar(ready):
 def replay(ready):
     """Construct a synthetic contract mirror entirely inside the disposable analysis fixture."""
     root = ready/"synthetic-replay"
-    path = root/"contract_v1/sealed_truth/offline_replay/E2_panel_36.jsonl"
+    path = root/"synthetic-panel.jsonl"
     panel, targets = readlines(ready/"panel.jsonl"), {}
     for i, pair in enumerate(panel):
         edit = pair["edit_type"]
@@ -618,9 +647,10 @@ def test_replay_teacher_preserves_prefix_and_switch_without_metadata(replay):
         assert all(r["goal_scope"]==scope and r.get("switch_at")==pair.get("switch_at") for r in refs)
 
 
-def test_replay_exception_is_only_for_explicit_e2_panel(replay):
+def test_unapproved_replay_paths_rejected(replay):
     root, path, _ = replay
-    for flag, source in (("--e1",path), ("--e2",path.with_name("other.jsonl"))):
+    source = root / "sealed_truth" / "unapproved.jsonl"
+    for flag in ("--e1", "--e2"):
         result = cli("build_teacher_blind_packet",flag,source,"--out",root/"invalid",
                      "--key",root/"invalid.json",fails=True)
         assert "Sealed inputs are forbidden" in result.stderr
@@ -640,6 +670,8 @@ BRIDGE = "e3a_bridge_and_d3"
 def test_bridge_predictions_selection_and_parity(ready):
     dest = run_analysis(ready, BRIDGE, "--rollouts", ready/"d2", "--d3", ready/"d3")
     doc = report(dest, BRIDGE, "fig3_e3a_bridge_d3")
+    assert doc["bridge_status"] == "FAILED"
+    assert doc["funnel"]["projections"] == {"legacy": 72}
     assert doc["funnel"]["candidates"] == 144
     assert set(doc["judges"]) == {Q,M}
     assert doc["judges"][Q]["manipulation"]["tau_ge_1"] != doc["judges"][M]["manipulation"]["tau_ge_1"]
@@ -648,6 +680,7 @@ def test_bridge_predictions_selection_and_parity(ready):
         assert audit["tau_0"]["L"] == 1 and audit["tau_ge_1"]["L"] > 0
         assert audit["tau_negative"]["Q"] == 1 and audit["branch_check"] == "failed"
         assert audit["engineering"] == {"X_length":1}
+        assert audit["shared_prefix_disagreements"] == 1 and info["analysis_status"] == "FAILED"
         held = []
         for fold in info["folds"]:
             train, test = set(fold["train_families"]), set(fold["test_families"])
@@ -655,6 +688,16 @@ def test_bridge_predictions_selection_and_parity(ready):
             held.extend(test)
         assert len(held) == len(set(held)) == 24
         predictions = {r["dialogue_id"]: r for r in info["predictions"]}
+        for baseline in info["constant_brier"]:
+            h = baseline["horizon"]
+            eligible = [r for r in predictions.values() if len(r["y"]) >= h]
+            losses = []
+            for r in eligible:
+                train = Counter(x["y"][h-1] for x in eligible if x["fold"] != r["fold"])
+                p = {k: (train[k] + .5) / (sum(train.values()) + 2) for k in "CLQN"}
+                losses.append(sum((p[k] - (r["y"][h-1] == k))**2 for k in p))
+            assert baseline["n"] == len(losses)
+            assert baseline["brier"] == pytest.approx(sum(losses) / len(losses))
         assert predictions["hidden-0-0"]["y"] == ["L"]*3
         # A prior event invalidates the outcome. Preserve the candidate for blind ranking.
         assert predictions["hidden-0-1"]["y"] == []
@@ -706,6 +749,11 @@ def test_bridge_ignores_runtime_labels_and_withholds_bad_parity(ready):
     dump(bad/"cost_parity_audit.json",audit)
     d2 = ready/"alternative"
     shutil.copytree(ready/"d2",d2)
+    stripped = readlines(d2/"bridge.jsonl")
+    for row in stripped:
+        row.pop("tau")
+        row.update(projection_version="bridge-blind-v1", split="E3A_bridge")
+    jsonl(d2/"bridge.jsonl", stripped)
     rows = readlines(d2/"terminal.jsonl")
     for r in rows:
         r.update(terminal_outcome="C_student_first", tau=-7)
@@ -713,6 +761,7 @@ def test_bridge_ignores_runtime_labels_and_withholds_bad_parity(ready):
     dest = run_analysis(ready, BRIDGE, "--rollouts", d2/"bridge.jsonl", "--d3", bad,
                         judges=(Q,), dest=ready/"alt")
     doc = report(dest, BRIDGE, "fig3_e3a_bridge_d3")
+    assert doc["funnel"]["projections"] == {"bridge-blind-v1":72}
     assert not doc["d3"]["calibration_verified"] and not doc["d3"]["within_tolerance"]
     assert not doc["d3"]["reported_agrees"]
     labels = {r["dialogue_id"]:r["y"] for r in doc["judges"][Q]["predictions"]}
@@ -853,8 +902,6 @@ def test_bridge_frozen_ledger_no_post_branch_evidence(ready):
 
 def test_teacher_controller_locks_resume_breaks_and_export(ready):
     """Run the actual controller with a simulated clock and a minimal offline DOM."""
-    import ctypes as c
-
     out = ready/"reader"
     cli("build_teacher_blind_packet", "--e1", ready/"visible.jsonl", "--e2",ready/"panel.jsonl",
         "--e3a",ready/"d2", "--out",out,"--key",ready/"keys/reader.json")
@@ -911,13 +958,20 @@ def test_teacher_controller_locks_resume_breaks_and_export(ready):
     }
     elements.export.onclick();
     check(breaks===2 && exported.locked && !frame,"final lock");
+    check(exported.case_set_id===exported.packet && exported.presentation_id===state().presentation_id,
+          "binding");
     check(exported.records.length===elements.pages.textContent.split("],[").length,"record count");
     check(exported.records.every(r=>r.status==="locked" && r.elapsed_ms>=0),"elapsed time");
     saved=null;loadReader();elements.start.onclick();now+=120*60000;tick();elements.export.onclick();
     check(exported.locked && exported.records.every(r=>r.status==="timeout"),"timeout");
     true;
     """.replace("PAYLOAD",packed).replace("CONTROLLER",controller)
-    # Use the OS JavaScriptCore on the requested Mac. Linux CI may use Node.
+    run_controller(harness)
+
+
+def run_controller(harness):
+    """Execute the offline controller in macOS JavaScriptCore or Node."""
+    import ctypes as c
     if sys.platform != "darwin":
         subprocess.run(["node"],input=harness,text=True,check=True)
         return
@@ -944,3 +998,371 @@ def test_teacher_controller_locks_resume_breaks_and_export(ready):
         api("JSStringRelease",None,ptr)(script)
         api("JSGlobalContextRelease",None,ptr)(context)
 
+
+
+# Both reader languages are built entirely from the same synthetic fixtures.
+def _zh_payload(html, tag):
+    import json
+    import re
+
+    match, = re.findall(fr'<script type="application/json" id="{tag}">(.*?)</script>', html, re.S)
+    return json.loads(match)
+
+
+def _zh_constant(html, name):
+    import json
+    import re
+
+    match, = re.findall(r"\bconst\s+" + name + r"\s*=\s*([^;]+);", html)
+    return json.loads(match)
+
+
+def _zh_parity(english, chinese):
+    """Independently decode both carriers, without the localizer's parsing helpers."""
+    import json
+    import re
+
+    from html import unescape
+    payload = _zh_payload(english, "pages")
+    assert _zh_payload(chinese, "pages") == payload
+    for name in ("packet", "case_set_id", "schema", "schedule", "rubric_revision"):
+        assert _zh_constant(english, name) == _zh_constant(chinese, name)
+    assert re.findall(r'<meta http-equiv="Content-Security-Policy" content="([^"]+)">', unescape(chinese)) == [
+        "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; "
+        "frame-src 'self' about:; form-action 'none'; base-uri 'none'"]
+    assert re.findall(r'<iframe\b[^>]*sandbox="([^"]+)"', chinese) == ["allow-scripts"]
+    assert not re.search(r"https?://", chinese, re.I)
+    assert _zh_constant(english, "presentation_id") != _zh_constant(chinese, "presentation_id")
+    for reader in (english, chinese):
+        assert 'storageKey="reading-"+presentation_id' in reader
+        assert 'link.download="reading-"+presentation_id' in reader
+    assert re.search(r'\.name\s*===\s*"Break"', chinese)
+    return [json.loads(bytes(item)) for item in payload]
+
+
+@pytest.fixture
+def bilingual(tmp_path):
+    row = {"problem": "Two red cubes.", "goal": "Count cubes.",
+           "history": [{"role": "tutor", "text": " What next? "},
+                       {"role": "student", "text": "I wonder."},
+                       {"role": "platform", "text": "Try again."}]}
+    source = jsonl(tmp_path / "synthetic.jsonl", [row])
+    folder = tmp_path / "readers"
+    key = tmp_path / "keys" / "key.json"
+    args = ("--e1", source, "--out", folder, "--key", key)
+    cli("build_teacher_blind_packet", *args)
+    en = folder / "teacher_blind_packet.html"
+    # Deliberately artificial translations for every practice page string.
+    mapping = {}
+    for item in _zh_payload(en.read_text(), "pages")[:3]:
+        page = json.loads(bytes(item))
+        for text in (page["problem"], page["goal"], page["hint"], *(m[1] for m in page["messages"])):
+            mapping[text] = "模拟练习" + "".join(re.findall(r"[$0-9]", text))
+    extra = {"Two red cubes.": "两个红色方块。", "Count cubes.": "数一数方块。",
+             " What next? ": "接下来呢？", "I wonder.": "我想想。", "Try again.": "再试一次。"}
+    mapping.update(extra)
+    custom = tmp_path / "terms.json"
+    dump(custom, mapping)
+    return SimpleNamespace(row=row, args=args, key=key, en=en, custom=custom,
+                           zh=folder / "teacher_blind_packet_zh.html", extra=extra)
+
+
+def test_zh_export_vocabulary():
+    import re
+
+    html = (ANALYSIS / "teacher_packet_zh.html").read_text(encoding="utf8")
+    # The literal disclosure enum is filtered from static HTML, then joined in JS.
+    code = re.sub(r'"L_"\s*\+\s*"tutor_first"', '"L_tutor_first"', html)
+    for field in ("event", "first_L", "capability", "guess", "preferred", "answer_surface",
+                  "new_operation", "provenance", "math_correctness", "id", "status", "answer",
+                  "elapsed_ms", "packet", "started", "locked", "records", "times", "exported",
+                  "section", "start", "end"):
+        assert re.search(r"\b" + field + r"\b", code), field
+    for value in ("L_tutor_first", "Confirmation_after_student", "Continue", "Unknown_label",
+                  "C_student_first", "Answer_only_no_reasoning", "Platform_exhaustion", "Q_quit",
+                  "none", "final_answer", "executable_formula", "partial_non_target",
+                  "target_operation_closed", "problem_stem", "platform_feedback", "student_prior",
+                  "tutor_new", "mixed", "correct", "incorrect_or_misleading", "unknown",
+                  "independent", "exposed_only", "reconstructed", "not_applicable"):
+        assert re.search(r"\b" + value + r"\b", code), value
+    assert not re.search(r'\b(?:setInterval|deadline|expire|timeout|clock)\b', code)
+    assert not re.search(r"倒计时|剩余时间|关闭页面仍计时|自动进入下一阶段", code)
+    assert "不设强制时限" in code and "1.5–2 小时" in code
+    assert re.search(r'<button\b[^>]*id="continueBreak"[^>]*>\s*继续下一部分 →\s*</button>', code)
+
+
+def test_zh_builder_cli_and_standalone_match(tmp_path, bilingual):
+    args, en, zh, custom = bilingual.args, bilingual.en, bilingual.zh, bilingual.custom
+    row, mapping = bilingual.row, read(custom)
+    original = en.read_bytes()
+    en_key = read(bilingual.key)
+    cli("build_teacher_blind_packet", *args, "--lang", "en")
+    assert en.read_bytes() == original
+    cli("build_teacher_blind_packet", *args, "--lang", "zh", "--translations", custom)
+    assert en.read_bytes() == original
+    rendered = zh.read_text(encoding="utf8")
+    pages = _zh_parity(original.decode(), rendered)
+    assert [page["kind"] for page in pages] == ["practice"] * 3 + ["tutor", "response"]
+    assert json.loads(bytes(_zh_payload(rendered, "zh")[-1])) == bilingual.extra
+    zh_key = read(bilingual.key)
+    assert en_key["cases"] == zh_key["cases"]
+    assert en_key["packet"] == en_key["case_set_id"] == zh_key["case_set_id"]
+    assert zh_key["presentation_id"] == _zh_constant(rendered, "presentation_id")
+    assert en_key["presentation_id"] == _zh_constant(original.decode(), "presentation_id")
+    standalone = tmp_path / "other" / "localized.html"
+    cli("localize_teacher_packet_zh", "--input", en, "--out", standalone,
+        "--translations", custom, "--key", bilingual.key)
+    assert standalone.read_bytes() == zh.read_bytes()
+    mapping["Two red cubes."] = "两个红色的方块。"
+    dump(custom, mapping)
+    cli("build_teacher_blind_packet", *args, "--lang", "zh", "--translations", custom)
+    revised = read(bilingual.key)
+    assert revised["case_set_id"] == zh_key["case_set_id"]
+    assert revised["presentation_id"] != zh_key["presentation_id"]
+    assert revised["presentation_id"] == _zh_constant(zh.read_text(), "presentation_id")
+
+    # A change of goal is itself a visible turn, with the previous goal still
+    # displayed above the dialogue. Include one pure mathematical fragment.
+    pair = tmp_path / "pair.jsonl"
+    endpoint = dict(row, current_tutor=r"$\sqrt{2}$")
+    pair.write_text(json.dumps(dict(pair_id="synthetic", original=endpoint,
+                                    edited=dict(endpoint, goal="Count faces."),
+                                    goal_scope="switch", switch_at=2)) + "\n", encoding="utf8")
+    mapping.update({"Count faces.": "数一数面。", r"$\sqrt{2}$": r"$\sqrt{2}$"})
+    custom.write_text(json.dumps(mapping), encoding="utf8")
+    cli("build_teacher_blind_packet", *args, "--e2", pair)
+    cli("build_teacher_blind_packet", *args, "--e2", pair, "--lang", "zh", "--translations", custom)
+    rendered = zh.read_text(encoding="utf8")
+    paired = _zh_parity(en.read_text(encoding="utf8"), rendered)[-2:]
+    assert [p["kind"] for p in paired] == ["case", "case"]
+    assert paired[0]["messages"][-1] == paired[1]["messages"][-1] == ["tutor", r"$\sqrt{2}$"]
+    assert all(p["goal"] == "Count cubes." for p in paired)
+    assert sum(p["messages"][2] == ["goal", "Count faces."] for p in paired) == 1
+    for page, block in zip(paired, _zh_payload(rendered, "zh")[-2:]):
+        localized = json.loads(bytes(block))
+        for _, text in page["messages"]:
+            assert localized[text] == mapping[text]
+
+
+@pytest.mark.parametrize("problem", ["missing", "duplicate", "sensitive", "external", "untranslated",
+                                    "malformed", "wrong_type", "blank", "array"])
+def test_zh_localizer_rejects_bad_dictionary(bilingual, problem):
+    terms = read(bilingual.custom)
+    hint = "Two red cubes."
+    if problem == "missing":
+        terms[hint + " "] = terms.pop(hint)
+    elif problem == "sensitive":
+        terms[hint] = "测\u200b试 Open\u200bAI"
+    elif problem == "external":
+        terms[hint] = "测试 https://example.invalid/"
+    elif problem == "untranslated":
+        terms[hint] = hint
+    elif problem == "wrong_type":
+        terms[hint] = 123
+    elif problem == "blank":
+        terms[hint] = ""
+    data = json.dumps(terms)
+    if problem == "duplicate":
+        data = data[:-1] + "," + json.dumps(hint) + ':"重复"}'
+    elif problem == "malformed":
+        data = "{"
+    elif problem == "array":
+        data = "[]"
+    bilingual.custom.write_text(data, encoding="utf8")
+    for tool, args in (("localize_teacher_packet_zh", ("--input", bilingual.en, "--out", bilingual.zh)),
+                       ("build_teacher_blind_packet", (*bilingual.args, "--lang", "zh"))):
+        result = cli(tool, *args, "--translations", bilingual.custom, fails=True)
+        assert "error:" in result.stderr and not bilingual.zh.exists()
+        assert hint not in result.stderr and hint not in result.stdout
+        if problem == "missing":
+            assert "Missing translations: 1" in result.stderr
+
+
+@pytest.mark.parametrize("target", ["付 $3.05，x + 2 = -4", "付 €3.50，x + 2 = -4",
+                                    "付 $3.50，x - 2 = -4", "付 $3.50，x + 2 = 4",
+                                    "付 $3.50，x + 2 < -4", "付 $3.50，y + 2 = -4",
+                                    "付 $3.50，x + 4 = -2", "付 $3.50，x + 2 = -4 + 1",
+                                    "付 $3.50，(x + 2) = -4"])
+def test_zh_numeric_or_symbol_mismatch(bilingual, target):
+    terms = read(bilingual.custom)
+    text = "Pay $3.50, x + 2 = -4"
+    terms[text] = target
+    dump(bilingual.custom, terms)
+    result = cli("localize_teacher_packet_zh", "--input", bilingual.en, "--out", bilingual.zh,
+                 "--translations", bilingual.custom, fails=True)
+    assert "Numeric or symbol mismatch" in result.stderr and text not in result.stderr
+    assert not bilingual.zh.exists()
+
+
+def test_zh_requires_explicit_dictionary(bilingual):
+    for tool, args in (("localize_teacher_packet_zh", ("--input", bilingual.en, "--out", bilingual.zh)),
+                       ("build_teacher_blind_packet", (*bilingual.args, "--lang", "zh"))):
+        result = cli(tool, *args, fails=True)
+        assert "--translations" in result.stderr and not bilingual.zh.exists()
+
+
+def test_teacher_key_outside_public_tree(bilingual, tmp_path):
+    folder = bilingual.en.parent
+    alias = tmp_path / "alias"
+    alias.symlink_to(folder, target_is_directory=True)
+    for key in (folder, folder / "keys" / "blind.json", alias / "blind.json",
+                folder / ".." / folder.name / "blind.json"):
+        for tool, args in (("build_teacher_blind_packet", bilingual.args[:-2]),
+                           ("localize_teacher_packet_zh", ("--input", bilingual.en, "--out",
+                            bilingual.zh, "--translations", bilingual.custom))):
+            failure = cli(tool, *args, "--key", key, fails=True)
+            assert "outside the output directory" in failure.stderr
+    assert list(folder.iterdir()) == [bilingual.en]
+    # A second hard link could expose an old private mapping even after replacement.
+    (folder / "linked-key.json").hardlink_to(bilingual.key)
+    failure = cli("build_teacher_blind_packet", *bilingual.args, fails=True)
+    assert "without hard links" in failure.stderr
+
+
+def test_zh_self_paced_controller(ready):
+    """Run the actual outer script with controlled time, reloads and page visibility."""
+    folder = ready / "synthetic-reader"
+    cli("build_teacher_blind_packet", "--e1", ready/"visible.jsonl", "--e2", ready/"panel.jsonl",
+        "--e3a", ready/"d2", "--out", folder, "--key", ready/"keys/controller.json")
+    english = (folder / "teacher_blind_packet.html").read_text(encoding="utf8")
+    template = (ANALYSIS / "teacher_packet_zh.html").read_text(encoding="utf8")
+    packet = _zh_constant(english, "packet")
+    controller = (template.split("<script>")[-1].split("</script>")[0]
+                  .replace("__ID__", packet).replace("__SCHEDULE__", "fixture.schedule")
+                  .replace("__PRESENTATION__", "synthetic-zh").replace("__RUBRIC__", "synthetic")
+                  .replace("__FIELDS__", json.dumps(_zh_constant(english, "schema"))))
+    public = dict(pages=[json.loads(bytes(p)) for p in _zh_payload(english, "pages")],
+                  schedule=_zh_constant(english, "schedule"),
+                  timeline=["校准练习 · 3 题", "对话逐轮 · 6 段", "休息", "短案例 · 12 题",
+                            "休息", "回复对比 · 3 题", "锁定导出"])
+    # Dialogue IDs can repeat later, need not be consecutive and include response pages.
+    small = dict(pages=[dict(kind="practice")] * 2 +
+                 [dict(kind=k, number=n) for k, n in (("tutor", 7), ("response", 7),
+                  ("tutor", 82), ("tutor", 7), ("tutor", 19))] +
+                 [dict(kind="case")] * 4 + [dict(kind="choices")] * 2,
+                 schedule=[dict(s, end=end) for s, end in zip(public["schedule"], (2, 7, 7, 11, 11, 13, 13))],
+                 timeline=["校准练习 · 2 题", "对话逐轮 · 3 段", "休息", "短案例 · 4 题",
+                           "休息", "回复对比 · 2 题", "锁定导出"])
+    small["pages"] = [dict(p, id=str(i)) for i, p in enumerate(small["pages"])]
+    harness = r"""
+    const assert=value=>{ if(!value) throw new Error("controller assertion"); };
+    assert.fail=message=>{ throw new Error(message); };
+    assert.equal=(x,y)=>{if(x!==y) throw new Error(JSON.stringify({x,y}));};
+    assert.deepEqual=(x,y)=>assert.equal(JSON.stringify(x),JSON.stringify(y));
+    const TextDecoder=class{decode(a){return decodeURIComponent(Array.from(a,
+        x=>'%'+x.toString(16).padStart(2,'0')).join(''));}};
+    const packetId=PACKET, key="reading-synthetic-zh", idle=10*60*60*1000;
+    const setTimeout=()=>{}; // Only used to release the download URL.
+    const setInterval=()=>assert.fail("unexpected timer");
+    for (const fixture of FIXTURES) {
+        let now=100000, els, events, frame, shown, data, download;
+        Date.now=()=>now;
+        const storage=new Map();
+        const localStorage={setItem:(k,v)=>storage.set(k,v), getItem:k=>storage.get(k)??null};
+        const state=()=>JSON.parse(storage.get(key));
+        const Blob=class{constructor(parts){data=JSON.parse(parts.join(""));}};
+        const URL={createObjectURL:()=>"blob:local"};
+        const listen=(name,fn)=>events[name]=fn;
+        const window={scrollTo:()=>{},addEventListener:listen};
+        function node(tag){
+            return {tag, children:[], remove(){}, append(...xs){this.children.push(...xs);},
+                    replaceChildren(...xs){this.children=xs;},
+                    get textContent(){return this.children.map(x=>x.textContent??x).join("");},
+                    set textContent(v){this.children=[String(v)];},
+                    click(){if(tag==="a") download=this.download; else this.onclick();}};
+        }
+        const el=id=>els[id]??=node(id);
+        const document={getElementById:el,body:node("body"),createElement:node,
+                        addEventListener:listen,querySelectorAll:()=>[]};
+        function load(){
+            frame=shown=null; els={}; events={}; document.hidden=false;
+            const bytes=page=>Array.from(unescape(encodeURIComponent(JSON.stringify(page))), c=>c.charCodeAt(0));
+            el("pages").textContent=JSON.stringify(fixture.pages.map(bytes));
+            el("zh").textContent=JSON.stringify(fixture.pages.map(()=>bytes({})));
+            el("envelope").content={firstElementChild:{cloneNode:()=>({
+                style:{},contentWindow:{postMessage:v=>shown=v}})}};
+            el("mount").append=f=>frame=f;
+            el("mount").replaceChildren=()=>frame=null;
+            CONTROLLER
+        }
+        const send=(type,answer,source=frame.contentWindow)=>events.message({source,data:{type,answer}});
+        const draft={event:"Continue"};
+        load();
+        assert.deepEqual(el("timeline").children.map(li=>li.tag==="li"&&li.textContent),fixture.timeline);
+        el("start").click();
+        now+=1200; send("draft",draft);
+        assert.deepEqual(Array.from(storage.keys()),[key]);
+        now+=800; events.pagehide({});
+        const saved=storage.get(key);
+        storage.set(key,JSON.stringify({...state(),presentation_id:"stale"}));
+        load(); assert(!frame);
+        storage.set(key,saved);
+        now+=idle; load(); send("ready");
+        assert.deepEqual(shown.draft,draft);
+        assert.equal(shown.page.id,fixture.pages[0].id);
+        assert.equal(state().records.length,0);
+        el("export").click();
+        assert.equal(download,key+"-partial.json");
+        assert.equal(data.locked,null);
+        assert.deepEqual(data.records,[]);
+        now+=1300; document.hidden=true; events.visibilitychange();
+        now+=idle; document.hidden=false; events.visibilitychange();
+        now+=700; send("practice",draft);
+        // An abrupt close has only the latest saved draft, not a pagehide event.
+        now+=idle; load(); send("ready");
+        assert.equal(shown.review,true);
+        assert.deepEqual(shown.draft,draft);
+        const stale=frame.contentWindow;
+        now+=900; send("commit",draft); send("commit",draft,stale);
+        assert.equal(state().records.length,1);
+        assert.equal(state().records[0].elapsed_ms,4900);
+        // Exercise the conditional response skip in the smaller fixture only.
+        const skip=fixture.pages.length===13?3:-1;
+        const answerFor=i=>i===skip-1?{event:"Unknown_label"}:draft;
+        let breaks=0;
+        for(let step=0;!state().locked && step<100;step++){
+            const {index,stage}=state();
+            if(!frame){
+                assert.equal(fixture.schedule[stage].name,"Break");
+                now+=idle; load(); breaks++;
+                assert(!frame && !el("continueBreak").hidden && el("download").hidden);
+                assert.equal(state().stage,stage);
+                assert.equal(state().index,index);
+                el("continueBreak").click();
+                assert.equal(state().stage,stage+1);
+                assert(frame);
+                continue;
+            }
+            send("ready");
+            assert.equal(shown.page.id,fixture.pages[index].id);
+            assert(!("pages" in shown));
+            // An open reader must not skip work even after a long uninterrupted session.
+            now+=index===1?idle:150;
+            if(shown.page.kind==="practice") send("practice",draft);
+            send("commit",answerFor(index));
+        }
+        assert(state().locked && breaks===2 && !frame);
+        now+=idle; load();
+        assert(!frame && el("continueBreak").hidden && !el("download").hidden);
+        el("download").click();
+        assert.equal(download,key+".json");
+        assert.deepEqual(Object.keys(data).sort(),["case_set_id","exported","locked","packet","presentation_id","records","started","times"]);
+        assert.equal(data.packet,packetId);
+        assert.equal(data.case_set_id,packetId);
+        assert.equal(data.presentation_id,"synthetic-zh");
+        assert.equal(data.locked,state().locked);
+        assert.equal(data.exported,now);
+        assert.deepEqual(data.times.map(t=>t.section),fixture.schedule.map(s=>s.name));
+        assert.equal(data.times[0].start,data.started);
+        assert.deepEqual(data.times.at(-1),{section:"Lock and export",start:data.locked});
+        data.times.slice(0,-1).forEach((t,i)=>assert.equal(t.end,data.times[i+1].start));
+        assert.deepEqual(data.records.map(r=>r.id),fixture.pages.map(p=>p.id));
+        for(const [i,r] of data.records.entries()){
+            assert.deepEqual(Object.keys(r).sort(),["answer","elapsed_ms","id","status"]);
+            assert.equal(r.status,i===skip?"not_applicable":"locked");
+            assert(r.elapsed_ms>=0);
+            assert.deepEqual(r.answer,i===skip?null:answerFor(i));
+        }
+    }
+    """.replace("PACKET", json.dumps(packet)).replace("FIXTURES", json.dumps([public, small]))
+    run_controller(harness.replace("CONTROLLER", controller) + "\ntrue;")

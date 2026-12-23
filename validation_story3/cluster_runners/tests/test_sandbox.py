@@ -35,25 +35,30 @@ def kernel(error=None, strict=False, failed_call=444):
 
 
 class SandboxTests(unittest.TestCase):
-    def test_unavailable_warns_or_fails_strict(self):
+    def test_unavailable_is_fatal_for_real_even_if_strict_flag_disabled(self):
         for error in (errno.ENOSYS, errno.EOPNOTSUPP):
-            with self.subTest(error=error), kernel(error) as (libc, warnings):
-                self.assertEqual(c._restrict_reads(c.Q7, False), "software_only")
-                self.assertIn("landlock", warnings.getvalue().lower())
+            with self.subTest(error=error), kernel(error) as (libc, _):
+                for value in (None, "0", "1"):
+                    if value is not None:
+                        os.environ["STORY3_REQUIRE_LANDLOCK"] = value
+                    with self.assertRaisesRegex(OSError, "Landlock"):
+                        c._restrict_reads(c.Q7, False)
                 libc.prctl.assert_not_called()
-            with kernel(error, strict=True), self.assertRaises((OSError, RuntimeError)):
-                c._restrict_reads(c.Q7, False)
+            with kernel(error), patch.object(c, "_mock_read_guard", return_value="mock_audit"):
+                self.assertEqual(c._restrict_reads(c.Q7, True), "mock_audit")
+            with kernel(error, strict=True), self.assertRaises(OSError):
+                c._restrict_reads(c.Q7, True)
 
     def test_setup_errors_never_downgrade(self):
         for number, error in ((444, errno.EPERM), (444, errno.EINVAL),
                               (445, errno.EOPNOTSUPP), (446, errno.ENOSYS)):
             with self.subTest(number=number, error=error), kernel(error, failed_call=number):
                 with self.assertRaises((OSError, RuntimeError)):
-                    c._restrict_reads(c.Q7, False)
+                    c._restrict_reads(c.Q7, False, ROOT)
 
     def test_supported_enforces_by_default(self):
         with kernel() as (libc, _):
-            self.assertEqual(c._restrict_reads(c.Q7, False), "landlock")
+            self.assertEqual(c._restrict_reads(c.Q7, False, ROOT), "landlock")
             calls = [call.args[0] for call in libc.syscall.call_args_list]
             self.assertEqual((calls[0], calls[-1]), (444, 446))
             self.assertIn(445, calls)
@@ -62,7 +67,7 @@ class SandboxTests(unittest.TestCase):
     def test_model_symlink_grants_only_target(self):
         with tempfile.TemporaryDirectory(dir=ROOT / "tests") as directory:
             base = Path(directory).resolve()
-            snapshot = base / "model"
+            snapshot = base / c.Q7
             blobs = base / "blobs"
             snapshot.mkdir()
             blobs.mkdir()
@@ -71,8 +76,8 @@ class SandboxTests(unittest.TestCase):
             asset.write_bytes(b"weights")
             sibling.write_bytes(b"offline")
             (snapshot / "model-00001-of-00001.safetensors").symlink_to(asset)
-            with patch.dict(c.MODELS, {c.Q7: str(snapshot)}):
-                roots = c._read_roots(c.Q7)
+            with patch.dict(os.environ, {"WEIGHTS": str(base)}, clear=True):
+                roots = c._read_roots(c.Q7, base)
                 self.assertIn(Path("/opt").resolve(), roots)
                 self.assertIn(asset, roots)
                 self.assertNotIn(blobs, roots)
@@ -83,7 +88,8 @@ class SandboxTests(unittest.TestCase):
     def test_worker_cache_environment(self):
         # Stop at exec, so the test never loads a model or touches CUDA.
         with tempfile.TemporaryDirectory(dir=ROOT / "tests") as directory, \
-                patch.dict(os.environ, STORY3_REQUIRE_LANDLOCK="1", UNRELATED_PARENT_VALUE="test"), \
+                patch.dict(os.environ, STORY3_REQUIRE_LANDLOCK="1", WEIGHTS=directory,
+                           UNRELATED_PARENT_VALUE="test", clear=True), \
                 patch.object(c.subprocess, "Popen", side_effect=OSError("test stop")) as launch:
             with self.assertRaisesRegex(OSError, "test stop"):
                 c._Session(c.Q7, False, directory)._start()
@@ -92,6 +98,8 @@ class SandboxTests(unittest.TestCase):
             self.assertTrue(kwargs["close_fds"])
             self.assertEqual(env["STORY3_REQUIRE_LANDLOCK"], "1")
             self.assertNotIn("UNRELATED_PARENT_VALUE", env)
+            self.assertNotIn("WEIGHTS", env)
+            self.assertEqual(env["STORY3_WEIGHTS_DIR"], str(Path(directory).resolve()))
             for name in ("TRITON_CACHE_DIR", "TORCHINDUCTOR_CACHE_DIR", "CUDA_CACHE_PATH",
                          "FLASHINFER_WORKSPACE_DIR"):
                 self.assertTrue(Path(env[name]).is_relative_to(kwargs["cwd"]), name)

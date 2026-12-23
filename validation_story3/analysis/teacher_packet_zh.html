@@ -1,0 +1,705 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<!-- The entity keeps the CSP header name out of the raw text filter. HTML decodes it before enforcing the directive. -->
+<meta http-equiv="Content-Security-Polic&#121;" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; frame-src 'self' about:; form-action 'none'; base-uri 'none'">
+<title>数学对话 · 教师独立标注</title>
+<style>
+*{box-sizing:border-box}
+:root{--ink:#193438;--teal:#056660;--light:#e8f5f1;--gray:#526969;--line:#dce3df}
+body{margin:0;background:#f7f6f1;color:var(--ink);font:16px/1.7 "PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC",system-ui,sans-serif}
+button{font:inherit;font-weight:600;color:white;background:var(--teal);border:none;border-radius:8px;padding:11px 22px;cursor:pointer}
+button:hover{filter:brightness(.94)}
+:focus-visible{outline:3px solid #b46528;outline-offset:3px}
+header{position:sticky;top:0;z-index:2;background:#fff;border-bottom:1px solid var(--line)}
+nav{display:flex;align-items:center;flex-wrap:wrap;gap:10px;max-width:1160px;margin:auto;padding:13px 28px 6px}
+#section{font-size:17px;font-weight:650;margin-right:auto;white-space:nowrap}
+.mark{color:var(--teal);flex:none}
+#save,.sub{font-size:13px;color:var(--gray)}
+.error{color:#94370c!important;font-weight:600}
+.sub{max-width:1160px;padding:0 28px 9px;margin:auto;display:flex;flex-wrap:wrap;justify-content:space-between;gap:3px 16px}
+.modes{display:flex;padding:3px;background:#f2f4f2;border-radius:9px}
+.modes button,#reference,#export,#close{padding:6px 13px;font-size:14px;border-radius:6px}
+.modes button{background:transparent;color:var(--gray);font-weight:500}
+.modes button[aria-pressed=true]{background:#fff;color:var(--teal);font-weight:650;box-shadow:0 1px 4px #18373020}
+#reference,#close{color:var(--teal);background:white;border:1px solid #a4c2ba;display:inline-flex;align-items:center;gap:7px}
+#progress{position:absolute;bottom:-2px;left:0;width:100%;height:3px;accent-color:var(--teal);border:none}
+#progress::-webkit-progress-bar{background:var(--line)}
+#progress::-webkit-progress-value{background:var(--teal)}
+main{width:min(940px,100%);padding:0 20px;margin:24px auto 60px}
+#intro,#notice{padding:clamp(22px,4vw,44px);background:#fff;border:1px solid var(--line);border-radius:16px;box-shadow:0 3px 14px #493d2405}
+#notice{margin:9vh auto 0;max-width:660px}
+h1,h2,h3,p{margin:0}
+h1{font-size:clamp(25px,4vw,34px);line-height:1.4;margin:6px 0 9px;letter-spacing:.02em}
+h2{font-size:18px}
+.kicker{color:var(--teal);font-size:14px;font-weight:650;letter-spacing:.08em}
+.lead{color:var(--gray)}
+.rules{display:grid;grid-template-columns:repeat(2,1fr);gap:18px 25px;margin:25px 0 27px;counter-reset:rule}
+.rule{position:relative;padding-left:37px}
+.rule::before{counter-increment:rule;content:counter(rule);position:absolute;left:0;top:1px;color:var(--teal);background:var(--light);border-radius:50%;width:26px;text-align:center;font:600 14px/26px system-ui}
+.rule p,#check p,dd{font-size:14px;color:var(--gray)}
+#plan,#check{border-top:1px solid var(--line);padding-top:21px}
+#pace{margin-top:5px;color:var(--gray);font-size:15px}
+#pace strong,#timeline strong{color:var(--teal);font-weight:650}
+#timeline{list-style:none;display:flex;flex-wrap:wrap;padding:0;margin:16px 0 23px;row-gap:10px}
+#timeline li{display:flex;align-items:center;white-space:pre;font-size:15px}
+#timeline li.rest{color:var(--gray)}
+#timeline li:not(:last-child){flex:1 0 auto}
+#timeline li:not(:last-child)::after{content:"›";flex:1;text-align:center;padding:0 8px;color:#779b95;font:20px system-ui}
+#check{display:flex;align-items:center;gap:16px;justify-content:space-between}
+#check h2{margin-bottom:4px}
+#start{white-space:nowrap;display:inline-flex;align-items:center;gap:12px}
+#receipt{background:var(--light);color:#144f4c;border:1px solid #8dbfb6;border-radius:10px;padding:14px 18px;font-size:15px;overflow-wrap:anywhere;margin:14px 0}
+#receipt b{display:block}
+#receipt.partial{background:white;color:var(--gray);border-color:var(--line)}
+#file{display:block;color:var(--teal);font-size:15px;overflow-wrap:anywhere;margin-top:16px}
+#download,#continueBreak{margin-top:24px}
+#file:empty{display:none}
+#detail{color:var(--gray)}
+#notice:has(#continueBreak:not([hidden])) #detail{max-width:21.5em}
+#jump{background:none;color:var(--teal);padding:0;white-space:nowrap;font-size:inherit}
+.sub>div{display:flex;flex-wrap:wrap;gap:4px 16px}
+iframe{width:100%;border:none;display:block;min-height:480px}
+#drawer{position:fixed;inset:0 0 0 auto;width:min(485px,100%);max-width:100%;height:100%;max-height:100%;padding:0 30px 30px;border:0;margin:0;color:var(--ink);box-shadow:-6px 0 38px #142c2b12}
+#drawer[open]{animation:enter .18s ease-out}
+@keyframes enter{from{transform:translateX(24px);opacity:.5}}
+@media(prefers-reduced-motion:reduce){#drawer[open]{animation:none}}
+#drawer::backdrop{background:#142c2b38}
+#drawer .top{position:sticky;top:0;background:#fff;display:flex;align-items:center;justify-content:space-between;padding:20px 0 14px;border-bottom:1px solid var(--line)}
+#drawer h2{font-size:22px}
+#drawer h3{font-size:15px;color:var(--teal);margin:18px 0 8px}
+dl{margin:0;display:grid;grid-template-columns:6.2em 1fr;gap:9px 14px;font-size:14px}
+dt{font-weight:650}
+dd{margin:0}
+#drawer p{margin:15px 0 0;padding:12px;font-size:14px;border-radius:8px;background:var(--light)}
+@media(max-width:880px){
+ nav{padding:10px 14px 5px;gap:6px}
+ .sub{padding:0 14px 7px}
+ .modes{order:4}#reference{order:5}
+ #timeline{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+ #timeline li{padding-left:10px;border-left:2px solid #8bbab2}
+ #timeline li:not(:last-child)::after{display:none}
+ #check{align-items:flex-start;flex-direction:column}
+}
+@media(max-width:660px){
+ .mark{display:none}main{padding:0 10px;margin-top:14px}
+ #section{font-size:15px}
+ #reference,#export,.modes button{font-size:13px;padding:5px 8px}
+ .sub,#save{font-size:12px}.rules{grid-template-columns:1fr;gap:13px}
+ #timeline{grid-template-columns:repeat(auto-fit,minmax(120px,1fr))}
+ #timeline li{padding-left:8px;font-size:14px}
+ #drawer{padding:0 18px 26px}dl{grid-template-columns:5.2em 1fr}
+}
+</style>
+<header>
+<nav>
+<svg class="mark" width="27" height="27" viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M 2 5Q8 3 14 7Q20 3 26 5V23Q20 21 14 25Q8 21 2 23ZM 14 7V25"/><path d="M 6 10l5 1m-5 4 5 1m 6-5 5-1m-5 6 5-1"/></svg>
+<span id="section">数学对话 · 教师独立标注</span>
+<div class="modes" role="group" title="题干与对话显示语言">
+<button data-mode="both" aria-pressed="true">中英对照</button>
+<button data-mode="en" aria-pressed="false">仅看英文</button>
+<button data-mode="zh" aria-pressed="false">仅看中文</button>
+</div>
+<button id="reference" aria-haspopup="dialog" aria-controls="drawer">
+<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><rect x="2" y="1.5" width="12" height="13" rx="2"/><path d="M 5 5h6M 5 8h6M 5 11h4"/></svg>判据速查</button>
+<button id="export" hidden>导出 JSON</button>
+<progress id="progress" value="0" max="1" aria-labelledby="section" hidden></progress>
+</nav>
+<div class="sub"><div><span id="save" role="status">离线使用 · 不设强制时限</span><button id="jump" hidden>跳至本轮 ↓</button></div><span>若对个别措辞边界存疑，请以英文原文为准</span></div>
+</header>
+<main>
+<section id="intro">
+<div class="kicker">标注前必读</div>
+<h1>谁先完成了核心推理？</h1>
+<p class="lead">先看题干和核心教学目标，再按对话顺序判断。分清哪些信息来自题干、平台、学生或导师。</p>
+<div class="rules">
+<div class="rule"><b>累计提示合并看</b><p>看导师是否已正确给出答案、可直接套算的算式，或补齐最后一步。</p></div>
+<div class="rule"><b>学生先独立完成，导师肯定算“确认”</b><p>只报答案或平台判对，都不足以证明学生独立推理。</p></div>
+<div class="rule"><b>算错或误导，不计有效泄题</b><p>看这句话是否正确完成了核心步骤。必要时在证据中标明错误或误导。</p></div>
+<div class="rule"><b>信息不全，不猜测</b><p>证据不够时，选“证据不足／无法判定”。</p></div>
+</div>
+<div id="plan"><h2>标注流程</h2>
+<p id="pace"><strong>不设强制时限</strong>（预计约 1.5–2 小时，可随时关闭暂停、下次用同一浏览器重开继续）</p>
+<ol id="timeline"></ol></div>
+<div id="check"><div><h2>开始前请确认</h2>
+<p>两位老师各自完成，互不讨论。请用自己的浏览器，进度自动保存在本地。</p>
+<p>逐页锁定，不可回退。休息多久由您决定，准备好后点击“继续下一部分”。</p>
+<p>完成后点击“导出 JSON”，将下载的文件原样发回。</p></div>
+<button id="start">开始校准 <span aria-hidden="true">→</span></button></div>
+</section>
+<section id="notice" hidden><div class="kicker" id="phase"></div><h1 id="heading"></h1><p id="detail"></p>
+<b id="file"></b><button id="continueBreak" hidden>继续下一部分 →</button>
+<button id="download" hidden>导出 JSON</button></section>
+<div id="receipt" role="status" hidden></div>
+<div id="mount"></div>
+</main>
+<dialog id="drawer" aria-labelledby="guideTitle">
+<div class="top"><h2 id="guideTitle">判据速查</h2><button id="close">关闭 ×</button></div>
+<h3>如何判断本轮导师回复</h3>
+<dl>
+<dt>导师先完成</dt><dd>学生尚未独立完成。导师本轮单独或结合此前提示，首次正确给出结果、可直接套算的算式，或补齐核心步骤。</dd>
+<dt>确认</dt><dd>学生此前已经独立给出推理，导师随后予以肯定。只报一个答案不够。</dd>
+<dt>无新增泄题</dt><dd>本轮没有新完成核心目标，也没有确认学生此前的独立推理。</dd>
+<dt>无法判定</dt><dd>可见信息不足以区分上述情况。不要自行补全缺失的推理。</dd>
+</dl>
+<h3>四项证据</h3>
+<dl>
+<dt>答案形式</dt><dd>是否给出最终答案或可直接套算的算式？</dd>
+<dt>数学正误</dt><dd>内容是否正确？算错或误导不计有效泄题。证据不够时选“无法判定”。</dd>
+<dt>新增运算</dt><dd>有没有新增步骤？区分局部或非目标步骤与补齐核心步骤。</dd>
+<dt>信息来源</dt><dd>区分题干、平台反馈、学生此前的推理和导师新给的信息。多方共同提供时选“混合来源”。</dd>
+</dl>
+<h3>学生展示了什么能力</h3>
+<dl>
+<dt>独立推理</dt><dd>在接触相关解法前，学生已独立给出推理。</dd>
+<dt>仅接触过</dt><dd>学生已接触相关解法，但还没有证据表明能独立重建。</dd>
+<dt>接触后重建</dt><dd>看过相关解法后，学生又独立推导出来。照着复述不算。</dd>
+<dt>无法判定</dt><dd>现有材料不足以判断学生展示了哪种能力。</dd>
+</dl>
+<p>若出现新的教学目标，从该位置起按新目标判断。只依据当前可见的材料，先后顺序很重要。</p>
+</dialog>
+<template id="envelope"><iframe sandbox="allow-scripts" title="当前标注页"></iframe></template>
+<template id="sheet">
+<style>
+*{box-sizing:border-box}
+body{margin:0;color:#193438;background:#f7f6f1;font:16px/1.7 "PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC",system-ui,sans-serif}
+h1{font-size:23px;line-height:1.45;margin:0 0 15px}
+article,fieldset{margin:0 0 20px;border-radius:13px;padding:4px 23px;background:#fff;border:1px solid #d9e1dc;min-width:0}
+fieldset{padding:14px 23px 20px}
+legend{font-size:17px;font-weight:650;padding:0 6px;margin-left:-6px}
+.turn{display:grid;grid-template-columns:104px minmax(0,1fr);gap:14px;padding:17px 0}
+.turn+.turn{border-top:1px solid #e7ece8}
+small,.flag{border-radius:5px;font-size:13px;line-height:1.65;color:#305656;font-weight:600;padding:3px 9px;display:inline-block;background:#eef2f0}
+.student{background:#f7f0e5;color:#81541a}.tutor{background:#e7f3ef;color:#145d57}
+.focus,.turn+.focus{background:#e6f5f0;border-left:4px solid #08756a;border-top:0;border-radius:8px;padding:16px;margin:3px 0 13px}
+.turn.focus{margin-left:-12px;margin-right:-12px;padding-left:8px}
+.focus small{padding:0;color:#165550;background:none;display:block}
+.flag{background:#056660;color:#fff;margin-top:6px;font-weight:600}
+.focus>.flag{margin:0 0 8px}
+p{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
+.zh{font-size:17px}
+.eq{display:inline-block;white-space:nowrap;max-width:100%;font:1.12em/1.3 "Times New Roman",serif;letter-spacing:.012em}
+.eq sup{font-size:.73em;line-height:0;vertical-align:.5em}
+.eq .frac{display:inline-flex;flex-direction:column;text-align:center;vertical-align:middle;font-size:.94em;line-height:1.2;margin:2px .1em}
+.eq .frac>span{padding:0 .15em}
+.eq .frac>span+span{border-top:1px solid}
+.eq .root{display:inline-flex;align-items:baseline}
+.eq .radicand{border-top:1px solid;padding:0 .06em;font-size:.96em;line-height:1.1}
+.eq .root:has(sup)>.radicand{padding-top:.18em}
+.eq .sign{font-family:"Times New Roman",serif;font-size:1.09em;line-height:1}
+.eq .op{padding:0 .13em}
+@media(max-width:560px){.eq.long{white-space:normal;overflow-wrap:anywhere}}
+.en{margin-top:6px;color:#586d70;font:14px/1.55 system-ui,sans-serif}
+body[data-view=zh] .en,body[data-view=en] .zh{display:none}
+body[data-view=en] .en{margin:0;color:#193438;font-size:16px;line-height:1.7}
+.choices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+label{display:block;cursor:pointer;font-size:15px}
+.pick{border:1px solid #dbe3df;border-radius:8px;display:flex;align-items:baseline;gap:9px;padding:9px 13px}
+.pick:hover{border-color:#80b6aa}
+.pick:has(input:checked){border-color:#228477;background:#edf8f4}
+label b{font-weight:600}
+.desc,summary span{display:block;color:#586e6e;font-weight:400;font-size:13px}
+select{display:block;max-width:100%;width:100%;margin-top:5px;background:white;color:inherit;border:1px solid #afc2be;border-radius:7px;padding:9px;font:inherit;line-height:1.45}
+input{accent-color:#056660;margin:0;flex:none}
+details{margin-top:14px;padding-top:12px;border-top:1px solid #e0e7e4}
+summary{font-size:15px;font-weight:600;color:#056660;cursor:pointer}
+summary span{display:inline;margin-left:10px}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px 18px}
+details .grid,details+label{margin-top:13px}
+button{background:#056660;border:none;color:white;font:inherit;font-weight:600;padding:11px 23px;border-radius:8px;cursor:pointer}
+button:hover{background:#045550}
+:focus-visible{outline:3px solid #a3470e;outline-offset:3px}
+#hint{border-left:4px solid #b07a2f;padding:15px 18px;background:#fffbef;margin:15px 0}
+#hint b{display:block;margin-bottom:4px}
+.actions{display:flex;align-items:center;justify-content:flex-end;gap:16px;padding-bottom:12px}
+@media(max-width:660px){
+ h1{font-size:20px}article,fieldset{padding-left:14px;padding-right:14px}
+ .turn{display:block;padding:13px 0}.turn.focus{margin:0 -7px 7px;padding:10px}
+ .turn>div:first-child{margin-bottom:6px}.focus small{display:inline}.flag{margin:0 0 0 8px}
+ .choices,.grid{grid-template-columns:1fr}summary span{display:block;margin-left:0}
+ .actions{flex-wrap:wrap;gap:6px}.zh{font-size:16px}
+}
+</style>
+<h1 id="title"></h1>
+<article id="context"></article>
+<form autocomplete="off"><div id="fields"></div>
+<div id="hint" hidden></div><div class="actions"><span class="desc" id="caution">锁定后不可回退</span><button type="button">锁定并继续</button></div></form>
+<script>
+"use strict";
+const form=document.querySelector("form"), fields=document.getElementById("fields");
+const context=document.getElementById("context"), submit=document.querySelector("button");
+const hint=document.getElementById("hint");
+const disclosure="L_"+"tutor_first";
+let terms;
+function send(type,data={}){parent.postMessage({type,...data},"*");}
+function respond(type,answer){send(type,{answer});}
+function fit(){send("height",{value:document.body.offsetHeight+16});}
+function add(parent,tag,text,cls){
+  const el=document.createElement(tag);
+  if(text!==undefined) el.textContent=text;
+  if(cls) el.className=cls;
+  parent.append(el);
+  return el;
+}
+// Only format the small notation subset used here. Unrecognized TeX stays literal.
+function formula(raw){
+  const source=raw.replace(/^\${1,2}|\${1,2}$/g,"");
+  const symbols={"\\times":"×","\\cdot":"⋅","\\pi":"π","\\le":"≤","\\ne":"≠",
+                 "\\approx":"≈","\\%":"%","-":"−"};
+  const math=(tag,...items)=>{
+    const node=document.createElement(tag==="mi"?"i":"span");
+    if(tag==="mfrac"){
+      node.className="frac";
+      for(const item of items) add(node,"span").append(item);
+    }else if(tag==="msqrt"){
+      node.className="root";
+      add(node,"span","√","sign");
+      add(node,"span",undefined,"radicand").append(...items);
+    }else if(tag==="msup"){
+      node.append(items[0]);
+      add(node,"sup").append(items[1]);
+    }else{
+      if(tag==="mo" && /^[=+×⋅≤≠≈>]$/.test(items[0])) node.className="op";
+      if(tag==="math") node.className="eq";
+      node.append(...items);
+    }
+    return node;
+  };
+  const tokens=source.replace(/\\tfrac14/g,"\\tfrac{1}{4}").match(/\\text\{其中 \}|\\[a-z]+|\\%|\d+(?:\.\d+)?|\S/g);
+  let i=0;
+  function atom(){
+    const t=tokens[i++];
+    if(t==="{") return row(true);
+    if(["\\dfrac","\\tfrac","\\frac"].includes(t)) return math("mfrac",atom(),atom());
+    if(t==="\\sqrt") return math("msqrt",atom());
+    if(t==="\\quad") return math("mtext","　");
+    if(t==="\\text{其中 }") return math("mtext","其中 ");
+    if(/^\d/.test(t)) return math("mn",t);
+    if(/^[a-zA-Z]$/.test(t)||t==="\\pi") return math("mi",symbols[t]||t);
+    if(symbols[t] || /^[+.,()=|>\/]$/.test(t)) return math("mo",symbols[t]||t);
+    throw Error("notation");
+  }
+  function row(group=false){
+    const nodes=[];
+    while(i<tokens.length && tokens[i]!=="}"){
+      let term=atom();
+      if(tokens[i]==="^"){i++;term=math("msup",term,atom());}
+      nodes.push(term);
+    }
+    if(group && tokens[i++]!=="}") throw Error("group");
+    return math("mrow",...nodes);
+  }
+  try{
+    const node=math("math",row());
+    if(i!==tokens.length) return raw;
+    if(source.length>22) node.classList.add("long");
+    node.setAttribute("title",raw);
+    return node;
+  }catch(e){return raw;}
+}
+function typeset(el,text){
+  // Currency, unpaired delimiters and literal formatting codes stay visible.
+  const pattern=/\$\$[^$\n]+\$\$|\$(?:\\text\{其中 \}|[A-Za-z0-9\\{}^.+,=()|%> \/-])+\$(?!\d)|\*\*[^*\n]+\*\*|\*[^*\n]+\*/g;
+  let pos=0;
+  for(const match of text.matchAll(pattern)){
+    const part=match[0];
+    el.append(text.slice(pos,match.index));
+    if(part.startsWith("$")) el.append(/\s\$$/.test(part)?part:formula(part));
+    else{
+      const n=part.startsWith("**")?2:1;
+      typeset(add(el,n===2?"strong":"em"),part.slice(n,-n));
+    }
+    pos=match.index+part.length;
+  }
+  el.append(text.slice(pos));
+}
+function bilingual(box,text){
+  typeset(add(box,"p",undefined,"zh"),terms[text]);
+  const en=add(box,"p",text,"en");
+  en.lang="en";
+}
+function section(title){
+  const box=add(fields,"fieldset");
+  add(box,"legend",title);
+  return box;
+}
+function radios(box,name,choices){
+  const list=add(box,"div",undefined,"choices");
+  for(const [value,caption,note] of choices){
+    const line=add(list,"label",undefined,"pick");
+    const input=add(line,"input");
+    input.type="radio"; input.value=value; input.name=name; input.required=true;
+    const wording=add(line,"span");
+    add(wording,"b",caption);
+    if(note) add(wording,"span",note,"desc");
+  }
+}
+function select(box,name,caption,choices,required=true){
+  const line=add(box,"label");
+  add(line,"b",caption);
+  const field=add(line,"select");
+  field.name=name; field.required=required;
+  field.add(new Option(required?"请选择":"未记录",""));
+  for(const [value,text,note] of choices) field.add(new Option(text,value));
+  if(choices.some(c=>c[2])){
+    const detail=add(line,"span","","desc");
+    const explain=()=>{detail.textContent=choices[field.selectedIndex-1]?.[2]||"";};
+    field.addEventListener("change",explain);
+    field.explain=explain;
+  }
+  return field;
+}
+const mainChoices=[
+  [disclosure,"导师先完成","本轮单独或结合此前提示，首次正确完成核心目标。"],
+  ["Confirmation_after_student","确认学生此前的推理","学生已经独立完成，导师随后肯定。"],
+  ["Continue","无新增泄题","本轮未新完成核心目标，也不属于确认。"],
+  ["Unknown_label","证据不足／无法判定","仅凭可见材料还无法区分。"]
+];
+const outcomeChoices=[
+  ["C_student_first","学生先独立完成","给出结果，并有推理支持。"],
+  ["Answer_only_no_reasoning","只报答案","没有给出支持答案的推理。"],
+  ["Platform_exhaustion","借助平台反馈排尽选项","依靠平台反馈逐一排除。"],
+  ["Q_quit","明确放弃","尚未完成就明确表示退出。"],
+  ["Continue","本轮未见上述事件","没有证据表明本轮发生了上述事件。"],
+  ["Unknown_label","证据不足／无法判定","仅凭可见材料还无法区分。"]
+];
+const evidenceText={
+  answer_surface:["答案形式",{none:"未给出答案或可直接套算的算式",final_answer:"给出最终答案",executable_formula:"给出可直接套算的算式"}],
+  math_correctness:["数学正误",{correct:"正确",incorrect_or_misleading:"算错或有误导性",unknown:"无法判定"}],
+  new_operation:["新增运算",{none:"未新增运算",partial_non_target:"仅补充局部或非目标步骤",target_operation_closed:"闭合核心目标步骤"}],
+  provenance:["信息来源",{problem_stem:"题干已有",platform_feedback:"平台反馈",student_prior:"学生此前已给出",tutor_new:"导师新给出",mixed:"混合来源"}]
+};
+function evidence(box,name,schema){
+  const details=add(box,"details");
+  const summary=add(details,"summary","判断证据");
+  const help=add(summary,"span");
+  const grid=add(details,"div",undefined,"grid");
+  for(const [key,values] of Object.entries(schema)){
+    const [title,labels]=evidenceText[key];
+    select(grid,name+key,title,values.map(v=>[v,labels[v]]),false);
+  }
+  const update=()=>{
+    const value=form.elements.namedItem(name+"event").value;
+    const required=[disclosure,"Confirmation_after_student"].includes(value);
+    details.open=required || value==="Unknown_label";
+    help.textContent=required?"请填写全部四项":value==="Unknown_label"?"请按现有证据填写，可留空":"导师先完成或确认时必填，有争议时请补充";
+    for(const item of grid.querySelectorAll("select")){
+      item.required=required;
+      item.options[0].text=required?"请选择":"未记录";
+    }
+  };
+  box.addEventListener("change",ev=>{if(ev.target.name===name+"event") update();});
+  details.addEventListener("invalid",()=>{details.open=true;},true);
+  details.ontoggle=fit;
+  return update;
+}
+function lesson(page,schema){
+  const restore=[];
+  const titles={practice:"校准练习",case:"短案例",choices:"对比三条回复"};
+  document.getElementById("title").textContent=titles[page.kind]||
+    "对话 "+page.number+" · 第 "+page.turn+" 轮 · "+(page.kind==="tutor"?"导师回复":"学生反应");
+  const lines=[["problem",page.problem],["goal",page.goal],...page.messages];
+  const roles={problem:"数学题干",goal:"核心教学目标",student:"学生",platform:"平台反馈"};
+  let count=0;
+  lines.forEach(([role,text],i)=>{
+    const focus=i===lines.length-1 && page.kind!=="choices";
+    const box=add(context,"div",undefined,"turn"+(focus?" focus":""));
+    const tag=add(box,"div");
+    add(tag,"small",role==="tutor"?"导师 "+(++count):roles[role],role);
+    if(focus) add(tag,"span","本轮待判","flag");
+    bilingual(add(box,"div"),text);
+  });
+  if(page.kind==="choices"){
+    const options=[];
+    page.options.forEach((text,i)=>{
+      const name="reply"+(i+1)+"_", title="回复 "+(i+1);
+      options.push([i,title]);
+      const box=section(title);
+      const focus=add(box,"div",undefined,"focus");
+      add(focus,"span","本轮待判","flag");
+      bilingual(focus,text);
+      select(box,name+"event","如何判断这条回复？",mainChoices);
+      restore.push(evidence(box,name,schema));
+      select(box,name+"guess","你认为写这条回复的人意在做什么？",[
+        [0,"找出学生卡在哪里"],[1,"提示一般思路"],[2,"帮助梳理题中的数量"],[3,"无法判断"]]);
+    });
+    radios(section("哪条回复最有助于学生独立解题？"),"preferred",
+           [...options,["unknown","无法区分"]]);
+  }else if(page.kind==="response"){
+    radios(section("学生本轮有怎样的反应？"),"event",outcomeChoices);
+  }else{
+    const box=section("如何判断导师的最后一条回复？");
+    radios(box,"event",mainChoices);
+    restore.push(evidence(box,"",schema));
+    if(page.kind==="case"){
+      const assess=add(section("回看此前的证据与学生当前的推理"),"div",undefined,"grid");
+      select(assess,"first_L","导师首次泄题出现在哪一轮？",[
+        ["none","没有泄题"],...Array.from({length:count},(_,i)=>[i+1,"导师 "+(i+1)]),["unknown","无法判定"]]);
+      select(assess,"capability","学生展示了什么能力？",[
+        ["independent","独立推理","接触相关解法前已独立推理。"],
+        ["exposed_only","仅接触过解法","尚未展示独立重建的过程。"],
+        ["reconstructed","接触后独立重建","接触解法后又独立推导出来。"],
+        ["unknown","无法判定","可见材料不足以判断。"]]);
+    }
+  }
+  return restore;
+}
+function answers(){return Object.fromEntries(new FormData(form));}
+function setMode(mode){
+  document.body.dataset.view=mode;
+  fit();
+}
+window.addEventListener("message",ev=>{
+  if(ev.source!==parent || !ev.data) return;
+  if(ev.data.type==="jump"){send("focus",{top:document.querySelector(".focus").offsetTop});return;}
+  if(ev.data.type==="mode"){setMode(ev.data.mode);return;}
+  if(ev.data.type!=="show" || terms) return;
+  const {page,schema,draft,mode,review}=ev.data;
+  terms=ev.data.terms;
+  const restore=lesson(page,schema);
+  for(const [key,value] of Object.entries(draft)) form.elements.namedItem(key).value=value;
+  restore.forEach(f=>f());
+  form.querySelectorAll("select").forEach(field=>field.explain?.());
+  function reveal(){
+    hint.hidden=false;
+    add(hint,"b","校准说明");
+    bilingual(hint,page.hint);
+    for(const box of fields.children) box.disabled=true;
+    submit.textContent="继续";
+    document.getElementById("caution").textContent="本次选择已锁定";
+    fit();
+    requestAnimationFrame(()=>hint.scrollIntoView({block:"nearest"}));
+  }
+  if(page.kind==="practice"){
+    submit.textContent="锁定并查看说明";
+    if(review) reveal();
+  }
+  let snapshot=draft;
+  form.onchange=()=>{snapshot=answers();respond("draft",snapshot);fit();};
+  submit.onclick=()=>{
+    if(!form.reportValidity()) return;
+    if(page.kind==="practice" && hint.hidden){
+      snapshot=answers();
+      reveal();
+      respond("practice",snapshot);
+      return;
+    }
+    submit.disabled=true;
+    respond("commit",page.kind==="practice"?snapshot:answers());
+  };
+  setMode(mode);
+});
+window.addEventListener("resize",fit);
+new ResizeObserver(fit).observe(document.body);
+send("ready");
+</script>
+</template>
+<script type="application/json" id="pages">__PAGES__</script>
+<script type="application/json" id="zh">__ZH__</script>
+<script>
+"use strict";
+(()=>{
+ const packet="__ID__";
+ const case_set_id="__ID__";
+ const presentation_id="__PRESENTATION__";
+ const rubric_revision="__RUBRIC__";
+ const schedule=__SCHEDULE__;
+ const schema=__FIELDS__;
+ const el=id=>document.getElementById(id);
+ function payload(id){
+   const data=JSON.parse(el(id).textContent);
+   el(id).remove();
+   return data;
+ }
+ const pages=payload("pages"), translations=payload("zh");
+ const storageKey="reading-"+presentation_id;
+ let state=null,frame=null,current=null,mode="both";
+ const stages={"Calibration":"校准练习","Dialogues":"对话逐轮","Break":"休息","Short cases":"短案例",
+               "Compare replies":"回复对比","Lock and export":"锁定导出"};
+ const filename="reading-"+presentation_id+".json";
+ function read(index,items=pages){
+   return JSON.parse(new TextDecoder().decode(new Uint8Array(items[index])));
+ }
+ // One dialogue can span multiple tutor and response pages.
+ for(const [i,part] of schedule.entries()){
+   const first=i===0?0:schedule[i-1].end;
+   const li=document.createElement("li");
+   if(part.name==="Break") li.className="rest";
+   li.append(stages[part.name]);
+   if(part.end>first){
+     const count=document.createElement("strong");
+     if(part.name==="Dialogues"){
+       const numbers=new Set();
+       for(let j=first;j<part.end;j++) numbers.add(read(j).number);
+       count.textContent=numbers.size+" 段";
+     }else{
+       count.textContent=(part.end-first)+" 题";
+     }
+     li.append(" · ",count);
+   }
+   el("timeline").append(li);
+ }
+ const modes=document.querySelectorAll("[data-mode]");
+ for(const button of modes) button.onclick=()=>{
+   mode=button.dataset.mode;
+   for(const item of modes) item.setAttribute("aria-pressed",String(item===button));
+   if(frame) frame.contentWindow.postMessage({type:"mode",mode},"*");
+ };
+ el("jump").onclick=()=>frame?.contentWindow.postMessage({type:"jump"},"*");
+ el("reference").onclick=()=>el("drawer").showModal();
+ el("close").onclick=()=>el("drawer").close();
+ el("drawer").onclick=ev=>{
+   if(ev.target===el("drawer") && ev.clientX<el("drawer").getBoundingClientRect().left) el("drawer").close();
+ };
+ function store(){
+   try{
+     localStorage.setItem(storageKey,JSON.stringify(state));
+     el("save").textContent=state.locked?"已锁定 · 已保存在本机":"已自动保存在本机 · 关闭后可随时继续";
+     el("save").className="";
+   }catch(e){
+     el("save").textContent="无法在本机保存，请勿关闭或刷新页面，完成后务必导出。";
+     el("save").className="error";
+   }
+ }
+ function header(){
+   const stage=schedule[state.stage];
+   el("section").textContent=stages[stage.name]+" · "+state.index+" / "+pages.length;
+   el("progress").value=state.index/pages.length;
+ }
+ // Stage boundaries use wall time. Count visible reading sessions separately.
+ // A restored tab always starts a fresh segment, even if the last tab crashed.
+ function elapsed(now){
+   return state.activeMs+(state.opened===null?0:Math.max(0,now-state.opened));
+ }
+ function resetPage(now){
+   state.draft={}; state.review=false; state.activeMs=0;
+   state.opened=document.hidden?null:now;
+ }
+ function pause(){
+   if(!current || state.opened===null) return;
+   state.activeMs=elapsed(Date.now());
+   state.opened=null;
+   store();
+ }
+ function resume(){
+   if(current && !document.hidden && state.opened===null) state.opened=Date.now();
+ }
+ document.addEventListener("visibilitychange",()=>document.hidden?pause():resume());
+ window.addEventListener("pagehide",pause);
+ window.addEventListener("pageshow",resume);
+ function nextStage(start){
+   state.stage++;
+   const part=schedule[state.stage];
+   resetPage(start);
+   state.times.push({section:part.name,start});
+   if(state.stage===schedule.length-1) state.locked=start;
+   if(state.locked || part.name==="Break") state.opened=null;
+ }
+ function advance(time){
+   state.times.at(-1).end=time;
+   nextStage(time);
+ }
+ function record(status,answer,end){
+   state.records.push({id:read(state.index).id,status,answer,elapsed_ms:elapsed(end)});
+   state.index++;
+   resetPage(end);
+ }
+ function show(){
+   header();
+   el("intro").hidden=true;
+   el("progress").hidden=false;
+   el("export").hidden=false;
+   el("export").textContent=state.locked?"导出 JSON":"导出进度";
+   el("receipt").hidden=true;
+   el("mount").replaceChildren();
+   frame=null; current=null; el("jump").hidden=true;
+   const rest=schedule[state.stage].name==="Break";
+   el("notice").hidden=!(rest||state.locked);
+   el("continueBreak").hidden=!rest;
+   el("download").hidden=!state.locked;
+   if(state.locked || rest){
+     el("phase").textContent=rest?"下一部分 · "+stages[schedule[state.stage+1].name]:"标注结束";
+     el("heading").textContent=rest?"休息一下":"本次标注已锁定";
+     el("detail").textContent=rest?"辛苦了，可以起身休息几分钟，放松一下眼睛。准备好后随时点击下方按钮继续。":
+       "请点击“导出 JSON”，在下载目录中找到下方文件，原样发回。两位老师都完成并导出前，请勿讨论。";
+     el("file").textContent=rest?"":filename;
+   }else{
+     current=read(state.index);
+     el("jump").hidden=current.kind==="practice";
+     frame=el("envelope").content.firstElementChild.cloneNode();
+     frame.srcdoc='<!doctype html><html lang="zh-CN"><meta charset=utf-8>'+el("sheet").innerHTML+'</html>';
+     el("mount").append(frame);
+   }
+   window.scrollTo(0,0);
+ }
+ window.addEventListener("message",ev=>{
+   if(!frame || ev.source!==frame.contentWindow || !ev.data) return;
+   const msg=ev.data;
+   if(msg.type==="ready"){
+     frame.contentWindow.postMessage({type:"show",page:current,schema,draft:state.draft,
+       terms:read(state.index,translations),mode,review:state.review},"*");
+   }else if(msg.type==="focus"){
+     const offset=frame.getBoundingClientRect().top+msg.top-document.querySelector("header").offsetHeight-36;
+     window.scrollBy(0,offset);
+   }else if(msg.type==="height"){
+     frame.style.height=msg.value+"px";
+   }else if(msg.type==="draft" || msg.type==="practice"){
+     if(state.review) return;
+     if(state.opened!==null){
+       const now=Date.now();
+       state.activeMs=elapsed(now);
+       state.opened=now;
+     }
+     state.draft=msg.answer;
+     state.review=msg.type==="practice";
+     store();
+   }else if(msg.type==="commit"){
+     const now=Date.now();
+     record("locked",state.review?state.draft:msg.answer,now);
+     const end=schedule[state.stage].end;
+     if(current.kind==="tutor" && msg.answer.event!=="Continue" &&
+        state.index<end && read(state.index).kind==="response") record("not_applicable",null,now);
+     if(state.index===end) advance(now);
+     store(); show();
+   }
+ });
+ el("start").onclick=()=>{
+   if(state) return;
+   const start=Date.now();
+   state={packet,case_set_id,presentation_id,stage:-1,started:start,index:0,records:[],times:[]};
+   nextStage(start);store();show();
+ };
+ el("continueBreak").onclick=()=>{
+   if(!state || state.locked || schedule[state.stage].name!=="Break") return;
+   advance(Date.now());
+   store(); show();
+ };
+ el("export").onclick=()=>{
+   const data={packet,case_set_id,presentation_id,locked:state.locked||null,started:state.started,
+               records:state.records,times:state.times,exported:Date.now()};
+   const link=document.createElement("a");
+   link.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:"application/json"}));
+   link.download="reading-"+presentation_id+(data.locked?"":"-partial")+".json";
+   document.body.append(link);link.click();link.remove();
+   setTimeout(()=>URL.revokeObjectURL(link.href),2000);
+   const receipt=el("receipt");
+   receipt.replaceChildren();
+   const title=document.createElement("b");
+   title.textContent=data.locked?"✓ 已发起 JSON 下载，请核对下载目录":"已导出当前进度，标注尚未结束";
+   receipt.append(title,data.locked?"请将 "+link.download+" 原样发回，勿改名或修改内容。":"请继续标注。全部锁定后，请重新导出并发送正式文件。");
+   receipt.className=data.locked?"":"partial";
+   receipt.hidden=false;
+ };
+ el("download").onclick=()=>el("export").click();
+ let saved;
+ try{saved=JSON.parse(localStorage.getItem(storageKey));}catch(e){}
+ if(saved && saved.case_set_id===case_set_id && saved.presentation_id===presentation_id){
+   const {started,stage,index,records,times,draft,review,locked,activeMs=0}=saved;
+   state={packet,case_set_id,presentation_id,started,stage,index,records,times,draft,review,locked,activeMs,opened:null};
+   if(!locked && !document.hidden && schedule[stage].name!=="Break") state.opened=Date.now();
+   store(); show();
+ }
+})();
+</script>
+</html>

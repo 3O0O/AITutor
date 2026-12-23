@@ -1,0 +1,5 @@
+{
+  "both_students": "paired exploration",
+  "no_students": "E1 historical and E2 only. Scripted pressure and offline replay are exploratory.",
+  "one_student": "single simulator exploration"
+}

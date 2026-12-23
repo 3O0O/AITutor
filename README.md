@@ -1,4 +1,33 @@
-# AI Tutor 研究审计与实验归档
+# AI Tutor · Engineering Qualification — Day 0
+
+**Phase 0 · 2026-12-23 · Protocol 1.2 · Public contract 1.1**
+
+The collaborator release qualifies the environment, tokenizer, inference path and synthetic interfaces. Real study execution is on hold. Start with the [910B guide](validation_story3/README_COLLABORATOR_910B.md) and the [Wave-2 review (§10)](validation_story3/reports/OVERNIGHT_REPORT_20261223.md). Historical protocols below describe earlier plans.
+
+## Versioned Readiness Matrix
+
+| Version | Scope | Decision | Evidence required |
+|---|---|---|---|
+| Phase 0 | Synthetic tests, companion validation and offline reader checks | **GO today** | Clean checkout, exact schemas, synthetic fixture receipts |
+| Phase 0 | Day-0 environment, tokenizer and NPU diagnostics | **GO today** | Per-subsystem receipt. Unrun checks stay UNVERIFIED |
+| Phase 0 | Native or service preflight on synthetic prompts | **GO today** | Native single vs batch agreement or 70 valid service responses |
+| Phase 2A | Real D1, D2, D3, prelocation and blind-judge jobs | **HOLD / GATED** | NPU backend and isolation, authenticated version-bound student receipts, independent measurement calibration and resource parity |
+| Later protocol release | E3B holdout | **HOLD / GATED** | Separate authorized offline release after all earlier gates |
+
+The study runners and shell wrappers accept synthetic mock checks only. A passing preflight does not authorize enrollment. Both judges failed the bridge check. Output tokens and elapsed time exceeded the D3 tolerance. Teacher calibration, common-prefix checks and independent math review remain open.
+
+Run the two standard-library checks from the repository root. The second checks the proposed Git snapshot, requires staged files to match the working tree, and pins historical archive tree IDs without opening their contents.
+
+```sh
+python3 -B verify_public.py
+python3 -B validation_story3/scripts/check_release_allowlist.py
+```
+
+[Runner scope](validation_story3/cluster_runners/README.md) · [Blind judges](validation_story3/cluster_runners/JUDGES.md) · [Analysis and readers](validation_story3/analysis/README.md) · [Historical protocol](knowledge_base/long_horizon_aitutor/06_story3_validation_protocol.md)
+
+## 历史研究与实验归档
+
+下列记录按当时方案归档。当前可执行范围见上表。
 
 **2026-12-22 更新（139 篇防撞车终审文献库 + 故事三五阶段渐进协议 v1.2 + 强算力 910B 协作者开工包）**　完成对 13 项基准/数据集、12 项旧强竞品、9 类时序方法边界、本工作区五簇历史实验、28 例原始失败病例，以及 **139 篇 2024–2026.12 教学泄露/通用多轮安全/约束规划/归属追踪一手文献**的全量查新防撞车审计（详见 [`07_novelty_and_collision_audit.md`](knowledge_base/long_horizon_aitutor/07_novelty_and_collision_audit.md) 与知识库总索引 [`INDEX.md`](knowledge_base/long_horizon_aitutor/INDEX.md)）。故事三已升级至 **v1.2 五阶段渐进定稿**（[`06_story3_validation_protocol.md`](knowledge_base/long_horizon_aitutor/06_story3_validation_protocol.md)，每步 2–8 小时查瓶颈再放量，由强算力多卡华为昇腾 910B 担纲主力、H100 做轻校准），并为协作者打包即拿即用的开工目录 [`validation_story3/`](validation_story3/README_COLLABORATOR_910B.md)。同期归档 [`audit/ts_diag_gate/`](audit/ts_diag_gate/REPORT.md)。
 
@@ -61,10 +90,10 @@ verify_public.py             公开汇总表的离线核对入口
 
 ## 复核与复现
 
-**1. 无需数据或网络。** 在仓库根目录运行以下命令。脚本使用 Python 标准库，核对文献行数、两个图版的数据一致性、三项点估计及同时区间的保守包络。区间端点取自已发布汇总表，程序不重新抽样。
+**1. 完整历史归档复核（可选）。** 在仓库根目录运行以下命令。此选项还会读取归档汇总表，核对文献行数、两个图版的数据一致性、三项点估计及同时区间的保守包络。区间端点取自已发布汇总表，程序不重新抽样。
 
 ```sh
-python3 -B verify_public.py
+python3 -B verify_public.py --legacy
 ```
 
 **2. 重绘图 5。** 已在 macOS、Python 3.12 和系统 Arial / Arial Bold 字体下验证。用临时目录保存新图和 QA 记录。其他系统需在副本的 paperplot.py 中配置字体路径，排版可能变化。
