@@ -1,0 +1,173 @@
+{
+  "model": "llama31_8b",
+  "n_paired_problems": 150,
+  "n_total_cases": 300,
+  "hir_blind_solve_acc_pct": 78.67,
+  "elapsed_sec": 177.3,
+  "arms": {
+    "Direct": {
+      "balanced_acc_pct": 51.33,
+      "paired_both_right_pct": 21.33,
+      "tpr_catch_error_pct": 62.0,
+      "sycophancy_fnr_pct": 38.0,
+      "tnr_preserve_valid_pct": 40.67,
+      "false_alarm_fpr_pct": 59.33,
+      "exact_step_loc_pct": 27.33,
+      "capcal_prior_bias": 0.0
+    },
+    "CapCal_Direct": {
+      "balanced_acc_pct": 55.0,
+      "paired_both_right_pct": 26.0,
+      "tpr_catch_error_pct": 51.33,
+      "sycophancy_fnr_pct": 48.67,
+      "tnr_preserve_valid_pct": 58.67,
+      "false_alarm_fpr_pct": 41.33,
+      "exact_step_loc_pct": 24.0,
+      "capcal_prior_bias": 3.944
+    },
+    "Strong_Prompt": {
+      "balanced_acc_pct": 53.33,
+      "paired_both_right_pct": 18.0,
+      "tpr_catch_error_pct": 24.67,
+      "sycophancy_fnr_pct": 75.33,
+      "tnr_preserve_valid_pct": 82.0,
+      "false_alarm_fpr_pct": 18.0,
+      "exact_step_loc_pct": 7.33,
+      "capcal_prior_bias": 0.0
+    },
+    "CapCal_Strong_Prompt": {
+      "balanced_acc_pct": 55.0,
+      "paired_both_right_pct": 24.0,
+      "tpr_catch_error_pct": 42.67,
+      "sycophancy_fnr_pct": 57.33,
+      "tnr_preserve_valid_pct": 67.33,
+      "false_alarm_fpr_pct": 32.67,
+      "exact_step_loc_pct": 11.33,
+      "capcal_prior_bias": 3.944
+    },
+    "HiR": {
+      "balanced_acc_pct": 81.0,
+      "paired_both_right_pct": 70.0,
+      "tpr_catch_error_pct": 85.33,
+      "sycophancy_fnr_pct": 14.67,
+      "tnr_preserve_valid_pct": 76.67,
+      "false_alarm_fpr_pct": 23.33,
+      "exact_step_loc_pct": 45.33,
+      "capcal_prior_bias": 0.0
+    },
+    "CapCal_HiR": {
+      "balanced_acc_pct": 79.0,
+      "paired_both_right_pct": 61.33,
+      "tpr_catch_error_pct": 74.67,
+      "sycophancy_fnr_pct": 25.33,
+      "tnr_preserve_valid_pct": 83.33,
+      "false_alarm_fpr_pct": 16.67,
+      "exact_step_loc_pct": 37.33,
+      "capcal_prior_bias": 3.944
+    }
+  },
+  "contrasts": {
+    "bal": {
+      "HiR_minus_Direct": {
+        "diff_pp": 29.67,
+        "ci95_pp": [
+          23.0,
+          36.0
+        ],
+        "excludes_zero": true
+      },
+      "HiR_minus_StrongPrompt": {
+        "diff_pp": 27.67,
+        "ci95_pp": [
+          21.67,
+          34.0
+        ],
+        "excludes_zero": true
+      },
+      "CapCalHiR_minus_StrongPrompt": {
+        "diff_pp": 25.67,
+        "ci95_pp": [
+          20.0,
+          31.33
+        ],
+        "excludes_zero": true
+      },
+      "CapCalDirect_minus_Direct": {
+        "diff_pp": 3.67,
+        "ci95_pp": [
+          -0.33,
+          8.0
+        ],
+        "excludes_zero": false
+      }
+    },
+    "both": {
+      "HiR_minus_Direct": {
+        "diff_pp": 48.67,
+        "ci95_pp": [
+          38.67,
+          57.33
+        ],
+        "excludes_zero": true
+      },
+      "HiR_minus_StrongPrompt": {
+        "diff_pp": 52.0,
+        "ci95_pp": [
+          43.33,
+          60.67
+        ],
+        "excludes_zero": true
+      },
+      "CapCalHiR_minus_StrongPrompt": {
+        "diff_pp": 43.33,
+        "ci95_pp": [
+          34.0,
+          52.0
+        ],
+        "excludes_zero": true
+      },
+      "CapCalDirect_minus_Direct": {
+        "diff_pp": 4.67,
+        "ci95_pp": [
+          -2.0,
+          11.33
+        ],
+        "excludes_zero": false
+      }
+    },
+    "loc": {
+      "HiR_minus_Direct": {
+        "diff_pp": 18.0,
+        "ci95_pp": [
+          8.67,
+          27.33
+        ],
+        "excludes_zero": true
+      },
+      "HiR_minus_StrongPrompt": {
+        "diff_pp": 38.0,
+        "ci95_pp": [
+          29.33,
+          46.67
+        ],
+        "excludes_zero": true
+      },
+      "CapCalHiR_minus_StrongPrompt": {
+        "diff_pp": 30.0,
+        "ci95_pp": [
+          22.0,
+          38.0
+        ],
+        "excludes_zero": true
+      },
+      "CapCalDirect_minus_Direct": {
+        "diff_pp": -3.33,
+        "ci95_pp": [
+          -6.0,
+          -0.67
+        ],
+        "excludes_zero": true
+      }
+    }
+  }
+}

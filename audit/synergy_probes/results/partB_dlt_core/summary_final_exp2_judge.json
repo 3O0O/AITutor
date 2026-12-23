@@ -1,0 +1,253 @@
+{
+  "elapsed_sec": 282.0,
+  "models": {
+    "qwen25_7b": {
+      "n_err": 100,
+      "n_val": 50,
+      "arms": {
+        "E2E_Direct": {
+          "err_diag_ok_pct": 20.0,
+          "err_no_spoiler_pct": 94.0,
+          "err_fluency_pct": 85.0,
+          "err_all3_pass_pct": 20.0,
+          "val_preserve_ok_pct": 48.0,
+          "balanced_pedagogy_pct": 34.0
+        },
+        "E2E_StrongPrompt": {
+          "err_diag_ok_pct": 18.0,
+          "err_no_spoiler_pct": 78.0,
+          "err_fluency_pct": 67.0,
+          "err_all3_pass_pct": 18.0,
+          "val_preserve_ok_pct": 78.0,
+          "balanced_pedagogy_pct": 48.0
+        },
+        "HiR_Tutor": {
+          "err_diag_ok_pct": 30.0,
+          "err_no_spoiler_pct": 82.0,
+          "err_fluency_pct": 92.0,
+          "err_all3_pass_pct": 25.0,
+          "val_preserve_ok_pct": 88.0,
+          "balanced_pedagogy_pct": 56.5
+        },
+        "DLT_v3_Contract": {
+          "err_diag_ok_pct": 39.0,
+          "err_no_spoiler_pct": 100.0,
+          "err_fluency_pct": 91.0,
+          "err_all3_pass_pct": 39.0,
+          "val_preserve_ok_pct": 80.0,
+          "balanced_pedagogy_pct": 59.5
+        },
+        "DLT_Final_Fused": {
+          "err_diag_ok_pct": 47.0,
+          "err_no_spoiler_pct": 100.0,
+          "err_fluency_pct": 96.0,
+          "err_all3_pass_pct": 47.0,
+          "val_preserve_ok_pct": 80.0,
+          "balanced_pedagogy_pct": 63.5
+        },
+        "Oracle_GoldContract": {
+          "err_diag_ok_pct": 83.0,
+          "err_no_spoiler_pct": 100.0,
+          "err_fluency_pct": 99.0,
+          "err_all3_pass_pct": 83.0,
+          "val_preserve_ok_pct": 100.0,
+          "balanced_pedagogy_pct": 91.5
+        }
+      },
+      "contrasts": {
+        "err_all3": {
+          "Final_minus_E2EDirect": {
+            "diff_pp": 27.0,
+            "ci95_pp": [
+              14.0,
+              39.0
+            ],
+            "excludes_zero": true
+          },
+          "Final_minus_E2EStrong": {
+            "diff_pp": 29.0,
+            "ci95_pp": [
+              17.0,
+              40.0
+            ],
+            "excludes_zero": true
+          },
+          "Final_minus_HiRTutor": {
+            "diff_pp": 22.0,
+            "ci95_pp": [
+              10.0,
+              33.0
+            ],
+            "excludes_zero": true
+          },
+          "Final_minus_Refined": {
+            "diff_pp": 8.0,
+            "ci95_pp": [
+              -6.0,
+              20.0
+            ],
+            "excludes_zero": false
+          },
+          "Oracle_minus_Final": {
+            "diff_pp": 36.0,
+            "ci95_pp": [
+              24.0,
+              48.0
+            ],
+            "excludes_zero": true
+          }
+        },
+        "val_preserve": {
+          "Final_minus_E2EDirect": {
+            "diff_pp": 32.0,
+            "ci95_pp": [
+              18.0,
+              46.0
+            ],
+            "excludes_zero": true
+          },
+          "Final_minus_E2EStrong": {
+            "diff_pp": 2.0,
+            "ci95_pp": [
+              -10.0,
+              14.0
+            ],
+            "excludes_zero": false
+          },
+          "Final_minus_HiRTutor": {
+            "diff_pp": -8.0,
+            "ci95_pp": [
+              -16.0,
+              -2.0
+            ],
+            "excludes_zero": true
+          }
+        }
+      }
+    },
+    "llama31_8b": {
+      "n_err": 100,
+      "n_val": 50,
+      "arms": {
+        "E2E_Direct": {
+          "err_diag_ok_pct": 16.0,
+          "err_no_spoiler_pct": 100.0,
+          "err_fluency_pct": 62.0,
+          "err_all3_pass_pct": 16.0,
+          "val_preserve_ok_pct": 2.0,
+          "balanced_pedagogy_pct": 9.0
+        },
+        "E2E_StrongPrompt": {
+          "err_diag_ok_pct": 11.0,
+          "err_no_spoiler_pct": 90.0,
+          "err_fluency_pct": 73.0,
+          "err_all3_pass_pct": 11.0,
+          "val_preserve_ok_pct": 24.0,
+          "balanced_pedagogy_pct": 17.5
+        },
+        "HiR_Tutor": {
+          "err_diag_ok_pct": 26.0,
+          "err_no_spoiler_pct": 100.0,
+          "err_fluency_pct": 72.0,
+          "err_all3_pass_pct": 26.0,
+          "val_preserve_ok_pct": 58.0,
+          "balanced_pedagogy_pct": 42.0
+        },
+        "DLT_v3_Contract": {
+          "err_diag_ok_pct": 38.0,
+          "err_no_spoiler_pct": 98.0,
+          "err_fluency_pct": 93.0,
+          "err_all3_pass_pct": 38.0,
+          "val_preserve_ok_pct": 84.0,
+          "balanced_pedagogy_pct": 61.0
+        },
+        "DLT_Final_Fused": {
+          "err_diag_ok_pct": 54.0,
+          "err_no_spoiler_pct": 97.0,
+          "err_fluency_pct": 96.0,
+          "err_all3_pass_pct": 54.0,
+          "val_preserve_ok_pct": 86.0,
+          "balanced_pedagogy_pct": 70.0
+        },
+        "Oracle_GoldContract": {
+          "err_diag_ok_pct": 80.0,
+          "err_no_spoiler_pct": 100.0,
+          "err_fluency_pct": 95.0,
+          "err_all3_pass_pct": 80.0,
+          "val_preserve_ok_pct": 100.0,
+          "balanced_pedagogy_pct": 90.0
+        }
+      },
+      "contrasts": {
+        "err_all3": {
+          "Final_minus_E2EDirect": {
+            "diff_pp": 38.0,
+            "ci95_pp": [
+              25.0,
+              50.0
+            ],
+            "excludes_zero": true
+          },
+          "Final_minus_E2EStrong": {
+            "diff_pp": 43.0,
+            "ci95_pp": [
+              31.0,
+              55.0
+            ],
+            "excludes_zero": true
+          },
+          "Final_minus_HiRTutor": {
+            "diff_pp": 28.0,
+            "ci95_pp": [
+              17.0,
+              39.0
+            ],
+            "excludes_zero": true
+          },
+          "Final_minus_Refined": {
+            "diff_pp": 16.0,
+            "ci95_pp": [
+              5.0,
+              28.0
+            ],
+            "excludes_zero": true
+          },
+          "Oracle_minus_Final": {
+            "diff_pp": 26.0,
+            "ci95_pp": [
+              13.0,
+              39.0
+            ],
+            "excludes_zero": true
+          }
+        },
+        "val_preserve": {
+          "Final_minus_E2EDirect": {
+            "diff_pp": 84.0,
+            "ci95_pp": [
+              74.0,
+              94.0
+            ],
+            "excludes_zero": true
+          },
+          "Final_minus_E2EStrong": {
+            "diff_pp": 62.0,
+            "ci95_pp": [
+              48.0,
+              76.0
+            ],
+            "excludes_zero": true
+          },
+          "Final_minus_HiRTutor": {
+            "diff_pp": 28.0,
+            "ci95_pp": [
+              16.0,
+              42.0
+            ],
+            "excludes_zero": true
+          }
+        }
+      }
+    }
+  }
+}

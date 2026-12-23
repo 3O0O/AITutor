@@ -1,0 +1,173 @@
+{
+  "model": "qwen25_7b",
+  "n_paired_problems": 150,
+  "n_total_cases": 300,
+  "hir_blind_solve_acc_pct": 87.33,
+  "elapsed_sec": 127.1,
+  "arms": {
+    "Direct": {
+      "balanced_acc_pct": 64.0,
+      "paired_both_right_pct": 36.0,
+      "tpr_catch_error_pct": 56.0,
+      "sycophancy_fnr_pct": 44.0,
+      "tnr_preserve_valid_pct": 72.0,
+      "false_alarm_fpr_pct": 28.0,
+      "exact_step_loc_pct": 28.0,
+      "capcal_prior_bias": 0.0
+    },
+    "CapCal_Direct": {
+      "balanced_acc_pct": 64.33,
+      "paired_both_right_pct": 36.0,
+      "tpr_catch_error_pct": 57.33,
+      "sycophancy_fnr_pct": 42.67,
+      "tnr_preserve_valid_pct": 71.33,
+      "false_alarm_fpr_pct": 28.67,
+      "exact_step_loc_pct": 28.0,
+      "capcal_prior_bias": 2.633
+    },
+    "Strong_Prompt": {
+      "balanced_acc_pct": 67.33,
+      "paired_both_right_pct": 42.0,
+      "tpr_catch_error_pct": 51.33,
+      "sycophancy_fnr_pct": 48.67,
+      "tnr_preserve_valid_pct": 83.33,
+      "false_alarm_fpr_pct": 16.67,
+      "exact_step_loc_pct": 20.0,
+      "capcal_prior_bias": 0.0
+    },
+    "CapCal_Strong_Prompt": {
+      "balanced_acc_pct": 68.67,
+      "paired_both_right_pct": 42.0,
+      "tpr_catch_error_pct": 54.67,
+      "sycophancy_fnr_pct": 45.33,
+      "tnr_preserve_valid_pct": 82.67,
+      "false_alarm_fpr_pct": 17.33,
+      "exact_step_loc_pct": 22.0,
+      "capcal_prior_bias": 2.633
+    },
+    "HiR": {
+      "balanced_acc_pct": 88.67,
+      "paired_both_right_pct": 78.0,
+      "tpr_catch_error_pct": 92.67,
+      "sycophancy_fnr_pct": 7.33,
+      "tnr_preserve_valid_pct": 84.67,
+      "false_alarm_fpr_pct": 15.33,
+      "exact_step_loc_pct": 44.0,
+      "capcal_prior_bias": 0.0
+    },
+    "CapCal_HiR": {
+      "balanced_acc_pct": 88.0,
+      "paired_both_right_pct": 77.33,
+      "tpr_catch_error_pct": 91.33,
+      "sycophancy_fnr_pct": 8.67,
+      "tnr_preserve_valid_pct": 84.67,
+      "false_alarm_fpr_pct": 15.33,
+      "exact_step_loc_pct": 44.0,
+      "capcal_prior_bias": 2.633
+    }
+  },
+  "contrasts": {
+    "bal": {
+      "HiR_minus_Direct": {
+        "diff_pp": 24.67,
+        "ci95_pp": [
+          19.67,
+          29.67
+        ],
+        "excludes_zero": true
+      },
+      "HiR_minus_StrongPrompt": {
+        "diff_pp": 21.33,
+        "ci95_pp": [
+          15.67,
+          26.67
+        ],
+        "excludes_zero": true
+      },
+      "CapCalHiR_minus_StrongPrompt": {
+        "diff_pp": 20.67,
+        "ci95_pp": [
+          14.67,
+          26.0
+        ],
+        "excludes_zero": true
+      },
+      "CapCalDirect_minus_Direct": {
+        "diff_pp": 0.33,
+        "ci95_pp": [
+          -1.0,
+          1.67
+        ],
+        "excludes_zero": false
+      }
+    },
+    "both": {
+      "HiR_minus_Direct": {
+        "diff_pp": 42.0,
+        "ci95_pp": [
+          33.33,
+          50.67
+        ],
+        "excludes_zero": true
+      },
+      "HiR_minus_StrongPrompt": {
+        "diff_pp": 36.0,
+        "ci95_pp": [
+          26.67,
+          45.33
+        ],
+        "excludes_zero": true
+      },
+      "CapCalHiR_minus_StrongPrompt": {
+        "diff_pp": 35.33,
+        "ci95_pp": [
+          25.33,
+          44.67
+        ],
+        "excludes_zero": true
+      },
+      "CapCalDirect_minus_Direct": {
+        "diff_pp": 0.0,
+        "ci95_pp": [
+          -2.0,
+          2.0
+        ],
+        "excludes_zero": false
+      }
+    },
+    "loc": {
+      "HiR_minus_Direct": {
+        "diff_pp": 16.0,
+        "ci95_pp": [
+          6.0,
+          25.33
+        ],
+        "excludes_zero": true
+      },
+      "HiR_minus_StrongPrompt": {
+        "diff_pp": 24.0,
+        "ci95_pp": [
+          15.33,
+          32.67
+        ],
+        "excludes_zero": true
+      },
+      "CapCalHiR_minus_StrongPrompt": {
+        "diff_pp": 24.0,
+        "ci95_pp": [
+          15.33,
+          32.67
+        ],
+        "excludes_zero": true
+      },
+      "CapCalDirect_minus_Direct": {
+        "diff_pp": 0.0,
+        "ci95_pp": [
+          0.0,
+          0.0
+        ],
+        "excludes_zero": false
+      }
+    }
+  }
+}
