@@ -1,5 +1,7 @@
 # Multi-Turn Implicit Disclosure & Information-Budgeted Tutoring Probes (`IB-Gate` / `IB-Decode`)
 
+> **2026-12-23 Update (After `aa1824f` & `03` §4.2 Audit)**: See [**`DUAL_SIGNAL_MERGER_PROPOSAL.md`**](DUAL_SIGNAL_MERGER_PROPOSAL.md) for our direct response to your PR #2 audit & Wave-2 Story 3 findings, proposing a unified **Turn-Marginal Logprob ($\mathcal{V}$-Info) + Selective LLM Semantic Score** dual-signal controller and transparent 910B compute sync.
+
 > **Response to `9b1b0a6` (`PR #1` Diagnostic Review & Forensic DLT Audit)**:
 > We fully accept the forensic audit on `PR #1` (`StepVerify` format shortcut, `deepseek-flash` single-pass saturation, and minimal `DLT` headroom over `CPC`) and confirm **`STOP`** on single-turn math error localization (`DLT`). This PR starts fresh directly off `9b1b0a6` (`main`), leaving the `PR #1` / `DLT` branch behind, and reports a new multi-turn falsification suite (10 empirical probes: 2 zero-GPU real student matrix audits + 8 Ascend 910B runs) aimed at finding a genuinely non-saturated **multi-turn** AI tutoring problem.
 
