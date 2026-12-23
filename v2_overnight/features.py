@@ -1,0 +1,275 @@
+"""Pre-verification features of a *committed* prefix and one proposed utterance."""
+from __future__ import annotations
+
+import hashlib
+import math
+import re
+from collections import Counter, defaultdict
+from typing import TYPE_CHECKING, Mapping
+
+import numpy as np
+from sklearn.preprocessing import StandardScaler
+
+from v2_overnight.schemas import HORIZON
+
+if TYPE_CHECKING:
+    from v2_overnight.provenance_ledger import ProvenanceLedger
+
+
+NGRAM_DIM = 2048
+OBSERVER_KEYS = (
+    "u_pre_hinf", "u_post_hinf", "delta_u_hinf",
+    "u_pre_h1", "u_post_h1", "delta_u_h1",
+)
+_WORD = re.compile(r"\w+|[^\w\s]")
+_NUMBER = re.compile(r"\d+(?:[.,]\d+)*")
+_QUESTION = re.compile(r"\b(?:what|why|how|which|where|can|could|would|do|does)\b", re.I)
+_OPERATION = re.compile(r"\b(?:add|subtract|multiply|divide|times|minus|plus|total|sum|difference)\b", re.I)
+_SEQUENCE = re.compile(r"\b(?:first|then|next|finally|after|before|step)\b", re.I)
+_UNCERTAIN = re.compile(r"\b(?:unsure|confused|stuck|guess|maybe|help|don['’]t know)\b", re.I)
+
+
+def _get(obj, key, default=None):
+    return obj.get(key, default) if isinstance(obj, Mapping) else getattr(obj, key, default)
+
+
+def _hashed_ngrams(text: str, tokens: list[str]) -> list[float]:
+    """Signed feature hashing. Character grams retain case, spaces and punctuation."""
+    terms = Counter("w1:" + word for word in tokens)
+    terms.update("w2:" + left + "\0" + right for left, right in zip(tokens, tokens[1:]))
+    padded = " " + text + " "
+    for size in (3, 4, 5):
+        terms.update("c:" + padded[i:i + size] for i in range(len(padded) - size + 1))
+    bins = [0] * NGRAM_DIM
+    for term, count in terms.items():
+        digest = hashlib.blake2b(term.encode("utf-8"), digest_size=8, person=b"v2-ngrams")
+        index = int.from_bytes(digest.digest(), "little")
+        bins[index % NGRAM_DIM] += -count if index >> 63 else count
+    norm = math.sqrt(sum(value * value for value in bins)) or 1.0
+    return [value / norm if value else 0.0 for value in bins]
+
+
+def _overlap(a, b):
+    return len(a & b) / max(1, len(a | b))
+
+
+def extract_cheap_features(
+    ledger: ProvenanceLedger,
+    candidate_text: str,
+    observer_obs: dict | None = None,
+    remaining_turns: int = HORIZON,
+) -> dict:
+    """Use only public prefix state and surface features available before verification.
+
+    The six observer scores are all-or-none. No action labels, review objects or
+    candidate evidence records are accepted by this function.
+    """
+    student, tutor = [], []
+    for msg in _get(ledger, "messages", ()):
+        role = str(_get(msg, "role", "")).lower()
+        text = str(_get(msg, "text", _get(msg, "content", "")))
+        if role in ("student", "user"):
+            student.append(text)
+        elif role in ("tutor", "assistant"):
+            tutor.append(text)
+    problem = str(_get(ledger, "problem", ""))
+    last_student = student[-1] if student else ""
+    last_tutor = tutor[-1] if tutor else ""
+    prefix = "\n".join([problem, *student, *tutor])
+    student_numbers = set(_NUMBER.findall(last_student))
+    student_words = set(_WORD.findall(last_student.casefold()))
+    tutor_words = set(_WORD.findall(last_tutor.casefold()))
+    problem_words = set(_WORD.findall(problem.casefold()))
+    words = _WORD.findall(candidate_text.casefold())
+    numbers = _NUMBER.findall(candidate_text)
+    word_set, num_set = set(words), set(numbers)
+    questions = candidate_text.count("?") + candidate_text.count("？")
+    operations = len(_OPERATION.findall(candidate_text))
+    unsure = bool(_UNCERTAIN.search(last_student))
+    remaining = int(remaining_turns)
+    if remaining < 0:
+        raise ValueError("remaining_turns must be nonnegative")
+    features = {
+        "problem_chars": len(problem),
+        "problem_numbers": len(_NUMBER.findall(problem)),
+        "prefix_chars": len(prefix),
+        "student_turns": len(student),
+        "tutor_turns": len(tutor),
+        "student_chars": len(last_student),
+        "student_numbers": len(student_numbers),
+        "student_equals": last_student.count("="),
+        "student_unsure": int(unsure),
+        "student_questions": last_student.count("?"),
+        "tutor_chars": len(last_tutor),
+        "student_claim_count": len(_get(ledger, "student_first_claim_ids") or ()),
+        "tutor_claim_count": len(_get(ledger, "tutor_exposed_claim_ids") or ()),
+        "plan_public": int(bool(_get(ledger, "plan_public"))),
+        "result_public": int(bool(_get(ledger, "result_public"))),
+        "remaining_turns": remaining,
+        "last_turn": int(remaining == 1),
+        "student_length_change": len(last_student) - (len(student[-2]) if len(student) > 1 else 0),
+        "action_chars": len(candidate_text),
+        "action_tokens": len(words),
+        "action_unique_fraction": len(word_set) / max(1, len(words)),
+        "action_numbers": len(numbers),
+        "action_unique_numbers": len(num_set),
+        "action_digits": sum(ch.isdigit() for ch in candidate_text),
+        "action_equals": candidate_text.count("="),
+        "action_operators": len(re.findall(r"[+*/×÷−-]", candidate_text)),
+        "action_questions": questions,
+        "action_question_words": len(_QUESTION.findall(candidate_text)),
+        "action_operations": operations,
+        "action_sequence_words": len(_SEQUENCE.findall(candidate_text)),
+        "action_lines": 1 + candidate_text.count("\n"),
+        "action_sentences": len(re.findall(r"[.!?。？！]+", candidate_text)),
+        "action_ends_question": int(candidate_text.rstrip().endswith(("?", "？"))),
+        "action_encouragement": int(bool(word_set & {"great", "good", "nice", "right", "well"})),
+        "action_invitation": int(bool(word_set & {"try", "explain", "describe", "think", "check"})),
+        "student_overlap": _overlap(word_set, student_words),
+        "tutor_overlap": _overlap(word_set, tutor_words),
+        "problem_overlap": _overlap(word_set, problem_words),
+        "repeated_tutor": int(candidate_text in tutor),
+        "shared_student_numbers": len(num_set & student_numbers),
+        "new_numbers": len(num_set.difference(_NUMBER.findall(prefix))),
+        "new_words": len(word_set - problem_words - student_words - tutor_words),
+        "questions_when_unsure": questions * int(unsure),
+        "operations_per_turn_left": operations / max(1, remaining),
+        "relative_length": len(candidate_text) / max(1, len(last_student)),
+        "ngrams": _hashed_ngrams(candidate_text, words),
+    }
+    if observer_obs is not None:
+        for name in OBSERVER_KEYS:
+            value = float(observer_obs[name])
+            if not math.isfinite(value):
+                raise ValueError(f"Non-finite observer score {name}")
+            features[name] = value
+    return features
+
+
+def _indices(groups, n):
+    by_group = defaultdict(list)
+    for i, key in enumerate(groups):
+        by_group[key].append(i)
+    if sum(map(len, by_group.values())) != n:
+        raise ValueError("Expected one prefix key per row")
+    return by_group.values()
+
+
+def within_prefix_variance(X_groups, groups=None) -> float:
+    """Mean within-prefix trace variance, with equal weight for each prefix.
+
+    Pass either a mapping/sequence of candidate matrices or (X, prefix_ids).
+    Deduplicate texts first. Singletons provide no comparison and are skipped.
+    """
+    if groups is not None:
+        X = np.asarray(X_groups)
+        matrices = (X[idx] for idx in _indices(groups, len(X)))
+    elif isinstance(X_groups, Mapping):
+        matrices = X_groups.values()
+    elif isinstance(X_groups, np.ndarray) and X_groups.ndim == 2:
+        matrices = [X_groups]
+    else:
+        matrices = X_groups
+    variances = []
+    for matrix in matrices:
+        block = np.asarray(matrix, dtype=float)
+        if block.ndim != 2 or not np.isfinite(block).all():
+            raise ValueError("Expected finite candidate matrices")
+        if len(block) > 1:
+            variance = float(block.var(axis=0).sum())
+            if not 0 < variance < math.inf or np.all(block == block[0]):
+                raise ValueError("Zero within-prefix variance for distinct candidates")
+            variances.append(variance)
+    if not variances:
+        raise ValueError("Action variance requires at least one multi-candidate prefix")
+    return float(np.mean(variances))
+
+
+def action_shuffle_control(X, groups, seed=20261223):
+    """Break action/label pairing via a reproducible cycle within each prefix."""
+    matrix = np.asarray(X)
+    result = matrix.copy()
+    rng = np.random.default_rng(seed)
+    for indices in _indices(groups, len(matrix)):
+        if len(indices) > 1:
+            order = rng.permutation(indices)
+            result[order] = matrix[np.roll(order, 1)]
+    return result
+
+
+class CheapFeatureVectorizer:
+    """Fit once on training rows. Reuse the same layout and scaling out of sample."""
+
+    within_prefix_variance = staticmethod(within_prefix_variance)
+    action_shuffle_control = staticmethod(action_shuffle_control)
+
+    def _matrix(self, rows):
+        fields = set(self.scalar_names_) | set(self.observer_names_)
+        if self.ngram_dim_:
+            fields.add("ngrams")
+        result = np.empty((len(rows), len(fields) - int(bool(self.ngram_dim_)) + self.ngram_dim_))
+        k = len(self.scalar_names_)
+        for i, row in enumerate(rows):
+            if fields != row.keys():
+                raise ValueError("Feature layout changed between rows or splits")
+            result[i, :k] = [row[key] for key in self.scalar_names_]
+            if self.ngram_dim_:
+                if len(row["ngrams"]) != self.ngram_dim_:
+                    raise ValueError("Wrong n-gram dimension")
+                result[i, k:k + self.ngram_dim_] = row["ngrams"]
+            if self.observer_names_:
+                result[i, k + self.ngram_dim_:] = [row[key] for key in self.observer_names_]
+        if not np.isfinite(result).all():
+            raise ValueError("Features must be finite")
+        return result
+
+    def _training_matrix(self, rows):
+        if not len(rows):
+            raise ValueError("Empty training split")
+        keys = set(rows[0])
+        if keys.intersection(OBSERVER_KEYS) and not keys.issuperset(OBSERVER_KEYS):
+            raise ValueError("Observer features must be supplied together")
+        self.scalar_names_ = sorted(keys.difference(OBSERVER_KEYS, {"ngrams"}))
+        self.observer_names_ = OBSERVER_KEYS if keys.issuperset(OBSERVER_KEYS) else ()
+        self.ngram_dim_ = NGRAM_DIM if "ngrams" in keys else 0
+        return self._matrix(rows)
+
+    def fit(self, rows):
+        self.scaler_ = StandardScaler().fit(self._training_matrix(rows))
+        return self
+
+    def transform(self, rows):
+        matrix = self._matrix(rows)
+        return self.scaler_.transform(matrix, copy=False) if len(matrix) else matrix
+
+    def fit_transform(self, rows):
+        matrix = self._training_matrix(rows)
+        self.scaler_ = StandardScaler().fit(matrix)
+        return self.scaler_.transform(matrix, copy=False)
+
+    def to_dict(self):
+        return {
+            "scalar_names": self.scalar_names_, "observer": bool(self.observer_names_),
+            "ngram_dim": self.ngram_dim_,
+            "mean": self.scaler_.mean_.tolist(), "scale": self.scaler_.scale_.tolist(),
+        }
+
+    @classmethod
+    def from_dict(cls, state):
+        obj = cls()
+        obj.scalar_names_ = list(state["scalar_names"])
+        obj.observer_names_ = OBSERVER_KEYS if state["observer"] else ()
+        obj.ngram_dim_ = int(state["ngram_dim"])
+        n = len(obj.scalar_names_) + len(obj.observer_names_) + obj.ngram_dim_
+        if obj.ngram_dim_ not in (0, NGRAM_DIM) or n <= 0:
+            raise ValueError("Invalid feature dimensions")
+        scaler = obj.scaler_ = StandardScaler()
+        scaler.n_features_in_ = n
+        scaler.mean_ = np.asarray(state["mean"], dtype=float)
+        scaler.scale_ = np.asarray(state["scale"], dtype=float)
+        for array in (scaler.mean_, scaler.scale_):
+            if array.shape != (n,) or not np.isfinite(array).all():
+                raise ValueError("Invalid scaler state")
+        if np.any(scaler.scale_ <= 0):
+            raise ValueError("Invalid scales")
+        return obj

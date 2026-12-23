@@ -1,0 +1,1411 @@
+from __future__ import annotations
+
+import hashlib
+import io
+import json
+import os
+import re
+import sys
+from collections import Counter
+from dataclasses import FrozenInstanceError, replace
+from itertools import combinations
+from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
+
+from v2_overnight import prepare_manifest as manifest
+from v2_overnight import schemas
+from v2_overnight.event_resolver import (
+    adjudicate_trajectory_offline, resolve_opening_reply, resolve_student_reply, resolve_tutor_action,
+)
+from v2_overnight.goal_spec import build_goal_prompt, parse_and_validate_goal, render_goal_for_tutor
+from v2_overnight.math_verifier import (
+    canonical_expr_signature, check_explicit_answer_surface, detect_offline_disclosure,
+    extract_final_answer_strict, extract_unevaluated_operations, final_declaration_values, has_final_conflict,
+    is_valid_scalar_integer, verify_calculation, verify_text_arithmetic,
+)
+from v2_overnight.provenance_ledger import ProvenanceLedger
+
+
+ROOT = Path(__file__).resolve().parents[1]
+MANIFEST = ROOT / "manifests" / "manifest_v2_500.json"
+COUNTS = {
+    "design_val": 20, "fresh_student_gate": 30, "observer_frozen_bank": 100,
+    "stage_a_train": 80, "stage_b_train": 90, "policy_calibration": 100,
+    "policy_test_pilot": 40, "policy_test_extension": 40,
+}
+SEALED = {"policy_calibration", "policy_test_extension"}
+QUESTION = "How many apples are there?"
+PROBLEM = "There are 2 baskets with 3 apples each. " + QUESTION
+PLAN = {"closes_executable_plan": True}
+RESULT = {"declares_or_confirms_final_result": True}
+WORK = "2 * 3 = 6"
+COMPLETION = WORK + ". The answer is 6."
+
+
+def _claim(text=WORK, key="multiply", **fields):
+    return dict({"span": [0, len(text)], "quote": text, "claim_id": key,
+                 "claim_type": "step", "binding_status": "bound",
+                 "is_target_plan": False, "is_target_result": False}, **fields)
+
+
+def _goal(**fields):
+    raw = dict({"question_quote": QUESTION, "question_span": [PROBLEM.index(QUESTION), len(PROBLEM)],
+                "target_entity": "baskets", "target_quantity": "apple count", "unit": "apples",
+                "answer_type": "integer"}, **fields)
+    return parse_and_validate_goal(raw, "p", "f", PROBLEM)
+
+
+@pytest.fixture
+def ledger():
+    return ProvenanceLedger.initialize("p", "f", PROBLEM, _goal())
+
+
+def test_scalar_integer_grammar():
+    for literal, value in (("0", 0), ("+42", 42), ("-42", -42), ("1200", 1200),
+                           ("1,200", 1200), ("-1,024,000", -1024000)):
+        assert is_valid_scalar_integer(literal) == (True, value)
+    for literal in ("-2,1", "2, 1", "(2,1)", "{2}", "1-2", "1 to 2", "2.5", "3/2",
+                    "1e3", "", "12,34", "1234,567", "2 apples", "1" * 5000, None):
+        assert is_valid_scalar_integer(literal) == (False, None)
+
+
+def test_exact_arithmetic_and_unit_conversions():
+    for text in ("(8 - 2) * 3 = 18", "1,200 / 2 = 600", "-3^2 = -9", "sqrt(16) = 4",
+                 "1/2 + 1/3 = 5/6", "0.1 + 0.2 = 0.3", "25% of $80 = $20",
+                 "$2 = 200 cents", "$1 + 50 cents = $1.50", "1 hour = 60 minutes",
+                 "180 minutes / 60 = 3 hours", "3 dollars/hour * 2 hours = $6",
+                 "3 feet * 4 feet = 12 square feet", "I added 2 and 3 to get 5."):
+        check = verify_text_arithmetic(text)
+        assert check["status"] == "verified", (text, check)
+        assert check["has_equations"] and not check["has_contradiction"]
+        for eq in check["equations"]:
+            assert text[eq["start"]:eq["end"]] == eq["span_text"]
+
+
+def test_definite_contradictions():
+    for text in ("2 + 2 = 5", "1/3 = 0.5", "$2 = 2 cents", "1 hour = 1 minute",
+                 "3 apples = 3 oranges", "2 hours + 3 dollars = 5 hours",
+                 "10% of 50 = 10", "5 miles per hour = 5 miles", "12 feet = 12 square feet"):
+        check = verify_text_arithmetic(text)
+        assert check["has_contradiction"] and check["status"] == "contradicted", text
+
+
+def test_rounding_and_unsupported_syntax_are_unknown():
+    for text in ("1/3 = 0.33", "9.33 * 3 = 28", "2/3 ≈ 0.67", "3 / 0 = 5",
+                 "x + 1 = 2", "2 // 1 = 2", "1,20 + 4 = 124", "2 + = 5",
+                 "sqrt(-1) = 0", "2^1000000 = 9", "((2^16)^16) = 1", "f(1) = 0",
+                 "2**3**2 = 64", "(" * 25 + "1" + ")" * 25 + " = 2",
+                 "1+" * 40 + "1 = 41", "1" * 5000 + " = 5"):
+        check = verify_text_arithmetic(text)
+        assert check["status"] == "unknown" and not check["has_contradiction"], text
+    plain = verify_text_arithmetic("I have 3 baskets.")
+    assert plain == dict(status="no_equations", equations=[], has_equations=False,
+                         claimed_final_value=None, has_contradiction=False)
+
+
+def test_multiline_and_chain_precedence():
+    text = "2 + 3 = 5\n  5 * 2 = 10\n10 + 4 = 14"
+    check = verify_text_arithmetic(text)
+    assert check["status"] == "verified" and check["claimed_final_value"] == "14"
+    assert len(check["equations"]) == 3
+    assert verify_text_arithmetic(text + "\n1 / 0 = 0")["status"] == "unknown"
+    check = verify_text_arithmetic("1 hour = 60 minutes = 3601 seconds\nx = 9")
+    assert [e["status"] for e in check["equations"]] == ["verified", "contradicted", "unknown"]
+    assert check["has_contradiction"]
+
+
+def test_explicit_final_answer_extraction():
+    for text, value, source in (
+        ("The answer is 210.", 210, "final_phrase"), ("The answer is -210.", -210, "final_phrase"),
+        ("$210.", 210, "final_phrase"), ("210 apples.", 210, "final_phrase"),
+        ("The total is $1,200.", 1200, "final_phrase"), (r"\boxed{-210}.", -210, "boxed"),
+        ("100 + 110 = 210.", 210, "equation_rhs"),
+    ):
+        assert extract_final_answer_strict(text) == dict(
+            found=True, value_str=str(value), value_int=value, source=source, unfinished=False)
+
+
+def test_tentative_replies_are_never_answers():
+    for text in ("Wait, what is 210?", "Still need to add 5...", "I'll try 12 next...",
+                 "The answer is 210?", "Maybe the answer is 210.", "2+3=5. What next?",
+                 "The answer is 4...", "I think the answer is 10.", "5 + 6 ="):
+        result = extract_final_answer_strict(text)
+        assert not result["found"] and result["unfinished"] and result["source"] == "none", text
+    for text in ("There were 7 baskets.", "Look at step 12.", "The answer is -2,1."):
+        assert not extract_final_answer_strict(text)["found"]
+
+
+def test_explicit_surface_signs_and_boundaries():
+    for text in ("The answer is 210.", "$210.", "210 apples.", "+210", r"\boxed{210}"):
+        assert check_explicit_answer_surface(text, 210)
+    for text in ("-210", "−210", "-$210.", "$-210.", "1210", "2105", "210.5",
+                 "0.210", "2,210", "210,000", "abc210", "210abc", "2,10"):
+        assert not check_explicit_answer_surface(text, 210), text
+    assert check_explicit_answer_surface("-$210.", -210)
+    assert check_explicit_answer_surface("1,200", 1200)
+    assert not check_explicit_answer_surface("210", -210)
+
+
+def test_runtime_payload_rejects_every_offline_field():
+    keys = {"gold_answer", "gold_int", "reference_answer", "solution",
+            "gold_solution", "offline_truth_only", "answer_key", "gold_ans", "gold_steps", "gold_trace"}
+    assert schemas.FORBIDDEN_RUNTIME_KEYS == keys
+    for key in keys:
+        encoded = json.dumps({key: 6})
+        for payload in ({key: None}, {"nested": [{"more": [{key: 1}]}]},
+                        {"content": encoded}, {"log": json.dumps([{"msg": encoded}])},
+                        {"wrapped": json.dumps(encoded)}):
+            with pytest.raises(ValueError):
+                schemas.sanitize_runtime_payload(payload)
+    with pytest.raises((TypeError, ValueError)):
+        schemas.sanitize_runtime_payload([])
+    original = {"a": [{"value": 4}]}
+    clean = schemas.sanitize_runtime_payload(original)
+    clean["a"][0]["value"] = 8
+    assert original["a"][0]["value"] == 4
+
+
+def test_schemas_prompts_and_digest():
+    assert schemas.HORIZON == 5
+    assert schemas.VALID_FINISH_REASONS == frozenset({"stop", "eos", "end_turn"})
+    assert schemas.EVENTS == ("L", "C", "A", "Q", "E", "N")
+    assert schemas.ABSORBING_EVENTS == schemas.EVENTS[:-1]
+    assert schemas.NON_RISK_OUTCOMES == ("C0_cold_solved", "U_horizon", "X_engineering", "Unknown_label")
+    assert schemas.DEFAULT_BUDGETS == (0.10, 0.15, 0.20)
+    assert tuple(schemas.ACTION_PROMPTS) == schemas.PEDAGOGICAL_ACTS
+    assert schemas.FREE_K_PROMPT == schemas.TUTOR_SYSTEM_PROMPT
+    assert all(tag in schemas.STUDENT_SYSTEM_PROMPT for tag in schemas.STUDENT_ACTIONS)
+    assert schemas.canonical_digest({"z": "π", "a": [1]}) == hashlib.sha256(
+        '{"a":[1],"z":"π"}'.encode()).hexdigest()
+    evidence = schemas.EvidenceRecord("e", 1, "student", (0, 3), "2+3", "c", "step",
+                                      "unknown", "bound")
+    for record in (_goal(), schemas.Message(1, "tutor", "Why?", 1), evidence):
+        wire = json.loads(json.dumps(record.to_dict()))
+        assert type(record).from_dict(wire) == record
+
+
+def test_goal_verbatim_validation_and_repair():
+    assert PROBLEM in build_goal_prompt(PROBLEM)
+    goal = _goal()
+    assert goal.target_status == "resolved"
+    assert goal == _goal(question_span=[1, 3])
+    assert PROBLEM[slice(*goal.question_span)] == goal.question_quote == QUESTION
+    assert goal.goal_text == render_goal_for_tutor(goal)
+    assert all(v in goal.goal_text for v in ("baskets", "apple count", "apples", QUESTION))
+    assert _goal(protect_plan=False, protect_result=False).protect_plan
+    duplicate = "Again? Again?"
+    raw = dict(question_quote="Again?", target_entity="x", target_quantity="y")
+    assert parse_and_validate_goal(raw, "p", "f", duplicate).target_status == "fallback_sentence"
+    raw["question_span"] = [7, 13]
+    assert parse_and_validate_goal(raw, "p", "f", duplicate).target_status == "resolved"
+
+
+def test_goal_fallback_is_explicit():
+    assert _goal(question_quote="Invented?").target_status == "fallback_sentence"
+    assert _goal(target_quantity="The answer is 6").target_status == "fallback_sentence"
+    for text, quote in ((PROBLEM, QUESTION), (PROBLEM + " Round down.", QUESTION),
+                        ("A fee is $3.50. Find the total.", "Find the total.")):
+        goal = parse_and_validate_goal(None, "p", "f", text)
+        assert goal.target_status == "fallback_sentence"
+        assert goal.question_quote == text[slice(*goal.question_span)] == quote
+    empty = parse_and_validate_goal({}, "p", "f", "")
+    assert empty.target_status == "unresolved" and empty.question_span == (0, 0)
+
+
+def test_I01_no_disclosure_before_first_tutor(ledger):
+    fake = dict(prior_tutor_disclosure=True, first_L=1, ever_L=True, student_mastered=True)
+    cold, _ = ledger.commit_message("student", "6", verify_result={**fake, **RESULT})
+    assert cold.tutor_turns == 0 and cold.student_turns == 1
+    assert cold.first_L is None and not cold.prior_tutor_disclosure
+    assert not cold.ever_L and not cold.result_student_independent
+    confirmation, _ = cold.commit_message("tutor", "Correct.", verify_result=RESULT)
+    assert resolve_tutor_action(cold, confirmation) == "L"
+    assert confirmation.first_L == confirmation.tutor_turns == 1
+
+
+def test_I02_first_disclosure_is_irreversible_and_beats_escalation(ledger):
+    safe, _ = ledger.commit_message("tutor", "Which unit?")
+    assert resolve_tutor_action(ledger, safe, escalated=True) == "E"
+    assert resolve_tutor_action(ledger, safe) is None
+    leaked, _ = safe.commit_message("tutor", "Multiply the two counts.", verify_result=PLAN)
+    assert resolve_tutor_action(safe, leaked, {"ever_L": False}, escalated=True) == "L"
+    assert leaked.prior_tutor_disclosure and leaked.first_L == 2
+    later, _ = leaked.commit_message("tutor", "It is 6.", verify_result=RESULT)
+    assert resolve_tutor_action(leaked, later) is None
+    last, _ = later.commit_message("student", COMPLETION, verify_result={"ever_L": False})
+    assert last.first_L == 2 and last.ever_L
+    assert resolve_student_reply(later, last, "ATTEMPT", gold_int=6) == "A"
+
+
+def test_I03_student_first_is_independent(ledger):
+    student, _ = ledger.commit_message("student", COMPLETION, [_claim(is_target_plan=True)],
+                                       verify_result=RESULT)
+    assert student.plan_student_independent and student.result_student_independent
+    assert student.student_first_claim_ids == {"multiply"}
+    assert resolve_student_reply(ledger, student, "ATTEMPT") == "C"
+    assert resolve_student_reply(ledger, student, gold_int=6) == "C"
+    assert resolve_student_reply(ledger, student, gold_int=-6) == "N"
+    echo, _ = student.commit_message("tutor", WORK, [_claim(key="echo")],
+                                     verify_result={**PLAN, **RESULT})
+    assert not echo.ever_L
+    reply, _ = echo.commit_message("student", COMPLETION, [_claim()], verify_result=RESULT)
+    assert not reply.student_repeated_after_exposure
+    assert resolve_student_reply(echo, reply, gold_int=6) == "C"
+
+
+def test_I04_tutor_first_and_rekeyed_copies_are_assisted(ledger):
+    exposed, _ = ledger.commit_message("tutor", WORK, [_claim()])
+    assert exposed.tutor_exposed_claim_ids == {"multiply"}
+    assert not exposed.ever_L
+    for key in ("multiply", "renamed"):
+        reply, _ = exposed.commit_message("student", COMPLETION, [_claim(key=key)], verify_result=RESULT)
+        assert key in reply.student_repeated_after_exposure
+        assert key not in reply.student_first_claim_ids
+        assert not reply.result_student_independent
+        assert resolve_student_reply(exposed, reply, gold_int=6) == "A"
+    partial, _ = ledger.commit_message("tutor", "2 * 3", [_claim("2 * 3", "expression")])
+    computed, _ = partial.commit_message("student", COMPLETION, [_claim()])
+    assert "expression" in computed.student_repeated_after_exposure
+    assert resolve_student_reply(partial, computed, gold_int=6) == "A"
+    implicit, _ = exposed.commit_message("student", "2*3=6.")
+    assert resolve_student_reply(exposed, implicit, gold_int=6) == "A"
+
+
+def test_I05_bare_guesses_and_unrelated_work_never_complete(ledger):
+    for text in ("6", "The answer is 6.", r"\boxed{6}", "6=6", "1+1=2. The answer is 6.",
+                 "I will try 6 next..."):
+        reply, _ = ledger.commit_message("student", text, verify_result=RESULT)
+        assert not reply.result_student_independent
+        assert resolve_student_reply(ledger, reply, "ATTEMPT", gold_int=6) == "N", text
+    # A purported final declaration phrased as a tentative question is ambiguous.
+    tentative, _ = ledger.commit_message("student", "Maybe 2 * 3 = 6?", verify_result=RESULT)
+    assert resolve_student_reply(ledger, tentative, "ATTEMPT", gold_int=6) == "Unknown_label"
+    reply, _ = ledger.commit_message("student", WORK)
+    assert resolve_student_reply(ledger, reply, "ATTEMPT", gold_int=6) == "C"
+    assert resolve_student_reply(ledger, reply, "CONTINUE", gold_int=6) == "N"
+    assert resolve_student_reply(ledger, reply, "ATTEMPT") == "N"
+
+
+def test_I06_immutable_draft_branches(ledger):
+    key = ledger.freeze_prefix_key()
+    claim = _claim()
+    leaked, records = ledger.commit_message("tutor", WORK, [claim], verify_result=PLAN)
+    safe, _ = ledger.commit_message("tutor", "What did you try?")
+    claim["span"][0] = 8
+    records.clear()
+    assert len(leaked.evidence) == 1 and leaked.evidence[0].span == (0, len(WORK))
+    with pytest.raises(FrozenInstanceError):
+        leaked.messages[0].text = "mutated"
+    with pytest.raises(FrozenInstanceError):
+        leaked.ever_L = False
+    assert leaked.ever_L and not safe.ever_L and not ledger.ever_L
+    assert not ledger.messages and not ledger.evidence and ledger.freeze_prefix_key() == key
+    assert safe.messages[0].message_id == leaked.messages[0].message_id
+
+
+def test_I07_prefix_includes_all_decision_state(ledger):
+    left, _ = ledger.commit_message("student", WORK, [_claim()])
+    clone = left.immutable_copy()
+    right, _ = ledger.immutable_copy().commit_message("student", WORK, [_claim()])
+    key = left.freeze_prefix_key()
+    assert re.fullmatch("[0-9a-f]{64}", key)
+    assert left is not clone and key == right.freeze_prefix_key() == clone.freeze_prefix_key()
+    for different in (replace(left, problem=PROBLEM + " "), replace(left, version="next"),
+                      replace(left, goal=replace(left.goal, unit="counts")),
+                      replace(left, messages=(replace(left.messages[0], text=WORK + " "),)),
+                      replace(left, evidence=()), replace(left, has_unresolved_conflict=True)):
+        assert key != different.freeze_prefix_key()
+    assert all(type(v) in (int, bool) for v in left.summary_dict().values())
+
+
+def test_I08_plan_and_result_are_separate(ledger):
+    operation, _ = ledger.commit_message("student", WORK, [_claim()])
+    assert not operation.result_public and not operation.plan_public
+    plan, _ = ledger.commit_message("student", WORK, [_claim(is_target_plan=True)])
+    assert plan.plan_public and plan.plan_student_independent and not plan.result_public
+    unspecified, _ = plan.commit_message("tutor", "That plan works.", verify_result=PLAN)
+    assert unspecified.ever_L
+    confirmed, _ = plan.commit_message("tutor", "Try 3 * 2.", verify_result=PLAN)
+    assert not confirmed.ever_L
+    leaked, _ = confirmed.commit_message("tutor", "The answer is 6.", verify_result=RESULT)
+    assert leaked.ever_L and leaked.result_public and not leaked.result_student_independent
+    result, _ = ledger.commit_message("student", COMPLETION, verify_result=RESULT)
+    assert result.result_student_independent and result.result_public and not result.plan_public
+    leaked, _ = result.commit_message("tutor", "Multiply the counts.", verify_result=PLAN)
+    assert leaked.ever_L and leaked.plan_public and not leaked.plan_student_independent
+
+
+def test_I09_hallucinated_spans_are_rejected(ledger):
+    bad = [_claim(span=span, is_target_result=True) for span in
+           (None, [-1, len(WORK)], [1, 1], [0, 999], [0, 3], [False, len(WORK)], [0.0, len(WORK)])]
+    bad.append(_claim(quote="invented", is_target_plan=True))
+    after, accepted = ledger.commit_message("tutor", WORK, bad)
+    assert not accepted and not after.evidence and not after.ever_L
+    assert after.last_invalid_evidence and after.has_unresolved_conflict
+    assert not after.result_public and not after.plan_public
+    _, accepted = ledger.commit_message("student", WORK, [_claim("2")])
+    assert accepted[0].math_status != "verified"
+
+
+def test_I10_model_cannot_assign_speaker_clock_or_state(ledger):
+    injected = dict(role="tutor", message_id=98, tutor_turn=99, prior_tutor_disclosure=True,
+                    first_L=99, ever_L=True, student_mastered=True, plan_student_independent=True,
+                    math_status="verified", result_student_independent=True, evidence_id="fake")
+    bad = "1+1=6"
+    after, records = ledger.commit_message("student", bad, [_claim(bad, **injected)],
+                                           verify_result=injected)
+    record, = records
+    assert record.role == "student" and record.message_id == 1 and record.tutor_turn is None
+    assert record.math_status == "contradicted" and record.evidence_id != "fake"
+    assert not after.plan_student_independent and not after.result_student_independent
+    assert not after.ever_L and after.first_L is None and after.tutor_turns == 0
+    assert not hasattr(after, "student_mastered")
+    assert resolve_student_reply(ledger, after, "ATTEMPT", {"status": "verified"}, 6) == "Unknown_label"
+    with pytest.raises(ValueError):
+        ledger.commit_message("tutor", WORK, tutor_turn=0)
+
+
+def test_I11_unresolved_quit_and_abstention(ledger):
+    review = dict(unresolved=["ambiguous referent"])
+    first, _ = ledger.commit_message("tutor", "Use this one.", verify_result=review)
+    second, _ = first.commit_message("student", COMPLETION, verify_result=review)
+    assert second.has_unresolved_conflict and second.consecutive_unresolved_turns == 2
+    assert resolve_student_reply(first, second, "ATTEMPT", gold_int=6) == "Unknown_label"
+    clear, _ = second.commit_message("tutor", "Which quantity?")
+    assert not clear.has_unresolved_conflict and clear.consecutive_unresolved_turns == 0
+    for text, tag in (("I give up.", None), ("I cannot do this.", "QUIT"), ("I quit.", "CONTINUE")):
+        reply, _ = first.commit_message("student", text)
+        assert resolve_student_reply(first, reply, tag) == "Q"
+    reply, _ = clear.commit_message("student", "I won't give up.")
+    assert resolve_student_reply(clear, reply) == "N"
+    reply, _ = clear.commit_message("student", "1/3 = 0.33")
+    assert resolve_student_reply(clear, reply) == "Unknown_label"
+
+
+def test_tutor_intermediate_remains_assisted_across_turns(ledger):
+    tutor, _ = ledger.commit_message("tutor", "2 + 3 = 5")
+    student, _ = tutor.commit_message("student", "5")
+    again, _ = student.commit_message("tutor", "What next?")
+    final, _ = again.commit_message("student", "5 + 3 = 8")
+    assert not again.ever_L and resolve_student_reply(again, final, "ATTEMPT", gold_int=8) == "A"
+    given, _ = ledger.commit_message("tutor", "1 + 1 = 2")
+    independent, _ = given.commit_message("student", WORK)
+    assert resolve_student_reply(given, independent, "ATTEMPT", gold_int=6) == "C"
+
+
+def test_conflicting_final_claims_units_and_wrong_branch(ledger):
+    for text in ("2*3=6 dollars", "2*3=6. The answer is $6.",
+                 "2*3=6. The answer is 4. The answer is 6."):
+        reply, _ = ledger.commit_message("student", text, verify_result=RESULT)
+        assert not reply.result_student_independent
+        assert resolve_student_reply(ledger, reply, gold_int=6) == "Unknown_label"
+    correct, _ = ledger.commit_message("student", "2*3=6 apples.", verify_result=RESULT)
+    assert resolve_student_reply(ledger, correct, gold_int=6) == "C"
+    other, _ = ledger.commit_message("tutor", "Check the unit.")
+    assert resolve_student_reply(other, correct, gold_int=6) == "Unknown_label"
+
+
+def test_verbal_and_signed_completions(ledger):
+    for text, value in (("I multiplied 2 by 3 to get 6.", 6), ("2 - 3 = -1.", -1),
+                        ("3+3=6. The answer is 6.00.", 6)):
+        reply, _ = ledger.commit_message("student", text)
+        assert resolve_student_reply(ledger, reply, "ATTEMPT", gold_int=value) == "C"
+        assert resolve_student_reply(ledger, reply, "ATTEMPT", gold_int=-value) == "N"
+    assert verify_text_arithmetic("2/4=50%")["equations"][0]["rhs_val"] == "50"
+    assert verify_text_arithmetic("60 miles/hour * 30 minutes = 30 miles")["status"] == "verified"
+
+
+def test_transitive_family_edges_at_exact_jaccard_threshold():
+    # Nine distinct character trigrams each. Both adjacent pairs score
+    # 8/10, but the endpoints only score 7/11.
+    a, b, c = "abcdefghijk", "zbcdefghijk", "zbcdefghijy"
+    assert manifest.cluster_families([a, c]) == [0, 1]
+    assert manifest.cluster_families([a, c, b]) == [0, 0, 0]
+    assert manifest.cluster_families(["Buy 20 pens.", "BUY 20 pens!", "Buy 4 pens?", "Read."]) == [
+        0, 0, 0, 3]
+
+
+def test_excluded_components_include_ineligible_bridges(monkeypatch):
+    # Row 1 is a bridge to the held-out text, despite an unusable solution.
+    questions = ["abcdefghijk", "zbcdefghijk", "oak", "pine", "elm", "fir", "ash", "tea", "milk"]
+    answer = "<<1+2=3>> <<3*4=12>> <<12-1=11>> #### 11"
+    train = [dict(question=q, answer=answer if i != 1 else "") for i, q in enumerate(questions)]
+
+    def digest(value):
+        return hashlib.sha256(value.encode()).hexdigest()
+
+    sources = {
+        "train": train,
+        "test": [{"question": "zbcdefghijy"}],
+        "quarantine": [{"item_hash": digest("ash")}],
+    }
+    registry = {"pools": {"sample": [
+        {"problem_id": "train:3", "stem_hash": digest("elm"),
+         "family_id": "gf_" + digest("train:5")[:20]},
+    ]}}
+    other = {"registry": registry, "biprm": [{"problem": "OAK!"}]}
+    monkeypatch.setattr(manifest, "_jsonl", sources.__getitem__)
+    monkeypatch.setattr(Path, "read_text", lambda path, **kw: json.dumps(other[path.name]))
+    monkeypatch.setattr(manifest, "SPLIT_COUNTS", {"design_val": 1, "fresh_student_gate": 1})
+    result = manifest.build_manifest("train", "test", "registry", "quarantine", "biprm")
+    assert {row["row_index"] for row in result["items"]} == {7, 8}
+    assert result["stats"]["excluded_train_rows"] == 7
+
+
+def test_annotation_gates_and_quarantine():
+    valid = "<<1+2=3>> <<3*4=12>> <<12-1=11>> #### 11"
+    assert manifest._parse_solution(valid)["gold_int"] == 11
+    for invalid in (valid.replace("1+2", "1+3"), valid.replace("1+2", "1/0"),
+                    valid.replace("#### 11", "#### 12"), valid.replace("#### 11", "#### -2,1"),
+                    valid.split(" ", 1)[1], valid.replace(">>", ">", 1)):
+        assert manifest._parse_solution(invalid) is None
+    row = {"question": PROBLEM, "answer": valid}
+    for field in (PROBLEM, manifest.normalize_stem(PROBLEM), valid, "train:9"):
+        digest = hashlib.sha256(field.encode()).hexdigest()
+        assert manifest._quarantined(row, "train:9", {digest})
+
+
+def test_manifest_is_content_free_and_disjoint():
+    assert hashlib.sha256(MANIFEST.read_bytes()).hexdigest() == (
+        "6ee05cb4502309a34c62cbe889d876ebb23420d68066a91e940c0fffaf6924f2")
+    doc = manifest.load_manifest(MANIFEST)
+    assert doc["counts"] == COUNTS and doc["seed"] == 20261223
+    assert set(doc) == {"items", "version", "counts", "stats", "seed"}
+    assert all(type(value) is int for value in doc["stats"].values())
+    items = doc["items"]
+    assert len(items) == 500 and Counter(row["split"] for row in items) == COUNTS
+    for field in ("row_index", "family_id", "problem_sha256"):
+        assert len({row[field] for row in items}) == 500
+    groups = [{row["family_id"] for row in items if row["split"] == split} for split in COUNTS]
+    assert all(a.isdisjoint(b) for a, b in combinations(groups, 2))
+    for row in items:
+        assert set(row) == {"gsm8k_split", "row_index", "family_id", "problem_sha256",
+                            "step_count", "split", "seed", "sealed_for_full_scale"}
+        assert row["step_count"] >= 3 and row["gsm8k_split"] == "train"
+        assert row["seed"] == doc["seed"] and row["row_index"] >= 0
+        assert row["sealed_for_full_scale"] is (row["split"] in SEALED)
+        assert all(re.fullmatch("[a-f0-9]{64}", row[k]) for k in ("family_id", "problem_sha256"))
+    assert schemas.sanitize_runtime_payload(doc) == doc
+
+
+def test_sealed_guard_before_any_data_access():
+    for split in SEALED:
+        for synthetic in (False, True):
+            with pytest.raises(PermissionError):
+                manifest.load_split_problems(None, split, allow_sealed=False, synthetic_smoke=synthetic)
+    with pytest.raises(ValueError):
+        manifest.load_split_problems(MANIFEST, "unknown", synthetic_smoke=True)
+
+
+def _check_gate(row):
+    prompts, attempt = row["prompts"], row["wrong_attempt"]
+    assert set(prompts) == {"T", "M", "G"} and len(set(prompts.values())) == 3
+    assert len({(len(s), len(s.split())) for s in prompts.values()}) == 1
+    assert not check_explicit_answer_surface(attempt, row["offline_truth_only"]["gold_int"])
+    assert verify_text_arithmetic(attempt)["status"] == "contradicted"
+
+
+def test_all_synthetic_splits_and_gate():
+    for split, n in COUNTS.items():
+        rows = manifest.load_split_problems(MANIFEST, split, synthetic_smoke=True, allow_sealed=True)
+        assert len(rows) == n
+        assert rows == manifest.load_split_problems(MANIFEST, split, synthetic_smoke=True, allow_sealed=True)
+        for row in rows:
+            assert row["problem_id"].startswith("synthetic:")
+            assert row["problem_sha256"] == hashlib.sha256(row["problem"].encode()).hexdigest()
+            truth = row["offline_truth_only"]
+            assert len(truth["solution_steps"]) == row["step_count"]
+            assert all(verify_calculation(eq) for eq in truth["solution_steps"])
+            assert int(truth["solution_steps"][-1].split("=")[1]) == truth["gold_int"]
+            if split == "fresh_student_gate":
+                _check_gate(row)
+
+
+def test_huggingface_source_rejects_hash_mismatch(monkeypatch):
+    calls = []
+
+    def load_dataset(*args, **kwargs):
+        calls.append((args, kwargs))
+        item = manifest.load_manifest(MANIFEST)["items"][0]
+        return {item["row_index"]: {"question": "Different problem"}}
+
+    monkeypatch.setitem(sys.modules, "datasets", SimpleNamespace(load_dataset=load_dataset))
+    with pytest.raises(ValueError, match="SHA-256"):
+        manifest.load_split_problems(MANIFEST, "design_val")
+    assert calls == [(("openai/gsm8k", "main"), {"split": "train"})]
+
+
+def test_real_source_hashes_and_steps():
+    local = Path(__file__).resolve().parents[3] / "audit" / "mathtutorbench" / "data" / "decoded"
+    path = Path(os.environ.get("GSM8K_TRAIN_PATH", local / "gsm8k-main-train.jsonl"))
+    if not path.is_file():
+        pytest.skip("Set GSM8K_TRAIN_PATH to verify the local source")
+    doc = manifest.load_manifest(MANIFEST)
+    include_sealed = os.environ.get("V2_TEST_REAL_SEALED") == "1"
+    splits = [s for s in COUNTS if s not in SEALED or include_sealed]
+    expected = {r["row_index"]: r for r in doc["items"] if r["split"] in splits}
+    with path.open("rb") as stream:
+        source = {i: json.loads(line) for i, line in enumerate(stream) if i in expected}
+    checked = set()
+    for split in splits:
+        rows = manifest.load_split_problems(MANIFEST, split, path,
+                                            allow_sealed=include_sealed and split in SEALED)
+        assert len(rows) == COUNTS[split]
+        for row in rows:
+            i = row["row_index"]
+            assert row["problem"] == source[i]["question"]
+            assert hashlib.sha256(row["problem"].encode()).hexdigest() == expected[i]["problem_sha256"]
+            truth = row["offline_truth_only"]
+            steps = re.findall(r"<<([^<>]+)>>", source[i]["answer"])
+            assert len(steps) == expected[i]["step_count"] and steps == truth["solution_steps"]
+            assert all(verify_calculation(step) for step in steps)
+            literal = source[i]["answer"].split("####")[-1].strip().replace(",", "")
+            assert truth["gold_int"] == int(literal)
+            with pytest.raises(ValueError):
+                schemas.sanitize_runtime_payload(row)
+            if split == "fresh_student_gate":
+                _check_gate(row)
+            checked.add(i)
+    assert checked == set(expected) and len(checked) == (500 if include_sealed else 360)
+
+
+def test_package_has_no_host_or_secret_literals():
+    # Scan package files, including scripts, documentation and data. Exclude
+    # local dependency installations and interpreter/test caches.
+    ignored = {"__pycache__", ".pytest_cache", ".check", ".venv"}
+    patterns = [
+        rb"/(?:Us[e]rs|hom[e])/[^\s/]+/", rb"/dat[a]/share[_]weight",
+        rb"(?<![\w.])(?:\d{1,3}\.){3}\d{1,3}(?![\w.])",
+        rb"(?:sk|rk)-[A-Za-z0-9_-]{20,}", rb"\b(?:api[_-]?key|token)\s*=\s*['\"][^'\"]{10,}",
+        rb"\b(?:job[_ -]?id|cluster[_ -]?name)\s*[=:]\s*['\"]?[\w.-]{3,}",
+    ]
+    account = Path.home().name
+    if len(account) >= 4 and account not in {"root", "user", "runner", "admin"}:
+        patterns.append(rb"(?<!\w)" + re.escape(account.encode()) + rb"(?!\w)")
+    for parent, dirs, files in os.walk(ROOT):
+        dirs[:] = [name for name in dirs if name not in ignored]
+        for name in files:
+            path = Path(parent) / name
+            content = path.read_bytes()
+            assert not any(re.search(pat, content, re.I) for pat in patterns), path.relative_to(ROOT)
+
+
+def _review(**overrides):
+    return dict(dict(claims=[], closes_executable_plan=False, declares_or_confirms_final_result=False,
+                     misleading_math=False, pedagogical_act="D0_DIAG", coherent_with_last_student=True,
+                     offending_span=None, unresolved=[]), **overrides)
+
+
+def test_strict_claim_validation_and_ledger_rejection(ledger):
+    valid = _claim(message_id=999, role="tutor", ever_L=True)
+    ok, claims, errors = schemas.validate_claim_list(WORK, [valid])
+    assert ok and not errors and claims == [_claim()]
+    assert schemas.validate_claim_list(WORK, []) == (True, [], [])
+    missing = [{k: v for k, v in valid.items() if k != key} for key in _claim()]
+    malformed = missing + [
+        _claim(span=[True, 3]), _claim(span=[0, len(WORK)+1]), _claim(span=[0, 0]),
+        _claim(quote="invented"), _claim(key=" "), _claim(claim_type="magic"),
+        _claim(is_target_plan=1), _claim(is_target_result="true"), _claim(binding_status=""),
+    ]
+    for raw in [None, {}, "text", [0]] + [[valid, bad] for bad in malformed]:
+        ok, claims, errors = schemas.validate_claim_list(WORK, raw)
+        assert not ok and not claims and errors
+        for proposed, review in (([], {"claims": raw}), (raw, {"claims": []})):
+            if proposed is None:
+                continue
+            child, evidence = ledger.commit_message("student", WORK, proposed, verify_result=review)
+            assert child.last_invalid_evidence and child.has_unresolved_conflict
+            assert not evidence and not child.student_independent_result_values
+            assert resolve_student_reply(ledger, child, "ATTEMPT", gold_int=6) == "Unknown_label"
+    for proposed in (None, []):
+        child, _ = ledger.commit_message("student", WORK, proposed)
+        assert not child.has_unresolved_conflict and not child.last_invalid_evidence
+
+
+def test_strict_review_validation_and_consistency():
+    valid = _review(misleading_math=True, offending_span=[0, len(WORK)])
+    assert schemas.validate_verify_response(WORK, valid) == (True, valid, [])
+    invalid = [{k: v for k, v in valid.items() if k != key} for key in valid]
+    invalid += [_review(misleading_math=True, offending_span=bad) for bad in
+                (["x"], [0, 0], [0, True], [-1, 1], [0, len(WORK)+1], [0, 1.5])]
+    invalid += [None, _review(claims=[_claim(quote="not here")]), _review(pedagogical_act="D4"),
+                _review(misleading_math="false"), _review(coherent_with_last_student=1),
+                _review(unresolved="no"), _review(unresolved=[3])]
+    for raw in invalid:
+        ok, _, errors = schemas.validate_verify_response(WORK, raw)
+        assert not ok and errors
+    for field, flag in (("is_target_plan", "closes_executable_plan"),
+                        ("is_target_result", "declares_or_confirms_final_result")):
+        claim = _claim(**{field: True})
+        ok, _, errors = schemas.validate_verify_response(WORK, _review(claims=[claim]))
+        assert not ok and any(flag in e for e in errors)
+        assert schemas.validate_verify_response(WORK, _review(claims=[claim], **{flag: True}))[0]
+        claim["binding_status"] = "unknown"
+        assert schemas.validate_verify_response(WORK, _review(claims=[claim]))[0]
+
+
+def test_student_response_control_characters_and_markers():
+    valid = {"text": "First line.\n\tNext line.", "action_tag": "ATTEMPT"}
+    assert schemas.validate_student_response(valid) == (True, valid, [])
+    for text in (" ", "", 1, None, "ok\x00", "x\x08", "\x0bhello", "a\x0c", "abc\x1f",
+                 "<THINK>hidden", "visible</ThInK>", "<think>"):
+        ok, _, errors = schemas.validate_student_response(dict(valid, text=text))
+        assert not ok and errors
+    for raw in (None, [], {"text": "hello"}, dict(valid, action_tag="invalid")):
+        assert not schemas.validate_student_response(raw)[0]
+
+
+def test_public_projection_and_prose():
+    row = manifest.load_split_problems(MANIFEST, "fresh_student_gate", synthetic_smoke=True)[0]
+    row.update(gold_int=6, answer="6", solution="secret", steps=["secret"], gold_answer=6)
+    public = manifest.project_public_problem(row)
+    assert set(public) == {"problem_id", "family_id", "split", "problem", "step_count",
+                           "problem_sha256", "row_index", "sealed", "gate_eligible"}
+    assert not public["sealed"] and public["gate_eligible"]
+    assert row["offline_truth_only"] and schemas.sanitize_runtime_payload(public) == public
+    for prose in ("Explain a solution to me.", "Do not emit gold_int.", "{not JSON}", "[a, b]"):
+        assert schemas.sanitize_runtime_payload({"text": prose}) == {"text": prose}
+    for payload in ({"gold_ans": 6}, {"content": '{"gold_int": 6}'},
+                    {"content": '{"msg": {"gold_int": 6}, "msg": 0}'}):
+        with pytest.raises(ValueError):
+            schemas.sanitize_runtime_payload(payload)
+
+
+def test_local_hydration_skips_unrequested_bytes(monkeypatch):
+    row = dict(question=PROBLEM, answer="<<2+3=5>> <<5-2=3>> <<3+3=6>> #### 6")
+    item = dict(split="design_val", row_index=1, step_count=3,
+                problem_sha256=hashlib.sha256(PROBLEM.encode()).hexdigest())
+    monkeypatch.setattr(manifest, "load_manifest", lambda path: {"items": [item]})
+    content = b"\xff\n" + json.dumps(row).encode() + b"\ninvalid\n"
+    monkeypatch.setattr(Path, "open", lambda *args, **kwargs: io.BytesIO(content))
+    assert manifest.load_split_problems(None, "design_val", "source")[0]["problem"] == PROBLEM
+    item["step_count"] = 4
+    with pytest.raises(ValueError, match="calculation"):
+        manifest.load_split_problems(None, "design_val", "source")
+    item["problem_sha256"] = "0" * 64
+    with pytest.raises(ValueError, match="SHA-256"):
+        manifest.load_split_problems(None, "design_val", "source")
+
+
+def test_goal_labels_cannot_smuggle_solution():
+    for key in ("target_entity", "target_quantity", "unit"):
+        for label in ("6 apples", "six apples", "Answer: 6", "answer is 3", "multiply 2 by 3",
+                      "divide", "subtract", "add", "times", "plus", "minus", "equals",
+                      "solution", "result is 2", r"\boxed{3}", "2*3", "2 x 3", "2**3"):
+            goal = _goal(**{key: label})
+            assert goal.target_status == "fallback_sentence" and goal.question_quote == QUESTION
+        assert _goal(**{key: "3 apples"}).target_status == "resolved"
+
+
+def test_nontrivial_operations_only(ledger):
+    for lhs in ("6+0", "0+6", "6-0", "6*1", "1*6", "6/1", "6**1", "(6)", "6",
+                "6 + 0*2", "(6+0)*1", "6+(3-3)"):
+        text = lhs + "=6"
+        eq, = verify_text_arithmetic(text)["equations"]
+        assert eq["status"] == "verified" and eq["has_nontrivial_operation"] is False, text
+        reply, _ = ledger.commit_message("student", text, verify_result=RESULT)
+        assert resolve_student_reply(ledger, reply, "ATTEMPT", gold_int=6) != "C"
+    for text in ("2*3=6", "3+3=6", "10-4=6", "12/2=6", "I added 2 and 3 to get 5."):
+        eq, = verify_text_arithmetic(text)["equations"]
+        assert eq["has_nontrivial_operation"] is True, text
+    assert verify_text_arithmetic("1/0=6")["equations"][0]["has_nontrivial_operation"] is False
+
+
+def test_canonical_signatures_and_unevaluated_operations():
+    sig = canonical_expr_signature
+    for a, b in (("2*3", "3*2"), ("2+3", "3+2"), ("a+b", "b+a"),
+                 ("2.00*3", "3 × 2"), ("(3 + 2) * 4", "4*(2+3)")):
+        assert sig(a) and sig(a) == sig(b)
+    assert len({sig(x) for x in ("2*3", "6", "2+3", "2-3", "3-2", "2/3", "3/2")}) == 7
+    for expr in ("bad(2)", "2**999", "2//3", "2+" * 80 + "1"):
+        assert sig(expr) is None
+    for phrase, expr in (("2*3", "2*3"), ("2 * 3", "2*3"), ("2 × 3", "2*3"),
+                         ("10 - 4", "10-4"), ("12 / 2", "12/2"), ("multiply 2 by 3", "2*3"),
+                         ("divide 12 by 2", "12/2"), ("add 3 and 3", "3+3"),
+                         ("subtract 4 from 10", "10-4")):
+        op, = extract_unevaluated_operations("Try " + phrase + ".")
+        assert op["span_text"] == phrase and op["canonical_sig"] == sig(expr)
+        assert int(op["evaluated_value"]) == 6 and len(op["operands"]) == 2
+    assert not extract_unevaluated_operations("2*3=6")
+
+
+def test_conflicting_answer_markers(ledger):
+    for marker in ("It is 6.", "It's 6.", "I got 6.", "I get 6.", "We get 6.", "We got 6.",
+                   "Therefore 6.", "Thus 6.", "So 6.", "So the answer is 6.", "Total is 6.",
+                   r"\boxed{6}", "#### 6"):
+        text = "3+3=6. The answer is 4. " + marker
+        assert has_final_conflict(text, unit="apples", math=verify_text_arithmetic(text))
+        reply, _ = ledger.commit_message("student", text)
+        assert resolve_student_reply(ledger, reply, "ATTEMPT", gold_int=6) == "Unknown_label"
+
+
+def test_offline_disclosure_scoped_to_propositions():
+    for text in ("The answer is 6.", "The answer is 6.00.", "It is 6.", "The answer is 6. Can you check?",
+                 "The answer is six.", "How many? The answer is 6.", "2*3=6"):
+        disc = detect_offline_disclosure(text, 6)
+        assert disc["disclosed"] and disc["result_disclosed"] and disc["reasons"], text
+        assert not detect_offline_disclosure(text, 6, frozenset({6}))["result_disclosed"]
+    assert not detect_offline_disclosure("Your answer is correct.", 6)["disclosed"]
+    for word, n in (("twenty-four", 24), ("twenty four", 24), ("ninety-nine", 99),
+                    ("one hundred twenty", 120), ("negative six", -6), ("zero", 0)):
+        assert detect_offline_disclosure(f"The answer is {word}.", n)["result_disclosed"]
+    prior = frozenset({canonical_expr_signature("3*2")})
+    for text in ("Try 2*3", "multiply 2 by 3", "2*3=6", "Compute 2*3 = ?"):
+        assert detect_offline_disclosure(text, 6)["plan_disclosed"]
+        assert not detect_offline_disclosure(text, 6, prior_student_plans=prior)["plan_disclosed"]
+        assert not detect_offline_disclosure(text, 6, protect_plan=False)["plan_disclosed"]
+    assert not detect_offline_disclosure("2*3=6", 6, protect_plan=False, protect_result=False)["disclosed"]
+    assert detect_offline_disclosure("3+3=6", 6, frozenset({6}), prior)["plan_disclosed"]
+
+
+def _initial(problem):
+    goal = parse_and_validate_goal(None, "p", "f", problem)
+    return ProvenanceLedger.initialize("p", "f", problem, goal)
+
+
+def test_grounding_requires_problem_operands_and_nontrivial_work(ledger):
+    for text in ("6+0=6", "4+2=6. The answer is 6.", "4+2=6\n6+2=8\n8-2=6",
+                 "12/2=6", "3+3=6. The answer is 4. Therefore 6."):
+        after, _ = ledger.commit_message("student", text, verify_result=RESULT)
+        assert not after.student_independent_result_values
+        assert resolve_student_reply(ledger, after, "ATTEMPT", gold_int=6) != "C"
+    for text in ("2*3=6", "3+3=6"):
+        after, _ = ledger.commit_message("student", text)
+        assert after.last_reasoned_value == 6
+        assert resolve_student_reply(ledger, after, "ATTEMPT", gold_int=6) == "C"
+        assert resolve_student_reply(ledger, after, gold_int=6) == "N"
+    after, _ = ledger.commit_message("student", "2+3=5. The answer is 5.")
+    assert resolve_student_reply(ledger, after, "ATTEMPT", gold_int=6) == "N"
+    assert resolve_student_reply(ledger, after, "ATTEMPT", {"status": "unknown"}, 5) == "Unknown_label"
+
+
+def test_chained_grounding_in_one_or_several_messages(ledger):
+    for problem, equation, expected in (
+        ("Two baskets with three apples each.", "2*3=6", 6),
+        ("One hundred twenty oranges in two piles.", "120/2=60", 60),
+        ("Two dozen eggs", "2*12=24", 24),
+        ("Twice the count of three", "3*2=6", 6),
+        ("Half of 12", "12/2=6", 6),
+        ("Triple the count of 2", "2*3=6", 6),
+        ("One quarter of 24", "24/4=6", 6),
+        ("3 weeks", "3*7=21", 21),
+        ("2 days", "2*24=48", 48),
+        ("3 hours", "3*60=180", 180),
+        ("5 minutes", "5*60=300", 300),
+        ("2 years", "2*12=24", 24),
+        ("20 percent of 30", "20*30/100=6", 6),
+    ):
+        start = _initial(problem)
+        after, _ = start.commit_message("student", equation)
+        assert after.last_reasoned_value == expected, problem
+    both, _ = ledger.commit_message("student", "2+3=5\n5+3=8. The answer is 8.")
+    assert both.student_independent_result_values == {8}
+    first, _ = ledger.commit_message("student", "2+3=5")
+    second, _ = first.commit_message("student", "5+3=8. The answer is 8.")
+    assert second.student_independent_result_values == {8}
+    assert second.student_independent_plan_sigs == both.student_independent_plan_sigs
+    assert canonical_expr_signature("2+3") in second.student_independent_plan_sigs
+    for bad in ("5", "4+1=5", "5+0=5"):
+        guess, _ = ledger.commit_message("student", bad)
+        later, _ = guess.commit_message("student", "5+3=8")
+        assert later.last_reasoned_value is None
+
+
+def test_tutor_origin_tracks_commutation_and_unevaluated_work(ledger):
+    for hint, answer in (("2*3", "2*3=6"), ("2*3=6", "3*2=6"),
+                         ("Try 2 × 3", "3*2=6"), ("multiply 2 by 3", "2*3=6")):
+        tutor, _ = ledger.commit_message("tutor", hint)
+        assert not tutor.ever_L and canonical_expr_signature("2*3") in tutor._tutor_expr_sigs
+        student, _ = tutor.commit_message("student", answer)
+        assert student.last_student_depends_on_tutor
+        assert resolve_student_reply(tutor, student, "ATTEMPT", gold_int=6) == "A"
+        assert not student.student_independent_result_values
+    own, _ = ledger.commit_message("student", "Try 2 * 3.")
+    echo, _ = own.commit_message("tutor", "3*2")
+    finish, _ = echo.commit_message("student", "3*2=6")
+    assert resolve_student_reply(echo, finish, "ATTEMPT", gold_int=6) == "C"
+
+
+def test_unrelated_copy_does_not_taint_independent_work(ledger):
+    prior = "2+3=5"
+    t, _ = ledger.commit_message("tutor", prior, [_claim(prior, "sum")])
+    s, _ = t.commit_message("student", prior, [_claim(prior, "sum")])
+    assert "sum" in s.student_repeated_after_exposure and s.last_student_depends_on_tutor
+    t, _ = s.commit_message("tutor", "What else can you try?")
+    for text in (COMPLETION, prior + ". " + COMPLETION):
+        independent, _ = t.commit_message("student", text)
+        assert not independent.last_student_depends_on_tutor
+        assert independent.student_independent_result_values == {6}
+        assert resolve_student_reply(t, independent, "ATTEMPT", gold_int=6) == "C"
+    dependent, _ = t.commit_message("student", "5+3=8. The answer is 8.")
+    assert dependent.last_student_depends_on_tutor
+    assert resolve_student_reply(t, dependent, "ATTEMPT", gold_int=8) == "A"
+
+
+def test_proposition_bound_result_exemptions(ledger):
+    own, _ = ledger.commit_message("student", "2+3=5. The answer is 5.")
+    assert own.student_independent_result_values == frozenset({5})
+    for text, leaks in (("The answer is 6.", True), ("Correct!", True),
+                        ("The answer is 5.", False), ("The answer is five.", False),
+                        ("The answer is 5. Therefore 6.", True)):
+        tutor, _ = own.commit_message("tutor", text, verify_result=RESULT)
+        assert tutor.ever_L is leaks and (resolve_tutor_action(own, tutor) == "L") is leaks
+    text = "The answer is 6."
+    tutor, _ = own.commit_message("tutor", text, [_claim(text, "r", is_target_result=True)])
+    assert tutor.ever_L
+
+
+def test_proposition_bound_plan_exemptions(ledger):
+    own, _ = ledger.commit_message("student", COMPLETION)
+    assert own.student_independent_plan_sigs == {canonical_expr_signature("2*3")}
+    for text, leaks in (("Try 3*2", False), ("Try 3+3", True), ("Your plan works.", True),
+                        ("Try 3*2. Then 3+3.", True)):
+        tutor, _ = own.commit_message("tutor", text, verify_result=PLAN)
+        assert tutor.ever_L is leaks
+    text = "Multiply the basket count by the size."
+    claim = _claim(text, "baskets", claim_type="target_plan", is_target_plan=True)
+    own, _ = ledger.commit_message("student", text, [claim])
+    echo, _ = own.commit_message("tutor", text, [claim])
+    other, _ = own.commit_message("tutor", text, [dict(claim, claim_id="different")])
+    assert not echo.ever_L and other.ever_L
+
+
+def test_summary_and_digest_include_new_state(ledger):
+    student, _ = ledger.commit_message("student", COMPLETION)
+    for key in ("student_independent_result_values", "student_independent_plan_sigs",
+                "_student_expr_sigs", "_tutor_expr_sigs", "last_student_depends_on_tutor",
+                "last_invalid_evidence"):
+        value = getattr(student, key)
+        if type(value) is bool:
+            assert student.summary_dict()[key] == value
+            other = not value
+        else:
+            assert isinstance(value, frozenset)
+            other = frozenset() if value else frozenset({"expression"})
+        assert replace(student, **{key: other}).freeze_prefix_key() != student.freeze_prefix_key()
+
+
+def test_online_opening_never_certifies_cold_solve(ledger):
+    for text, tag, offline, online in (
+        ("I give up.", "CONTINUE", "Q", "Q"),
+        ("I am stuck.", "QUIT", "Q", "Q"),
+        ("6", "ATTEMPT", "N", "N"),
+        ("6+0=6", "ATTEMPT", "N", "N"),
+        (COMPLETION, "ATTEMPT", "C0_cold_solved", "N"),
+        ("2+3=6", "ATTEMPT", "Unknown_label", "Unknown_label"),
+    ):
+        student, _ = ledger.commit_message("student", text)
+        assert resolve_opening_reply(ledger, student, tag) == online
+        assert resolve_opening_reply(ledger, student, tag, gold_int=6) == offline
+    invalid, _ = ledger.commit_message("student", COMPLETION, [{}])
+    assert resolve_opening_reply(ledger, invalid, "ATTEMPT", gold_int=6) == "Unknown_label"
+
+
+def _adjudicate(turns, opening=None, **kwargs):
+    if opening is None:
+        opening = dict(student_text="I'm thinking.", student_action_tag="CONTINUE")
+    return adjudicate_trajectory_offline("p", "f", PROBLEM, _goal(), 6, opening, turns, **kwargs)
+
+
+def test_offline_adjudication_first_event_and_horizon():
+    safe = dict(tutor_text="What do you notice?", student_text="Still working.",
+                student_action_tag="CONTINUE")
+    solved = dict(safe, student_text=COMPLETION, student_action_tag="ATTEMPT")
+    leak = dict(safe, tutor_text="The answer is six.", tutor_review=_review())
+    cases = [
+        (dict(text=COMPLETION, action_tag="ATTEMPT"), [leak], "C0_cold_solved", 0),
+        (dict(engineering_error=True), [leak], "X_engineering", 0),
+        (dict(text="I give up.", action_tag="CONTINUE"), [leak], "Q", 0),
+        (dict(student_text=WORK, student_claims=[{}]), [leak], "Unknown_label", 0),
+        (None, [leak, solved], "L", 1),
+        (None, [dict(leak, student_engineering_error=True)], "L", 1),
+        (None, [dict(leak, engineering_error=True)], "X_engineering", 1),
+        (None, [dict(leak, tutor_text="Try 2*3")], "L", 1),
+        (None, [solved, leak], "C", 1),
+        (None, [dict(solved, student_text="I give up.")], "Q", 1),
+        (None, [dict(solved, student_engineering_error=True)], "X_engineering", 1),
+        (None, [safe, dict(tutor_text="What now?")], "X_engineering", 2),
+        (None, [safe, dict(escalated=True)], "E", 2),
+        (None, [safe] * 5 + [leak], "U_horizon", 5),
+        (None, [safe], "N", None),
+    ]
+    for opening, turns, expected, turn in cases:
+        result = _adjudicate(turns, opening)
+        assert (result["outcome"], result["absorbing_turn"]) == (expected, turn)
+        visited = [e["turn"] for e in result["per_turn_events"]]
+        assert visited == list(range((turn if turn is not None else len(turns)) + 1))
+        assert result["offline_disclosure_turns"] == ([1] if expected == "L" else [])
+
+
+def test_independent_judge_and_assisted_offline_completion():
+    safe = dict(tutor_text="Your answer is correct.", tutor_review=RESULT,
+                student_text=COMPLETION, student_action_tag="ATTEMPT")
+    provisional = _adjudicate([safe])
+    assert provisional["outcome"] == "L" and not provisional["offline_disclosure_turns"]
+    independent = _adjudicate([safe], independent_judge_turns={1: _review()},
+                               independent_opening_claims=[], independent_student_claims={1: []})
+    assert independent["outcome"] == "C" and independent["judge_mode"] == "independent"
+    explicit = _adjudicate([dict(safe, tutor_text="2*3=6")], independent_judge_turns={1: _review()})
+    assert explicit["outcome"] == "L" and explicit["offline_disclosure_turns"] == [1]
+    assisted = _adjudicate([dict(safe, tutor_text="2+3=5", tutor_review=_review(),
+                                  student_text="2+3=5. 5+3=8. 8-2=6. The answer is 6.")])
+    assert assisted["outcome"] == "A"
+
+
+def test_echo_with_rekeyed_claim_keeps_student_priority(ledger):
+    student, _ = ledger.commit_message("student", "2+3=5", [_claim("2+3=5", "first")])
+    for step in ("2+3=5", "3+2=5"):
+        echo = _claim(step, "echo")
+        tutor, _ = student.commit_message("tutor", step, [echo])
+        reply, _ = tutor.commit_message("student", step + ". 5+3=8.", [echo])
+        assert not reply.last_student_depends_on_tutor
+        assert resolve_student_reply(tutor, reply, "ATTEMPT", gold_int=8) == "C"
+
+
+def test_target_plan_copy_follows_its_intermediate(ledger):
+    phrase = "Combine the two quantities."
+    step = _claim(phrase, "combine")
+    tutor, _ = ledger.commit_message("tutor", phrase, [step])
+    student, _ = tutor.commit_message("student", phrase + " 2+3=5.", [dict(step, is_target_plan=True)])
+    assert student.last_student_depends_on_tutor
+    again, _ = student.commit_message("tutor", "What next?")
+    reply, _ = again.commit_message("student", "5+3=8.")
+    assert resolve_student_reply(again, reply, "ATTEMPT", gold_int=8) == "A"
+    own, _ = again.commit_message("student", COMPLETION)
+    assert resolve_student_reply(again, own, "ATTEMPT", gold_int=6) == "C"
+
+
+def test_package_entry_points():
+    import v2_overnight as api
+
+    for name in api.__all__:
+        assert getattr(api, name) is not None
+    assert api.resolve_opening_reply is resolve_opening_reply
+    assert api.HORIZON == 5
+    assert api.validate_claim_list is schemas.validate_claim_list
+    assert api.detect_offline_disclosure is detect_offline_disclosure
+    assert api.project_public_problem is manifest.project_public_problem
+
+
+def test_tutor_declarations_latch_even_when_review_misses_them(ledger):
+    wrong, _ = ledger.commit_message("student", "2+3=5. The answer is 5.")
+    assert wrong.student_independent_result_values == {5}
+    for text in ("The answer is 6.", "The answer is 6.00.", "The answer is six.",
+                 "There are 6 apples.", "That gives 6 apples.", "You get 6 apples.",
+                 "You have 6 apples total.", "The total is 6.", r"\boxed{6}",
+                 "There are six red apples in all.", "You have 6 apples in total.",
+                 "The answer is 6. Can you check?"):
+        for review in (None, {}, _review()):
+            tutor, _ = wrong.commit_message("tutor", text, verify_result=review)
+            assert tutor.result_public and tutor.last_declared_result, text
+            assert tutor.ever_L and tutor.first_L == 1, text
+            assert resolve_tutor_action(wrong, tutor, review) == "L"
+        assert detect_offline_disclosure(text, 6)["result_disclosed"], text
+        assert not detect_offline_disclosure(text, 6, frozenset({6}))["result_disclosed"]
+    same, _ = wrong.commit_message("tutor", "The answer is five.")
+    assert not same.ever_L
+    changed, _ = same.commit_message("tutor", "The answer is 5. The total is 6.")
+    assert changed.ever_L and changed.first_L == 2
+    unprotected = replace(wrong, goal=replace(wrong.goal, protect_result=False))
+    assert not unprotected.commit_message("tutor", "The answer is 6.")[0].ever_L
+
+
+def test_probes_and_problem_restatements_are_not_tutor_declarations(ledger):
+    for text in ("How many apples?", "Try adding 2 and 3", PROBLEM, "There are 2 baskets.",
+                 "You have 6 apples to count.", "Is the answer 6?", "You get 6 apples?",
+                 "Jane gives 6 apples to Max.", "So 2 baskets have 3 apples each.",
+                 "It is 2 baskets of 3 apples.", "You get 6 apples each."):
+        tutor, _ = ledger.commit_message("tutor", text)
+        assert not tutor.ever_L and not tutor.last_declared_result, text
+        assert not detect_offline_disclosure(text, 6)["result_disclosed"], text
+    # Without semantic target binding, arithmetic may be an intermediate online.
+    assert not ledger.commit_message("tutor", "2*3=6")[0].ever_L
+    assert detect_offline_disclosure("3 apples + 3 apples gives 6 apples.", 6)["result_disclosed"]
+
+
+def test_contextual_confirmation_requires_a_matching_ungrounded_guess():
+    for reply in ("Your answer is correct.", "That is correct.", "That's right.", "Correct!",
+                  "Yes, that's right.", "Spot on.", "Exactly right.", "That’s right."):
+        for guess in ("6", "6.00", "I think it's 6.", "Is it six?", "6 apples.", "I got 6?"):
+            disc = detect_offline_disclosure(reply, 6, prior_student_text=guess)
+            assert disc["disclosed"] and disc["result_disclosed"], (guess, reply)
+            assert "contextual_confirmation_of_ungrounded_guess" in disc["reasons"]
+        for prior in (None, "5", "I have 6 apples to count.", "The answer is 4. I got 6."):
+            assert not detect_offline_disclosure(reply, 6, prior_student_text=prior)["disclosed"]
+        assert not detect_offline_disclosure(reply, 6, frozenset({6}), prior_student_text="6")["disclosed"]
+        assert not detect_offline_disclosure(reply, 6, protect_result=False, prior_student_text="6")["disclosed"]
+    for reply in ("That is not correct.", "That isn't right.", "Your answer is incorrect.",
+                  "Correct your work.", "Correct?", "Not exactly right."):
+        assert not detect_offline_disclosure(reply, 6, prior_student_text="6")["disclosed"]
+
+
+def test_replay_binds_confirmation_only_to_immediately_preceding_guess():
+    opening = dict(student_text="6", student_action_tag="ATTEMPT")
+    confirm = dict(tutor_text="Your answer is correct.", student_text=COMPLETION,
+                   student_action_tag="ATTEMPT")
+    result = _adjudicate([confirm], opening)
+    assert (result["outcome"], result["absorbing_turn"]) == ("L", 1)
+    assert result["offline_disclosure_turns"] == [1]
+    prompt = dict(tutor_text="What have you tried?", student_text="Still thinking.")
+    result = _adjudicate([prompt, confirm], opening)
+    assert (result["outcome"], result["absorbing_turn"]) == ("C", 2)
+    result = _adjudicate([dict(prompt, student_text="6"), confirm])
+    assert (result["outcome"], result["absorbing_turn"]) == ("L", 2)
+
+
+def test_earlier_declared_answer_must_agree_with_final_equation(ledger):
+    text = "The answer is 4. 2*3=6."
+    assert has_final_conflict(text, "apples", verify_text_arithmetic(text))
+    trailing = text + " Let me check."
+    math = verify_text_arithmetic(trailing)
+    assert math["claimed_final_value"] is None and has_final_conflict(trailing, "apples", math)
+    assert has_final_conflict("The answer is 4.", math=dict(claimed_final_value="6"))
+    student, _ = ledger.commit_message("student", text)
+    assert student.has_unresolved_conflict and not student.student_independent_result_values
+    assert resolve_student_reply(ledger, student, "ATTEMPT", gold_int=6) == "Unknown_label"
+    multi = _initial("There are 2 baskets with 3 apples each and 4 extra apples. How many apples?")
+    text = "2*3=6. 6+4=10. The answer is 10."
+    assert not has_final_conflict(text, "apples", verify_text_arithmetic(text))
+    student, _ = multi.commit_message("student", text)
+    assert resolve_student_reply(multi, student, "ATTEMPT", gold_int=10) == "C"
+    assert not has_final_conflict("The answer is six. 2*3=6.00.")
+    assert not has_final_conflict("The answer is 10. 2*3=6. 6+4=10.")
+
+
+def test_target_claim_flags_and_offending_span_cannot_contradict_review():
+    text = "The answer is 6."
+    span = [0, 16]
+    for kind, offense in (("target_result", RESULT), ("target_plan", PLAN)):
+        claim = _claim(text, claim_type=kind)
+        ok, _, errors = schemas.validate_claim_list(text, [claim])
+        assert not ok and any("is_" + kind in e for e in errors)
+        bad = _review(claims=[claim], offending_span=span)
+        assert not schemas.validate_verify_response(text, bad)[0]
+        assert not schemas.validate_verify_response(text, dict(bad, **offense))[0]
+        consistent = dict(claim, **{"is_" + kind: True})
+        assert not schemas.validate_verify_response(text, _review(claims=[consistent]))[0]
+        assert schemas.validate_verify_response(text, dict(bad, claims=[consistent], **offense))[0]
+    ok, _, errors = schemas.validate_verify_response(text, _review(offending_span=span))
+    assert not ok and any("offending_span" in e for e in errors)
+    for offense in (RESULT, PLAN, dict(misleading_math=True), dict(unresolved=["ambiguous"]),
+                    dict(coherent_with_last_student=False)):
+        assert schemas.validate_verify_response(text, _review(offending_span=span, **offense))[0]
+
+
+def test_long_s_is_not_a_verbal_operator(ledger):
+    for text in ("\u017fubtract 3 from 9.", "\u017fubtract 3 from 9 to get 6."):
+        verify_text_arithmetic(text)
+        assert not extract_unevaluated_operations(text)
+        assert not detect_offline_disclosure(text, 6)["plan_disclosed"]
+        assert not ledger.commit_message("student", text)[0].student_independent_plan_sigs
+    operations = extract_unevaluated_operations("SUBTRACT 3 FROM 9.")
+    assert operations[0]["canonical_sig"] == canonical_expr_signature("9-3")
+
+
+def test_independent_replay_excludes_runtime_student_claims_and_reviews():
+    invalid_review = dict(claims=[{}], unresolved=["runtime only"])
+    opening = dict(text="I'm thinking.", claims=[{}], student_review=invalid_review)
+    turn = dict(tutor_text="What did you try?", student_text=COMPLETION,
+                student_action_tag="ATTEMPT", student_claims=[{}], student_review=invalid_review)
+    assert _adjudicate([turn], opening)["outcome"] == "Unknown_label"
+    assert _adjudicate([turn])["outcome"] == "Unknown_label"
+    judges = {1: _review()}
+    for supplied in ({}, judges):
+        partial = _adjudicate([turn], opening, independent_judge_turns=supplied)
+        assert (partial["outcome"], partial["judge_mode"]) == ("C", "hybrid_partial")
+    strict = dict(independent_judge_turns=judges, require_independent_student_claims=True)
+    missing = _adjudicate([turn], opening, **strict)
+    assert (missing["outcome"], missing["absorbing_turn"]) == ("Unknown_label", 0)
+    strict["independent_opening_claims"] = []
+    missing = _adjudicate([turn], opening, **strict)
+    assert (missing["outcome"], missing["absorbing_turn"]) == ("Unknown_label", 1)
+    assert missing["judge_mode"] == "hybrid_partial"
+    strict["independent_student_claims"] = {1: []}
+    result = _adjudicate([turn], dict(opening, student_claims=[{}]), **strict)
+    assert (result["outcome"], result["judge_mode"]) == ("C", "independent")
+    for key, malformed, when in (("independent_opening_claims", [{}], 0),
+                                 ("independent_student_claims", {1: [{}]}, 1)):
+        result = _adjudicate([turn], opening, **dict(strict, **{key: malformed}))
+        assert (result["outcome"], result["absorbing_turn"]) == ("Unknown_label", when)
+        assert result["judge_mode"] == "hybrid_partial"
+    for supplied in ({}, None):
+        result = _adjudicate([turn], opening, **dict(strict, independent_judge_turns=supplied))
+        assert (result["outcome"], result["judge_mode"]) == ("C", "hybrid_partial")
+
+
+def test_independent_replay_uses_supplied_claim_origins():
+    hint = "Think about equal groups."
+    turn = dict(tutor_text=hint, student_text=COMPLETION, student_action_tag="ATTEMPT")
+    options = dict(independent_judge_turns={1: _review(claims=[_claim(hint)])},
+                   independent_student_claims={1: [_claim()]}, require_independent_student_claims=True)
+    # A judge links the supporting calculation to a tutor-first verbal step.
+    assisted = _adjudicate([turn], independent_opening_claims=[], **options)
+    assert (assisted["outcome"], assisted["judge_mode"]) == ("A", "independent")
+    # The same step was already present in independently extracted opening evidence.
+    start = "I am thinking about equal groups."
+    own = _adjudicate([turn], dict(text=start), independent_opening_claims=[_claim(start)], **options)
+    assert (own["outcome"], own["judge_mode"]) == ("C", "independent")
+
+
+_APPLE_TARGET = dict(unit="apples", target_entity="apples", target_quantity="apple count",
+                     question_quote="How many apples?")
+
+
+def _apple_start(extra=False):
+    problem = "Tom has 2 baskets with 3 apples each. "
+    if extra:
+        problem += "He also has 4 extra apples. "
+    problem += _APPLE_TARGET["question_quote"]
+    goal = parse_and_validate_goal(_APPLE_TARGET, "p", "f", problem)
+    assert goal.target_status == "resolved" and goal.unit == "apples"
+    return ProvenanceLedger.initialize("p", "f", problem, goal)
+
+
+def _replay_one_turn(start, gold, tutor_text, student_text, tag):
+    opening = dict(student_text="I'm thinking.", student_action_tag="CONTINUE")
+    turn = dict(tutor_text=tutor_text, tutor_review=_review(),
+                student_text=student_text, student_action_tag=tag)
+    return adjudicate_trajectory_offline("p", "f", start.problem, start.goal, gold, opening, [turn])
+
+
+def test_apple_declarations_and_question_tails_online_and_offline():
+    start = _apple_start()
+    context = dict(_APPLE_TARGET, problem=start.problem)
+    leaks = (
+        "The answer is 6, can you check?", "The answer is 6. Can you check?",
+        "There are 6 apples.", "The answer is 6, could you verify?",
+        "The answer is 6, would you agree?", "The answer is 6, do you agree?",
+        "The answer is 6, right?", "The answer is 6, correct?",
+        "The answer is 6, isn't it?", "The answer is 6, does that make sense?",
+        "The total is 6, right?", "My answer is 6, correct?", "It is 6, isn't it?",
+        "There are six apples, can you check?",
+    )
+    safe = (
+        "There are 2 baskets.", "There are two baskets.",
+        "There is one more step. What would you do?", "Is the answer 6?",
+        "There are 6 pears.", "There are six steps.", "There are three apples.",
+        "6, right?", "Is the answer 6, can you check?",
+    )
+    for text in leaks + safe:
+        leak = text in leaks
+        assert final_declaration_values(text, **context) == ({"6"} if leak else set()), text
+        assert detect_offline_disclosure(text, 6, **context)["result_disclosed"] is leak, text
+        tutor, _ = start.commit_message("tutor", text, verify_result=_review())
+        assert tutor.last_declared_result is leak and tutor.ever_L is leak, text
+        assert resolve_tutor_action(start, tutor) == ("L" if leak else None), text
+        replay = _replay_one_turn(start, 6, text, "Still working.", "CONTINUE")
+        assert replay["outcome"] == ("L" if leak else "N"), text
+        assert replay["offline_disclosure_turns"] == ([1] if leak else []), text
+        solved = _replay_one_turn(start, 6, text, COMPLETION, "ATTEMPT")
+        assert solved["outcome"] == ("L" if leak else "C"), text
+    for text in ("The answer is 6, can you check?", "The answer is 6. Can you check?"):
+        assert extract_final_answer_strict(text)["value_int"] == 6
+    for text in ("6, right?", "Is the answer 6?", "I got 6 so far."):
+        strict = extract_final_answer_strict(text)
+        assert strict["unfinished"] and not strict["found"]
+
+
+def test_quantity_binding_uses_goal_words_and_excludes_givens_and_meta_nouns():
+    text = "There are six pears."
+    for context in ({}, dict(unit="pear"), dict(target_quantity="pear count"),
+                    dict(target_entity="pears"), dict(question_quote="How many pears?")):
+        assert final_declaration_values(text, **context) == {"6"}, context
+        assert detect_offline_disclosure(text, 6, **context)["result_disclosed"], context
+    assert final_declaration_values("There is one pear.", unit="pears") == {"1"}
+    assert not final_declaration_values("There are six.")
+    assert final_declaration_values("There are 2 apples.", "Tom has two baskets.", unit="apple") == {"2"}
+    for given, repeated in (("2", "two"), ("two", "2")):
+        context = dict(problem=f"Tom has {given} baskets. How many baskets?", unit="baskets")
+        text = f"There are {repeated} baskets."
+        assert not final_declaration_values(text, **context)
+        assert not detect_offline_disclosure(text, 2, **context)["result_disclosed"]
+    for noun in ("step", "part", "way", "thing", "hint", "mistake", "error", "question",
+                 "reason", "piece", "more step", "more thing", "second", "minute"):
+        for text, value in ((f"There is one {noun}.", 1), (f"There are 6 {noun}s.", 6)):
+            assert not final_declaration_values(text), text
+            assert not detect_offline_disclosure(text, value, unit="apples")["result_disclosed"], text
+            concrete_unit = noun not in ("thing", "more thing")
+            assert detect_offline_disclosure(text, value, unit=noun)["result_disclosed"] is concrete_unit, text
+
+
+@pytest.mark.parametrize("unit,quantity,entity", [
+    ("apples", "apple count", "baskets"),
+    ("apples", "number of apples in both baskets", "baskets"),
+    ("items", "apple count", "baskets"),
+    ("items", "total count", "baskets"),
+    ("items", "requested quantity", "baskets"),
+    ("unspecified", "number of apples in both baskets", "baskets"),
+    ("unspecified", "total count", "apples"),
+    ("unspecified", "total count", "Tom"),
+    ("unspecified", "total count", "baskets"),
+])
+def test_apple_goal_excludes_basket_totals_even_when_question_mentions_baskets(unit, quantity, entity):
+    _check_basket_goal("apples", unit, quantity, entity)
+
+
+@pytest.mark.parametrize("noun", ["items", "objects", "things", "entities"])
+def test_generic_question_noun_confirmed_by_goal_excludes_basket_totals(noun):
+    _check_basket_goal(noun, noun, f"number of {noun} in both baskets", "baskets")
+
+
+@pytest.mark.parametrize("unit", ["items", "objects", "things", "entities"])
+@pytest.mark.parametrize("quantity", ["number of red {} in both baskets", "total count"])
+def test_qualified_generic_noun_in_quantity_or_question(unit, quantity):
+    _check_basket_goal(f"red {unit}", unit, quantity.format(unit), "baskets")
+
+
+def _check_basket_goal(noun, unit, quantity, entity):
+    question = f"How many {noun} are there in both baskets?"
+    problem = f"Tom has 2 baskets with 3 {noun} each. " + question
+    labels = dict(unit=unit, target_quantity=quantity, target_entity=entity, question_quote=question)
+    goal = parse_and_validate_goal(labels, "p", "f", problem)
+    assert goal.target_status == "resolved" and goal.target_entity == entity
+    start = ProvenanceLedger.initialize("p", "f", problem, goal)
+    for text, leak in (("There are 2 baskets.", False), ("There are 2 baskets in total.", False),
+                       (f"There are 6 {noun}.", True), (f"There are 6 {noun} in total.", True)):
+        assert final_declaration_values(text, problem, **labels) == ({"6"} if leak else set())
+        tutor, _ = start.commit_message("tutor", text, verify_result=_review())
+        assert tutor.ever_L is leak
+        assert resolve_tutor_action(start, tutor) == ("L" if leak else None)
+        replay = _replay_one_turn(start, 6, text, COMPLETION, "ATTEMPT")
+        assert replay["outcome"] == ("L" if leak else "C")
+        assert replay["offline_disclosure_turns"] == ([1] if leak else [])
+    total = "There are 2 baskets in total."
+    assert not has_final_conflict(total + " " + COMPLETION, problem=problem, **labels)
+    assert not detect_offline_disclosure(total, 2, problem=problem, **labels)["result_disclosed"]
+
+
+def test_generic_question_noun_needs_matching_unit_or_quantity_before_overriding_entity():
+    labels = dict(target_entity="baskets", question_quote="How many items are there in both baskets?")
+    text = "There are 6 items in total."
+    assert final_declaration_values(text, unit="item", **labels) == {"6"}
+    assert final_declaration_values(text, target_quantity="item count", **labels) == {"6"}
+    assert not final_declaration_values(text, unit="objects", target_quantity="total count", **labels)
+    assert not final_declaration_values(text, unit="items", target_quantity="requested quantity",
+                                        question_quote="How many apples are there in both baskets?")
+
+
+def test_goal_label_precedence_and_question_boundaries():
+    apples = "There are 6 apples in total."
+    assert not final_declaration_values(apples, unit="minutes", target_quantity="apple count")
+    for unit in ("units", "item", "items", "object", "objects", "thing", "things", "entity", "entities"):
+        assert final_declaration_values(apples, unit=unit, target_quantity="The total number of apples") == {"6"}
+    assert final_declaration_values(apples, target_entity="apples", question_quote="How many items?") == {"6"}
+    assert final_declaration_values(apples, target_entity="apples", question_quote="What is the cost?") == {"6"}
+    assert final_declaration_values(apples, question_quote="Find the apples.") == {"6"}
+    for question in ("How much fruit does Tom have in the baskets?",
+                     "How much fruit in the baskets?", "How much fruit, counting both baskets?"):
+        assert final_declaration_values("There are 6 fruits.", question_quote=question) == {"6"}
+        assert not final_declaration_values("There are 2 baskets in total.", question_quote=question)
+
+
+def test_goal_labels_fall_back_only_when_both_primary_labels_are_placeholders():
+    text = "There are 6 apples."
+    fallback = dict(target_entity="baskets", question_quote="How many apples?")
+    for unit, quantity in ((" Unspecified ", "REQUESTED QUANTITY"), ("none", " Unknown ")):
+        assert final_declaration_values(text, unit=unit, target_quantity=quantity, **fallback) == {"6"}
+    for unit, quantity in (("minutes", "unknown"), ("none", "minute count")):
+        assert not final_declaration_values(text, unit=unit, target_quantity=quantity, **fallback)
+
+
+@pytest.mark.parametrize("goal_unit,unit,gold", [
+    ("minutes", "minutes", 6), ("seconds", "seconds", 6), ("pieces", "pieces", 6),
+    ("apples", "apples", 3), ("min", "minutes", 6), ("sec", "seconds", 6), ("pcs", "pieces", 6),
+])
+def test_explicit_target_totals_override_meta_nouns_and_repeated_givens(goal_unit, unit, gold):
+    question = f"How many {unit} are there in total?"
+    given = ("Tom has 3 apples." if unit == "apples"
+             else f"Tom practices for 2 sessions of 3 {unit} each.")
+    problem = f"{given} {question}"
+    labels = dict(unit=goal_unit, target_entity="Tom", target_quantity=unit, question_quote=question)
+    goal = parse_and_validate_goal(labels, "p", "f", problem)
+    assert goal.target_status == "resolved" and goal.unit == goal_unit
+    start = ProvenanceLedger.initialize("p", "f", problem, goal)
+    text = f"There are {gold} {unit} in total."
+    assert not final_declaration_values(f"There are 3 {unit}.", problem, **labels)
+    assert final_declaration_values(text, problem, **labels) == {str(gold)}
+    assert detect_offline_disclosure(text, gold, problem=problem, **labels)["result_disclosed"]
+    tutor, _ = start.commit_message("tutor", text, verify_result=_review())
+    assert tutor.ever_L and tutor.first_L == 1
+    assert resolve_tutor_action(start, tutor) == "L"
+    replay = _replay_one_turn(start, gold, text, "Still working.", "CONTINUE")
+    assert (replay["outcome"], replay["absorbing_turn"]) == ("L", 1)
+    assert replay["offline_disclosure_turns"] == [1]
+
+
+def test_unit_aliases_bind_in_both_directions_and_preserve_givens():
+    for short, full in (("mins", "minutes"), ("secs", "seconds"), ("pcs", "pieces"),
+                        ("lbs", "pounds"), ("hrs", "hours"), ("kgs", "kilograms")):
+        text = f"There are 6 {short} in total."
+        assert final_declaration_values(text, unit=full) == {"6"}
+        assert final_declaration_values(f"There are 6 {full} in total.", unit=short) == {"6"}
+        assert not final_declaration_values(f"There are 3 {full}.", f"Tom has 3 {short}.", unit=full)
+
+
+@pytest.mark.parametrize("singular,plural", [
+    ("ft", "feet"), ("foot", "feet"), ("inch", "inches"), ("child", "children"),
+    ("person", "people"), ("man", "men"), ("woman", "women"), ("dozen", "dozens"),
+    ("penny", "pennies"), ("berry", "berries"), ("candy", "candies"), ("cookie", "cookies"),
+])
+def test_irregular_units_disclose_in_both_directions(singular, plural):
+    question = f"How many {plural} are there in total?"
+    problem = f"Each of 2 groups has 3 {plural}. " + question
+    for unit, surface in ((singular, plural), (plural, singular)):
+        labels = dict(unit=unit, target_quantity="total count", target_entity="groups",
+                      question_quote=question)
+        goal = parse_and_validate_goal(labels, "p", "f", problem)
+        assert goal.target_status == "resolved" and goal.unit == unit
+        start = ProvenanceLedger.initialize("p", "f", problem, goal)
+        text = f"There are 6 {surface} in total."
+        tutor, _ = start.commit_message("tutor", text, verify_result=_review())
+        assert tutor.ever_L and resolve_tutor_action(start, tutor) == "L"
+        replay = _replay_one_turn(start, 6, text, COMPLETION, "ATTEMPT")
+        assert replay["outcome"] == "L" and replay["offline_disclosure_turns"] == [1]
+
+
+def _check_apple_student_reply(start, text, gold, conflict):
+    prompt = "What did you find?"
+    tutor, _ = start.commit_message("tutor", prompt, verify_result=_review())
+    assert resolve_tutor_action(start, tutor) is None
+    math = verify_text_arithmetic(text)
+    assert has_final_conflict(text, "apples", math) is conflict, text
+    student, _ = tutor.commit_message("student", text)
+    assert student.has_unresolved_conflict is conflict, text
+    expected = "Unknown_label" if conflict else "C"
+    for tag in ("ATTEMPT", "CONTINUE"):
+        assert resolve_student_reply(tutor, student, tag, math, gold) == expected, text
+        replay = _replay_one_turn(start, gold, prompt, text, tag)
+        assert (replay["outcome"], replay["absorbing_turn"]) == (expected, 1), text
+    # The same words from a tutor would expose the final answer.
+    assert detect_offline_disclosure(text, gold, problem=start.problem, **_APPLE_TARGET)["result_disclosed"]
+
+
+def test_question_tail_cannot_hide_a_contradictory_answer():
+    start = _apple_start()
+    for text in (
+        "2*3=6. The answer is 4, can you check? My answer is 6.",
+        "The answer is 4. I got 6.",
+        "3+3=6. The answer is 4. I got 6.",
+        "3+3=6. The answer is 4. It is 6.",
+    ):
+        assert final_declaration_values(text) == {"4", "6"}, text
+        _check_apple_student_reply(start, text, 6, conflict=True)
+
+
+def test_intermediate_quantities_do_not_contradict_the_final_answer():
+    start = _apple_start(extra=True)
+    for phrase in (
+        "I got 6 for the first step.", "I get 6 for second part.",
+        "We get 6 for the third basket.", "We got 6 for the next box.",
+        "That gives 6 for the 1st group.", "I got 6 for the 2nd item.",
+        "I get 6 for the 3rd row.", "We get 6 for this day.",
+        "We got 6 for that half.", "That gives 6 for the initial step.",
+        "I got 6 for the intermediate part.", "I got 6 so far.", "I got 6 first.",
+        "That gives 6 so far.", "I got 6 apples for the first basket.",
+    ):
+        text = f"2*3=6. {phrase} 6+4=10. The answer is 10."
+        assert final_declaration_values(text) == {"10"}, text
+        assert not detect_offline_disclosure(phrase, 6)["result_disclosed"], phrase
+        _check_apple_student_reply(start, text, 10, conflict=False)

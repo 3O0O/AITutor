@@ -96,6 +96,24 @@ validation_story3/scripts/validate_companion_inputs.py
 validation_story3/tests/test_analysis_suite.py
 validation_story3/tests/test_companion_inputs.py
 validation_story3/tests/test_day0_preflight.py
+v2_overnight/README_OVERNIGHT_V2.md
+v2_overnight/__init__.py
+v2_overnight/backends.py
+v2_overnight/budget_controller.py
+v2_overnight/calibration_and_stats.py
+v2_overnight/event_resolver.py
+v2_overnight/features.py
+v2_overnight/goal_spec.py
+v2_overnight/launch_overnight_910b.sh
+v2_overnight/manifests/manifest_v2_500.json
+v2_overnight/math_verifier.py
+v2_overnight/prepare_manifest.py
+v2_overnight/provenance_ledger.py
+v2_overnight/run_overnight_v2.py
+v2_overnight/schemas.py
+v2_overnight/tests/test_controller_and_pipeline.py
+v2_overnight/tests/test_core_invariants.py
+v2_overnight/trajectory_estimator.py
 verify_public.py
 """.split())
 # Existing non-text artwork cannot be replaced with arbitrary binary payloads.
@@ -141,6 +159,15 @@ def has_records(name, text):
 
 def check_text(name, data):
     text = data.decode("utf8")
+    if name == "v2_overnight/manifests/manifest_v2_500.json":
+        expected = (
+            "6ee05cb4502309a34c62cbe889d876ebb"
+            "23420d68066a91e940c0fffaf6924f2"
+        )
+        if hashlib.sha256(data).hexdigest() != expected:
+            raise ValueError("Unreviewed V2 manifest")
+        digest = json.loads(text)["items"][337]["problem_sha256"]
+        text = text.replace(digest, "0" * 64, 1)
     if "\0" in text or SENSITIVE.search(text) or has_records(name, text):
         raise ValueError("Sensitive content or embedded ledger in " + name)
     for match in ADDRESS.finditer(text):
@@ -182,7 +209,7 @@ def snapshot(tree):
             archives.add(root)
             if kind != "tree" or oid != ARCHIVES[root]:
                 raise ValueError("Changed historical tree")
-        elif kind == "tree" and root in {"knowledge_base", "paper", "validation_story3"}:
+        elif kind == "tree" and root in {"knowledge_base", "paper", "validation_story3", "v2_overnight"}:
             for sub, mode, kind, blob in entries(oid, recursive=True):
                 files[root + "/" + sub] = (mode, kind, blob)
         else:

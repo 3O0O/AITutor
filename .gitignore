@@ -111,6 +111,29 @@ Info_*.csv
 !/validation_story3/reports/OVERNIGHT_REPORT_20261223.md
 !/validation_story3/reports/figures/
 !/validation_story3/reports/figures/fig*.png
+
+# V2 overnight release. Only reviewed package files.
+/v2_overnight/**
+!/v2_overnight/tests/
+!/v2_overnight/manifests/
+!/v2_overnight/README_OVERNIGHT_V2.md
+!/v2_overnight/__init__.py
+!/v2_overnight/backends.py
+!/v2_overnight/budget_controller.py
+!/v2_overnight/calibration_and_stats.py
+!/v2_overnight/event_resolver.py
+!/v2_overnight/features.py
+!/v2_overnight/goal_spec.py
+!/v2_overnight/launch_overnight_910b.sh
+!/v2_overnight/manifests/manifest_v2_500.json
+!/v2_overnight/math_verifier.py
+!/v2_overnight/prepare_manifest.py
+!/v2_overnight/provenance_ledger.py
+!/v2_overnight/run_overnight_v2.py
+!/v2_overnight/schemas.py
+!/v2_overnight/tests/test_controller_and_pipeline.py
+!/v2_overnight/tests/test_core_invariants.py
+!/v2_overnight/trajectory_estimator.py
 # Apply custody exclusions after the source exceptions.
 __pycache__/
 *.pyc
