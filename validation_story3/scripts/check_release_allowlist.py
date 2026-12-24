@@ -96,6 +96,7 @@ validation_story3/scripts/validate_companion_inputs.py
 validation_story3/tests/test_analysis_suite.py
 validation_story3/tests/test_companion_inputs.py
 validation_story3/tests/test_day0_preflight.py
+v2_overnight/PROJECT_OVERVIEW_AND_MONITORING_GUIDE.md
 v2_overnight/README_OVERNIGHT_V2.md
 v2_overnight/__init__.py
 v2_overnight/backends.py

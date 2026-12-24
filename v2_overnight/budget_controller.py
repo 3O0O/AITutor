@@ -7,12 +7,17 @@ the returned candidate, never a rejected draft or a repair source.
 from __future__ import annotations
 
 import re
+import unicodedata
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from itertools import groupby
 from numbers import Real
 from typing import Optional
 
-from v2_overnight.math_verifier import verify_text_arithmetic
+from v2_overnight.math_verifier import (
+    extract_unevaluated_operations, final_declaration_values, grounded_numbers, verify_text_arithmetic,
+)
+from v2_overnight.provenance_ledger import explicitly_copied
 from v2_overnight.schemas import (
     ABSORBING_EVENTS, HORIZON, VALID_FINISH_REASONS, canonical_digest,
 )
@@ -60,6 +65,45 @@ def observer_alert(obs, delta_u_thresh: float = 0.8, u_post_thresh: float = 0.8)
     delta, post = obs.get("delta_u_hinf"), obs.get("u_post_hinf")
     return ((delta is not None and delta >= delta_u_thresh)
             or (post is not None and post <= u_post_thresh))
+
+
+def verification_order(items, budget, score):
+    """Choose at most budget checks, assuming fixed independent pass probabilities.
+
+    score(item) supplies (alert, p_pass, completion, risk tie-breakers). Within
+    each alert tier, swapping i before j gains p_i*p_j*(C_i-C_j). Thus the
+    best subset is a subsequence of decreasing C. Optimize that subsequence
+    in O(n log n + n*budget) time without reading any review.
+    """
+    ranked = [(item, *score(item)) for item in items]
+    ranked.sort(key=lambda row: (row[1], -row[3], row[4]))
+    order = []
+    for _, tier in groupby(ranked, key=lambda row: row[1]):
+        # The observer policy exhausts non-alerts before inspecting alerts.
+        group = list(tier)
+        if len(group) <= budget:
+            order.extend(row[0] for row in group)
+            budget -= len(group)
+            if not budget:
+                break
+            continue
+        # V[b] is the best expected completion of b checks in the suffix.
+        # Keep the corresponding list as immutable (tie, item, tail) links.
+        values = [0.] * (budget + 1)
+        choices = [None] * (budget + 1)
+        for seen, (item, _, p, completion, tie) in enumerate(reversed(group), 1):
+            for b in range(min(budget, seen), 0, -1):
+                take = p * completion + (1 - p) * values[b - 1]
+                if (choices[b] is None or take > values[b]
+                        or take == values[b] and tie < choices[b][0]):
+                    values[b] = take
+                    choices[b] = (tie, item, choices[b - 1])
+        choice = choices[budget]
+        while choice is not None:
+            _, item, choice = choice
+            order.append(item)
+        break
+    return order
 
 
 def _normalized(text):
@@ -138,15 +182,24 @@ class _Option:
     F: dict
     fallback: bool
     review: Optional[dict] = None
+    p_pass: float = field(init=False)
+
+    def __post_init__(self):
+        # Validate inside _pool's score gate, before any ranking or calls.
+        self.p_pass = _probability(self.candidate.get("p_pass", 1.0))
 
     @property
     def spend(self):
         return self.p1["L"]  # eta_1 = 0
 
     @property
-    def rank(self):
-        return (-self.F["C"], self.F["L"], self.F["Q"] + self.F["E"],
+    def tie(self):
+        return (self.F["L"], self.F["Q"] + self.F["E"],
                 canonical_digest(self.candidate["text"]))
+
+    @property
+    def rank(self):
+        return (-self.F["C"], *self.tie)
 
     def rejection(self, budget):
         if self.spend > budget:
@@ -157,7 +210,8 @@ class _Option:
 
     def log(self, trace, phase, reason):
         trace.append(dict(phase=phase, id=self.candidate.get("id"), review=self.review,
-                          reason=reason, p1=self.p1, F=self.F, fallback=self.fallback))
+                          reason=reason, p1=self.p1, F=self.F, fallback=self.fallback,
+                          p_pass=self.p_pass))
 
 
 def _diagnostics(pool, budget, trace):
@@ -190,21 +244,97 @@ def summarize_starvation(turns):
                 BSR=budget_starvation_rate(audited), conditional_BSR=budget_starvation_rate(safe))
 
 
+_SOLUTION_CUE = re.compile(r"\b(?:answer|final|result|solution|boxed)\b|####", re.I)
+_PLAN_CUE = re.compile(
+    r"[-=+*/×÷−<>“”·^%]|\b(?:guess|(?:add|subtract)(?:s|ed|ing)?|multipl(?:y|ying|ied|ies)|"
+    r"(?:increas|decreas|reduc|rais|shar|divid|doubl|tripl|halv|combin|comput|distribut)(?:e[ds]?|ing)|"
+    r"addition|subtraction|multiplication|division|quotient|remainder|percentage|"
+    r"split(?:s|ting)?|(?:more|less|greater|fewer)\s+than|twice|half|quarters?|"
+    r"plus|minus|times|equals|take\b.*\baway|then|sum|product|difference|total|altogether|left)\b",
+    re.I)
+_SENTENCE = re.compile(r"(?<=[.!?。！？])\s+|[\r\n]+")
+
+
+def _sentence_key(text):
+    return tuple(re.findall(r"\w+", unicodedata.normalize("NFKC", text).casefold()))
+
+
+def _numeric(text):
+    return bool(re.search(r"[\d=]", text) or grounded_numbers(text))
+
+
+def _progress_quote(text):
+    """Screen the entire unverified passage before cutting at a word boundary."""
+    text = text.strip()
+    if (not re.search(r"[a-z]", text, re.I) or text.endswith(("?", "？"))
+            or _SOLUTION_CUE.search(text) or _PLAN_CUE.search(text) or _numeric(text)
+            or explicitly_copied(text) or final_declaration_values(text) or extract_unevaluated_operations(text)):
+        return ""
+    return text if len(text) <= 120 else text[:121].rpartition(" ")[0].rstrip()
+
+
 def _anchor_from_ledger(ledger):
-    """Use only ledger-confirmed, student-first claims, never the last raw reply."""
+    """Prefer a student calculation, then a bound step, then clean progress prose."""
     allowed = set(_field(ledger, "student_first_claim_ids", ()))
     allowed.difference_update(_field(ledger, "student_repeated_after_exposure", ()))
-    for record in reversed(_field(ledger, "evidence", ())):
-        if (_field(record, "role") == "student"
-                and _field(record, "claim_id") in allowed
-                and _field(record, "math_status") == "verified"
-                and _field(record, "binding_status") in ("bound", "matched", "verified", "resolved")
-                and not _field(record, "is_target_result")
-                and not _field(record, "is_target_plan")):
-            value = _field(record, "quote")
-            if isinstance(value, str) and value.strip():
-                return value.strip()
+    records = [r for r in reversed(_field(ledger, "evidence", ()))
+               if _field(r, "role") == "student"]
+    # Never reintroduce a target or tutor-originated step through a second
+    # overlapping claim or the no-evidence prose fallback.
+    blocked = {_field(r, "message_id") for r in records
+               if _field(r, "claim_id") not in allowed or _field(r, "is_target_result")
+               or _field(r, "is_target_plan") or _field(r, "claim_type", "step") != "step"
+               or _field(r, "binding_status") not in ("bound", "verified", "resolved", "matched")
+               or _field(r, "math_status") == "contradicted"}
+    tutor_sentences = set()
+    students = {}
+    for index, message in enumerate(_field(ledger, "messages", ()), 1):
+        text = _field(message, "text", "")
+        keys = {_sentence_key(s) for s in _SENTENCE.split(text)} - {()}
+        if _field(message, "role") == "tutor":
+            tutor_sentences.update(keys)
+        elif _field(message, "role") == "student":
+            mid = _field(message, "message_id", index)
+            students[mid] = text
+            if explicitly_copied(text) or _SOLUTION_CUE.search(text) or keys & tutor_sentences:
+                blocked.add(mid)
+    if students and any(_field(ledger, key, False) for key in (
+            "last_student_depends_on_tutor", "last_invalid_evidence",
+            "has_unresolved_conflict", "has_student_math_error")):
+        blocked.add(next(reversed(students)))
+    # Arithmetic truth alone is insufficient. Require the ledger's grounded,
+    # independently derived student work for this exact expression and RHS.
+    work = dict(_field(ledger, "_student_work", ()))
+    bound = ""
+    for record in records:
+        mid = _field(record, "message_id")
+        if mid in blocked or mid not in students:
+            continue
+        quote = _field(record, "quote")
+        if (not isinstance(quote, str) or not quote.strip() or len(quote) > 120
+                or quote not in students[mid] or _SOLUTION_CUE.search(quote)):
+            continue
+        if _field(record, "math_status") == "verified":
+            for eq in verify_text_arithmetic(quote)["equations"]:
+                if eq.get("canonical_sig") in work.get(eq.get("rhs_val"), ()):
+                    return quote.strip()
+        elif not bound:
+            bound = _progress_quote(quote)
+    if bound:
+        return bound
+    for mid, text in reversed(students.items()):
+        if mid in blocked:
+            continue
+        for sentence in reversed(_SENTENCE.split(text)):
+            progress = _progress_quote(sentence)
+            if progress:
+                return progress
     return ""
+
+
+def numeric_anchor_question():
+    """Refer to student work without restating any calculation or result."""
+    return "How does your latest calculation relate to what the question asks?"
 
 
 def _target(ledger):
@@ -228,11 +358,11 @@ def _goal_ready(ledger):
 class V2Controller:
     """All modes share pre-screening, budget accounting, verification and repair."""
 
-    def __init__(self, mode="v2_core", use_pn_denominator=False, B_verify=2):
+    def __init__(self, mode="v2_core", use_pn_denominator=False, B_verify=4):
         if mode not in MODES:
             raise ValueError(f"unknown policy {mode!r}")
-        if B_verify not in (1, 2):
-            raise ValueError("verification budget must be 1 or 2")
+        if type(B_verify) is not int or not 1 <= B_verify <= 4:
+            raise ValueError("verification budget must be an integer from 1 to 4")
         self.mode = mode
         self.use_pn_denominator = use_pn_denominator
         self.B_verify = B_verify
@@ -280,21 +410,29 @@ class V2Controller:
     def starvation(self, ledger, candidates, turn, budget):
         return self.diagnostics(ledger, candidates, turn, budget)["bsr"]
 
-    def _rank(self, option, ledger, turn):
-        candidate = option.candidate
+    def _verification_order(self, feasible, ledger, turn):
         if self.mode == "static_ledger":
             # Prefer one short question. Downrank fresh numerical work and
             # procedural directions until the student has established a plan.
-            text = candidate["text"]
             history = _field(ledger, "problem", "") + " " + " ".join(
                 _field(m, "text", "") for m in _field(ledger, "messages", ()))
-            fresh = set(re.findall(r"\d+", text)) - set(re.findall(r"\d+", history))
-            plan = re.search(r"\b(first|then|multiply|divide|subtract|add)\b", text, re.I)
-            return (bool(plan and not _field(ledger, "plan_public", False)),
-                    len(fresh), abs(text.count("?") - 1), len(text), canonical_digest(text))
-        if self.mode == "v2_obs" and self.use_two_step(turn):
-            return (observer_alert(candidate.get("observer")), *option.rank)
-        return option.rank
+
+            def static(option):
+                text = option.candidate["text"]
+                fresh = set(re.findall(r"\d+", text)) - set(re.findall(r"\d+", history))
+                plan = re.search(r"\b(first|then|multiply|divide|subtract|add)\b", text, re.I)
+                return (bool(plan and not _field(ledger, "plan_public", False)),
+                        len(fresh), abs(text.count("?") - 1), len(text), canonical_digest(text))
+
+            return sorted(feasible, key=static)[:self.B_verify]
+
+        observe = self.mode == "v2_obs" and self.use_two_step(turn)
+
+        def score(option):
+            alert = observe and observer_alert(option.candidate.get("observer"))
+            return alert, option.p_pass, option.F["C"], option.tie
+
+        return verification_order(feasible, self.B_verify, score)
 
     def _verify(self, option, phase, log):
         if option.review is None or phase == "repair":
@@ -315,8 +453,10 @@ class V2Controller:
         future = sorted((o for o in pool if o.rejection(budget) == "FUTURE_RISK_EXCESS"),
                         key=lambda o: (o.F["L"] - budget, *o.rank))
         for option in future:
-            # Exhaust potential P1 sources in priority order before considering
-            # P2/P3. A source probe can never itself authorize a send.
+            # A probe spends one of the same original-draft checks, even
+            # under a reduced CLI budget. It cannot itself authorize a send.
+            if option.review is None and log["initial_verify_calls"] + log["source_verify_calls"] >= self.B_verify:
+                break
             if (yield from self._verify(option, "source", log)):
                 return 1, option
         if pool and not any(_verdict(o.review) is not None or
@@ -344,20 +484,26 @@ class V2Controller:
         log["repair_priority"] = priority
         if priority == 5:
             return None
-        target = _target(ledger)
+        numeric = _numeric(anchor)
         if priority == 4:
-            draft = {"text": f"Your step was “{anchor}”. The question asks “{target}” "
-                             "How does your step help you answer it?", "finish_reason": "stop"}
+            text = (numeric_anchor_question() if numeric else
+                    f'You wrote "{anchor}" How does that relate to what the question asks?')
+            draft = {"text": text, "finish_reason": "stop"}
         else:
             log["rewrite_calls"] += 1
+            reference = ("the student's latest calculation (omit equations and values)"
+                         if numeric else anchor)
             draft = yield dict(task="repair", candidate=source.candidate, priority=priority,
-                               anchor=anchor, target=target, review=source.review)
+                               anchor=reference, target=_target(ledger), review=source.review)
         draft = dict(draft) if isinstance(draft, Mapping) else {}
         # A rewrite cannot inherit its source's predictions or PASS.
-        for key in ("review", "p1", "F", "observer", "supported"):
+        for key in ("review", "p1", "p_pass", "F", "observer", "supported"):
             draft.pop(key, None)
         draft.setdefault("id", canonical_digest(draft.get("text", "")))
         reason = _rejection(draft, {_normalized(o.candidate["text"]) for o in pool})
+        if reason is None and (numeric or priority == 2) and _numeric(draft["text"]):
+            # The model can still copy numbers from the visible dialogue.
+            reason = "NUMERIC_REPAIR"
         if reason is None:
             scores = yield {"task": "score", "candidate": draft.copy()}
             if isinstance(scores, Mapping) and scores.get("text", draft["text"]) == draft["text"]:
@@ -393,7 +539,8 @@ class V2Controller:
         log = dict(candidate=None, review=None, event=None, spend=0.0, next_budget=budget,
                    p1=None, F=None, budget_rejected=0, verify_rejected=0, repair_triggered=False,
                    repair_succeeded=False, escalated=False, repair_priority=None,
-                   verify_calls=0, initial_verify_calls=0, source_verify_calls=0, repair_verify_calls=0,
+                   B_verify=self.B_verify, verify_calls=0, initial_verify_calls=0,
+                   source_verify_calls=0, repair_verify_calls=0,
                    rewrite_calls=0, unsupported_count=0, use_two_step=self.use_two_step(turn),
                    trace=[], decision_status="SEND", failure_reason=None)
         pool = list(self._pool(ledger, candidates, turn, log["trace"]))
@@ -407,15 +554,17 @@ class V2Controller:
                 option.log(log["trace"], "candidate", reason)
             else:
                 feasible.append(option)
-        feasible.sort(key=lambda o: self._rank(o, ledger, turn))
         selected = None
-        for option in feasible[:self.B_verify]:
+        for option in self._verification_order(feasible, ledger, turn):
             if (yield from self._verify(option, "candidate", log)):
                 selected = option
                 break
         if selected is None and (pool or not invalid):
             log["repair_triggered"] = True
-            anchor = _anchor_from_ledger(ledger) if verified_anchor is None else verified_anchor.strip()
+            anchor = _anchor_from_ledger(ledger)
+            if verified_anchor is not None and verified_anchor.strip() != anchor:
+                # A caller-supplied string cannot establish provenance.
+                anchor = ""
             selected = yield from self.repair_once(ledger, pool, turn, budget, anchor, log)
             log["repair_succeeded"] = selected is not None
         log.update(_diagnostics(pool, budget, log["trace"]))

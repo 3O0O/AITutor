@@ -14,6 +14,7 @@ import time
 import unicodedata
 from collections import Counter, defaultdict
 from pathlib import Path
+from typing import NamedTuple
 
 ROOT = Path(__file__).resolve().parent
 if __package__ in ("", None):
@@ -23,21 +24,21 @@ import numpy as np
 
 from v2_overnight.backends import GenerationBackend, JsonlCache, ObserverBackend, ObserverUnavailable
 from v2_overnight.budget_controller import (
-    V2Controller, hard_screen, project_candidates, summarize_starvation, updated_budget,
+    V2Controller, hard_screen, numeric_anchor_question, project_candidates, summarize_starvation, updated_budget,
 )
 from v2_overnight.calibration_and_stats import (
     evaluate_frozen_bank_routers, family_bootstrap_paired_diff,
-    evaluate_ltt_calibration, multiclass_brier, observer_verdict,
+    evaluate_ltt_calibration, multiclass_brier, observer_verdict, service_metrics,
 )
 from v2_overnight.event_resolver import (
     resolve_opening_reply, resolve_student_reply, resolve_tutor_action, adjudicate_trajectory_offline,
 )
 from v2_overnight.features import (
-    CheapFeatureVectorizer, action_shuffle_control, extract_cheap_features, within_prefix_variance,
+    FEATURE_SCHEMA_VERSION, CheapFeatureVectorizer, action_shuffle_control, extract_cheap_features, within_prefix_variance,
 )
 from v2_overnight.goal_spec import build_goal_prompt, parse_and_validate_goal, render_goal_for_tutor
 from v2_overnight.math_verifier import (
-    extract_final_answer_strict, verify_text_arithmetic,
+    assess_final_submission, extract_final_answer_strict, verify_text_arithmetic,
 )
 from v2_overnight.prepare_manifest import load_manifest, load_split_problems, project_public_problem
 from v2_overnight.provenance_ledger import ProvenanceLedger
@@ -48,7 +49,7 @@ from v2_overnight.schemas import (
 )
 from v2_overnight.trajectory_estimator import (
     ContinuationHead, EmpiricalConstantHead, ImmediateHead, PreGateRiskHead, RecastJointHead,
-    compose_competing_risks,
+    compose_competing_risks, debit_metadata, sent_predictions,
 )
 
 
@@ -256,8 +257,9 @@ def review_draft(ledger, candidate, turn, response):
 class Scheduler:
     """Suspend per-family coroutines at model boundaries, not whole trajectories."""
 
-    def __init__(self, gen, observer):
+    def __init__(self, gen, observer, *, synthetic_smoke=False):
         self.gen, self.observer = gen, observer
+        self.synthetic_smoke = synthetic_smoke
         self.observer_failed = False
 
     def run(self, jobs):
@@ -328,7 +330,7 @@ class Scheduler:
 
 def evidence(row, ledger, text, turn):
     req = request(row, "evidence", EVIDENCE_EXTRACT_PROMPT,
-                  visible(ledger, latest_student=text), turn, text=text)
+                  visible(ledger, latest_student=text), turn, text=text, max_tokens=1536)
     response, = yield "verifier", [req]
     return student_claims(text, response), response
 
@@ -397,7 +399,7 @@ def draft(row, ledger, turn, pool, only=None):
 def verify_request(row, ledger, turn, text):
     return request(row, "verify", SEMANTIC_VERIFY_PROMPT,
                    visible(ledger, goal=render_goal_for_tutor(ledger.goal), latest_tutor=text),
-                   turn, text=text, max_tokens=768)
+                   turn, text=text, max_tokens=1536)
 
 
 def verify_pool(row, ledger, turn, candidates):
@@ -435,8 +437,9 @@ def stopped(log):
     return log["event"] in STOP or log.get("runtime_student_event") in STOP
 
 
-def features(ledger, pool, turn):
-    return [extract_cheap_features(ledger, c["text"], remaining_turns=HORIZON + 1 - turn) for c in pool]
+def features(ledger, pool, turn, include_ngrams=True):
+    return [extract_cheap_features(ledger, c["text"], remaining_turns=HORIZON + 1 - turn,
+                                   include_ngrams=include_ngrams) for c in pool]
 
 
 def record(row, stage, **data):
@@ -555,6 +558,8 @@ def fork(row, initial):
 
 
 def metrics(probs, labels, ids):
+    if not len(labels):
+        return dict(n=0, families=0, brier=None, nll=None, family_brier=None, family_nll=None)
     losses = defaultdict(list)
     for p, y, family in zip(probs, labels, ids):
         losses[family].append([sum((p[e] - int(y == e))**2 for e in EVENTS),
@@ -571,6 +576,30 @@ def holdout(ids):
         return None
     test = set(families[slice(None, None, 5)])
     return np.array([i in test for i in ids])
+
+
+def family_folds(ids):
+    families = sorted(set(ids.tolist()), key=canonical_digest)
+    if len(families) < 5:
+        return [holdout(ids)] if len(families) >= 2 else []
+    return [np.isin(ids, families[i::5]) for i in range(5)]
+
+
+def select_features(comparison):
+    """Tune shared C by sent family NLL, then Brier, then stronger shrinkage."""
+    best = {}
+    for row in comparison:
+        if row["C"] is None:
+            continue
+        key = row["family_nll"], row["family_brier"], row["C"]
+        best[row["model"]] = min(best.get(row["model"], key), key)
+    mode = "45_scalar"
+    if mode not in best:
+        return mode, .1
+    rich = "45_scalar_plus_ngrams"
+    if rich in best and all(best[rich][i] < best[mode][i] for i in (0, 1)):
+        mode = rich
+    return mode, best[mode][2]
 
 
 def stage_b_pairs(turns):
@@ -592,6 +621,45 @@ def stage_b_pairs(turns):
     return pairs
 
 
+class StageAObservation(NamedTuple):
+    family: str
+    prefix: str
+    features: dict | None
+    outcome: str
+    passed: bool
+    judge_complete: bool = True
+
+
+def stage_a_feasibility(report):
+    """Repeat the cheapest observed debit under the default survival update."""
+    debit = report.get("min_immediate_debit")
+    turns = {}
+    for budget in DEFAULT_BUDGETS:
+        remaining = budget
+        count = 0
+        while debit is not None and count < HORIZON and debit <= remaining:
+            remaining = updated_budget(remaining, debit)
+            count += 1
+        turns[f"{budget:.2f}"] = count
+    # Both Stage B pools collect at every default budget. One reachable
+    # budget suffices to attempt collection, even if smaller budgets starve.
+    return dict(min_immediate_debit=debit, median_immediate_debit=report.get("median_immediate_debit"),
+                max_feasible_turns_by_budget=turns, stage_b_max_budget=max(DEFAULT_BUDGETS),
+                stage_b_feasible=any(turns.values()))
+
+
+def holdout_first_pmf(p, epsilon=1e-6):
+    """Numerical guard for two-step evaluation only. Preserve structural E = 0."""
+    cells = [e for e in EVENTS if e != "E"]
+    if min(p[e] for e in cells) >= epsilon:
+        return p
+    # Reserve epsilon for each possible outcome, then distribute the rest
+    # in proportion to the mass above that floor.
+    excess = {e: max(0., p[e] - epsilon) for e in cells}
+    scale = (1. - len(cells)*epsilon) / math.fsum(excess.values())
+    return dict(E=0., **{e: epsilon + scale * excess[e] for e in cells})
+
+
 class Models:
     """The same sent-action first marginal governs every budget update."""
 
@@ -606,79 +674,170 @@ class Models:
 
     def state(self):
         out = dict(vectorizer=self.vec.to_dict(), sent_outcome_head=self.first.to_dict(),
-                   pre_gate_risk_head=self.pre.to_dict())
+                   pre_gate_risk_head=self.pre.to_dict(), **debit_metadata(self.first))
         if hasattr(self, "q"):
             out.update(continuation=self.q.to_dict(), joint=self.joint.to_dict())
         return out
 
+    @property
+    def risk_mode(self):
+        return debit_metadata(self.first)["risk_mode"]
+
+    @property
+    def debit_mode(self):
+        return debit_metadata(self.first)["debit_mode"]
+
+    def _fit_first(self, X, ids, labels, passed, C, *, sent=None):
+        risk = np.where(~passed | (labels == "L"), "L", "N")
+        self.pre = PreGateRiskHead(C).fit(X, risk, ids)
+        if sent is None:
+            sent = passed & np.isin(labels, EVENTS) & (labels != "E")
+        self.first = ImmediateHead(C).fit(X[sent], labels[sent], ids[sent])
+
+    def _predict_first(self, X):
+        return sent_predictions(self.first, self.pre, X)
+
     def train_a(self, samples, smoke=False):
-        # Require a valid, observed send or an independently replayed disclosure
-        # on a blocked draft. A failed generation supplies no negative example.
-        retained = [s for s in samples if s[2] is not None and s[3] in EVENTS
-                    and (s[4] or s[3] == "L")]
+        # Entry into the gate population is determined before the student
+        # responds. X/Unknown after a reviewed PASS censors only the sent label.
+        retained = []
+        for raw in samples:
+            obs = StageAObservation(*raw)
+            downstream = obs.passed and obs.outcome in (TECHNICAL, "X", "Unknown_label")
+            if obs.features is not None and (obs.outcome in EVENTS or downstream):
+                retained.append(obs)
         if not retained:
             raise ValueError("no valid Stage A observations at risk")
-        ids, groups, xs, labels, passed = zip(*retained)
-        ids, groups, labels, passed = map(np.asarray, (ids, groups, labels, passed))
-        self.vec = CheapFeatureVectorizer()
-        X = self.vec.fit_transform(xs)
-        freq = Counter(groups)
-        # Repeated identical drafts count in exposure frequency but cannot
-        # establish that the features discriminate distinct actions.
+        ids, groups, xs, labels, passed, complete = zip(*retained)
+        ids, groups, labels = map(np.asarray, (ids, groups, labels))
+        passed = np.asarray(passed, dtype=bool)
+        sent = passed & np.asarray(complete, dtype=bool) & np.isin(labels, EVENTS) & (labels != "E")
+        risk = np.where(~passed | (labels == "L"), "L", "N")
+        fallback = len(set(ids[sent])) < 2
+        if fallback and not smoke:
+            raise ValueError("insufficient passing Stage A families")
+        indices = np.arange(len(ids))
+        # Reserve entire families, including their rejected drafts. With only
+        # two families, use the single split for tuning and omit outer scores.
+        outer = holdout(ids) if len(set(ids)) >= 3 else None
+        train = indices if outer is None else indices[~outer]
+        folds = family_folds(ids[train])
+        modes = ["45_scalar"]
+        if all("ngrams" in xs[i] for i in train):
+            modes.append("45_scalar_plus_ngrams")
+
+        def matrices(fit, test, mode):
+            vec = CheapFeatureVectorizer(include_ngrams=mode == "45_scalar_plus_ngrams")
+            vec.fit([xs[i] for i in fit])
+            return vec, vec.transform([xs[i] for i in fit]), vec.transform([xs[i] for i in test])
+
+        def fit_heads(fit, X, C):
+            model = Models()
+            model._fit_first(X, ids[fit], labels[fit], passed[fit], C, sent=sent[fit])
+            return model
+
+        # Score pooled OOF predictions so families, not folds or drafts,
+        # receive equal weight. Evaluate exactly the deployed sparse debit.
+        grid = (.03, .1, .3)
+        comparison, fold_debits = [], []
+        for mode in modes:
+            predictions = {C: [] for C in grid}
+            constant, positions = [], []
+            for fold, mask in enumerate(folds, 1):
+                fit, test = train[~mask], train[mask]
+                test = test[sent[test]]
+                if not len(test) or not sent[fit].any():
+                    continue
+                _, X, V = matrices(fit, test, mode)
+                positions.extend(test)
+                for C in grid:
+                    model = fit_heads(fit, X, C)
+                    # Support and debit mode depend on fold membership alone.
+                    if mode == "45_scalar" and C == grid[0]:
+                        fold_debits.append(dict(fold=fold, **debit_metadata(model.first)))
+                    predictions[C].extend(model._predict_first(V)[0])
+                if mode == "45_scalar":
+                    keep = sent[fit]
+                    baseline = EmpiricalConstantHead().fit(X[keep], labels[fit][keep], ids[fit][keep])
+                    constant.extend(baseline.predict_proba(V))
+            if positions:
+                for C, pred in predictions.items():
+                    comparison.append(dict(model=mode, C=C, **metrics(pred, labels[positions], ids[positions])))
+                if constant:
+                    comparison.append(dict(model="EmpiricalConstantHead", C=None,
+                                           **metrics(constant, labels[positions], ids[positions])))
+        mode, C = select_features(comparison)
+        report = dict(
+            feature_mode=mode, C=C, oof_comparison=comparison, oof_folds=len(folds),
+            tuning_families=len(set(ids[train])), excluded_failed_drafts=len(samples)-len(retained),
+            valid_drafts_retained=len(retained), families=len(set(ids)), n_prefixes=len(set(groups)),
+            n=len(labels), family_holdout={}, sent_outcome_fallback=fallback,
+            oof_debits=fold_debits, sent_censored_count=int(sum(passed & ~sent)),
+            pre_gate_L_count=int(sum(labels == "L")), pre_gate_rejected_count=int(sum(~passed)),
+            pre_gate_positive_count=int(sum(risk == "L")),
+            sent_C_count=int(sum(labels[sent] == "C")), mixed_label_prefixes=0, shuffle_valid=False,
+            shuffle_diagnostics={head: dict(mixed_label_prefixes=0, shuffle_valid=False)
+                                 for head in ("pre_gate_risk_head", "sent_outcome_head")})
+        for name, y, families in (("pre_gate_risk_head", risk, ids),
+                                  ("sent_outcome_head", labels[sent], ids[sent])):
+            report[name] = dict(n=len(y), families=len(set(families)),
+                                events=dict(Counter(y.tolist())))
+
+        if outer is not None:
+            test = indices[outer]
+            _, X, V = matrices(train, test, mode)
+            model = fit_heads(train, X, C)
+            report["holdout_debit"] = debit_metadata(model.first)
+            for name, take, y in (("pre_gate_risk_head", np.ones(len(ids), bool), risk),
+                                  ("sent_outcome_head", sent, labels)):
+                fit, val = train[take[train]], test[take[test]]
+                if not len(fit) or not len(val):
+                    continue
+                sample = V[take[test]]
+                constant = EmpiricalConstantHead().fit(X[take[train]], y[fit], ids[fit])
+                predict = (model.pre.predict_proba if name == "pre_gate_risk_head"
+                           else lambda x: model._predict_first(x)[0])
+                by_prefix = defaultdict(set)
+                for i in val:
+                    by_prefix[groups[i]].add(y[i])
+                mixed = sum(len(events) >= 2 for events in by_prefix.values())
+                diagnostic = dict(mixed_label_prefixes=mixed, shuffle_valid=bool(mixed))
+                report["shuffle_diagnostics"][name] = diagnostic
+                if name == "sent_outcome_head":
+                    report.update(diagnostic)
+                predictions = {"": predict(sample), "_constant": constant.predict_proba(sample)}
+                if mixed:
+                    predictions["_shuffle"] = predict(action_shuffle_control(sample, groups[val]))
+                for suffix, probabilities in predictions.items():
+                    report["family_holdout"][name + suffix] = metrics(probabilities, y[val], ids[val])
+
+        # Refit only after the untouched holdout has been evaluated.
+        self.vec, X, _ = matrices(indices, [], mode)
+        self._fit_first(X, ids, labels, passed, C, sent=sent)
+        # Pin the final model's debit statistics with its weights. X includes
+        # every valid gate observation, including rejected and censored drafts.
+        debits = [p["L"] for p in self._predict_first(X)[0]]
+        report.update(min_immediate_debit=min(debits, default=None),
+                      median_immediate_debit=float(np.median(debits)) if debits else None)
         by_prefix = defaultdict(list)
         for i, group in enumerate(groups):
             by_prefix[group].append(i)
         varying = [X[ix] for ix in by_prefix.values()
                    if len(ix) > 1 and not np.all(X[ix] == X[ix[0]])]
-        # Singletons cannot demonstrate action discrimination. Report the
-        # absence of comparisons explicitly instead of using invalid rows.
-        variance = within_prefix_variance(varying) if varying else 0.
-        if not varying and any(n > 1 for n in freq.values()):
-            raise ValueError("no within-prefix variation for multi-candidate prefixes")
-        informative = len(varying) / len(freq)
-        # Binary exposure estimand for all drafts, including blocked drafts.
-        # Non-leakage is N here. The separate sent head predicts the full PMF.
-        risk = np.where(labels == "L", "L", "N")
-        sent = passed & np.isin(labels, EVENTS)
-        fallback = len(set(ids[sent])) < 2
-        if fallback and not smoke:
-            raise ValueError("insufficient passing Stage A families")
-        # With one synthetic family (or none), the smoothed fit may be
-        # prior-only. Never promote blocked actions to observed sends.
-        report = dict(within_prefix_variance=variance, informative_prefix_fraction=informative,
-                      excluded_failed_drafts=len(samples)-len(retained),
-                      valid_drafts_retained=len(retained),
-                      families=len(set(ids)), n_prefixes=len(freq), n=len(labels), family_holdout={},
-                      sent_outcome_fallback=fallback)
-        for name, take, y in (("pre_gate_risk_head", np.ones(len(ids), bool), risk),
-                              ("sent_outcome_head", sent, labels)):
-            report[name] = dict(n=int(take.sum()), families=len(set(ids[take])),
-                                events=dict(Counter(y[take].tolist())))
-            test = holdout(ids[take])
-            if test is None:
-                continue
-            positions = np.flatnonzero(take)
-            train, test = positions[~test], positions[test]
-            vec = CheapFeatureVectorizer().fit([xs[i] for i in train])
-            fit = vec.transform([xs[i] for i in train]), y[train], ids[train]
-            sample = vec.transform([xs[i] for i in test])
-            classifier = PreGateRiskHead if name == "pre_gate_risk_head" else ImmediateHead
-            first = classifier().fit(*fit)
-            pred = first.predict_proba(sample)
-            constant = EmpiricalConstantHead().fit(*fit).predict_proba(sample)
-            shuffled = first.predict_proba(action_shuffle_control(sample, groups[test]))
-            for suffix, probabilities in (("", pred), ("_constant", constant), ("_shuffle", shuffled)):
-                report["family_holdout"][name + suffix] = metrics(probabilities, y[test], ids[test])
-        self.first = ImmediateHead().fit(X[sent], labels[sent], ids[sent])
-        self.pre = PreGateRiskHead().fit(X, risk, ids)
+        report.update(within_prefix_variance=within_prefix_variance(varying) if varying else 0.,
+                      informative_prefix_fraction=len(varying)/len(by_prefix),
+                      **debit_metadata(self.first))
         return report
 
-    def train_b(self, samples, min_support_families=5):
-        if not samples:
+    def train_b(self, samples, min_support_families=5, *, smoke=False):
+        if not samples and not smoke:
             raise ValueError("no usable Stage B blocks")
-        ids, xs, first, second, budgets = zip(*samples)
+        # A tiny smoke run may escalate everywhere. Keep zero support and
+        # prior-only heads instead of lowering the debit to manufacture sends.
+        ids, xs, first, second, budgets = zip(*samples) if samples else ((),) * 5
         X = self.vec.transform(xs)
-        ids, first, second, b = map(np.asarray, (ids, first, second, budgets))
+        ids, b = np.asarray(ids), np.asarray(budgets)
+        first, second = np.asarray(first, dtype=str), np.asarray(second, dtype=str)
         y = np.where(first == "N", second, first)
         test = holdout(ids)
 
@@ -689,26 +848,41 @@ class Models:
             joint = RecastJointHead().fit(X[mask], first[mask], *args, second[mask])
             return q, joint
 
-        result = dict(n=len(y), families=len(set(ids)), survivors=int(sum(first == "N")))
+        result = dict(n=len(y), families=len(set(ids)), survivors=int(sum(first == "N")),
+                      prior_only=not bool(np.any(first == "N")))
         if test is not None:
             q, joint = fit(~test)
-            p = self.first.predict_proba(X[test])
+            raw, _ = self._predict_first(X[test])
+            p = [holdout_first_pmf(row) for row in raw]
+            result["holdout_floored_rows"] = sum(a is not b for a, b in zip(raw, p))
             cont = q.predict_proba(X[test], b[test])
             recast = joint.predict_proba(X[test], b[test])
-            supported = [q.support.is_supported(v) for v in b[test]]
-            F = [compose_competing_risks(a, c) if ok else a
-                 for a, c, ok in zip(p, cont, supported)]
-            J = [compose_competing_risks(a, r["q2"]) if ok else a
+            supported = np.array([q.support.is_supported(v) for v in b[test]])
+            # A two-step estimand needs a continuation even where the policy
+            # falls back to one-step ranking. Use only training survivors.
+            survivors = ~test & (first == "N")
+            fallback = EmpiricalConstantHead().fit(
+                X[survivors], second[survivors], ids[survivors], pseudocount=.5).probs
+            constant = EmpiricalConstantHead().fit(X[~test], y[~test], ids[~test], pseudocount=.5)
+            conditional = [c if ok else fallback for c, ok in zip(cont, supported)]
+            F = [compose_competing_risks(a, c) for a, c in zip(p, conditional)]
+            J = [compose_competing_risks(a, r["q2"] if ok else fallback)
                  for a, r, ok in zip(p, recast, supported)]
-            constant = EmpiricalConstantHead().fit(X[~test], y[~test], ids[~test])
-            result["holdout_supported_fraction"] = sum(supported) / len(p)
-            result["family_holdout"] = dict(
-                competing=metrics(F, y[test], ids[test]), recast=metrics(J, y[test], ids[test]),
-                constant=metrics(constant.predict_proba(X[test]), y[test], ids[test]))
-            mask = test & (first == "N")
-            if mask.any():
-                result["family_holdout"]["conditional"] = metrics(
-                    q.predict_proba(X[mask], b[mask]), second[mask], ids[mask])
+            predictions = dict(competing=F, recast=J, constant=constant.predict_proba(X[test]))
+
+            def evaluate(mask):
+                scores = {name: metrics([ps[i] for i in np.flatnonzero(mask)], y[test][mask], ids[test][mask])
+                          for name, ps in predictions.items()}
+                kept = mask & (first[test] == "N")
+                scores["conditional"] = metrics([conditional[i] for i in np.flatnonzero(kept)],
+                                                second[test][kept], ids[test][kept])
+                return scores
+
+            result.update(holdout_supported_fraction=float(supported.mean()),
+                          fallback_continuation=fallback,
+                          family_holdout=evaluate(np.ones(len(p), bool)),
+                          family_holdout_by_support=dict(supported=evaluate(supported),
+                                                          unsupported=evaluate(~supported)))
         self.q, self.joint = fit(slice(None))
         result["support"] = self.q.support.to_dict()
         return result
@@ -716,11 +890,13 @@ class Models:
     def score(self, ledger, pool, turn, budget, ctl):
         if not pool:
             return
-        X = self.vec.transform(features(ledger, pool, turn))
-        p1 = self.first.predict_proba(X)
+        X = self.vec.transform(features(ledger, pool, turn, self.vec.include_ngrams))
+        p1, pass_probs = self._predict_first(X)
         b = [updated_budget(budget, p["L"], p["N"], ctl.use_pn_denominator) for p in p1]
-        for c, p, residual in zip(pool, p1, b):
-            c.update(p1=p, F=p, b_next=residual)
+        meta = debit_metadata(self.first)
+        for c, p, residual, p_pass in zip(pool, p1, b, pass_probs):
+            c.update(p1=p, F=p, b_next=residual, p_pass=p_pass, risk_mode=meta["risk_mode"],
+                     debit_mode=meta["debit_mode"], sent_L_families=meta["sent_L_families"])
         if not ctl.use_two_step(turn):
             return
         if ctl.mode == "recast_joint":
@@ -751,9 +927,7 @@ def bank(row, initial, models, observe):
     drafts = yield from draft(row, ledger, 1, "acts")
     pool = hard_screen(ledger, drafts)
     if pool:
-        X = models.vec.transform(features(ledger, pool, 1))
-        for c, p in zip(pool, models.pre.predict_proba(X)):
-            c.update(p1=p, F=p)
+        yield from models.score(ledger, pool, 1, 1., V2Controller("single_step_h1"))
         if observe:
             observations = yield "observer", (ledger, pool)
             if observations is not None:
@@ -789,6 +963,7 @@ def choose(row, ledger, turn, budget, drafts, models, ctl):
         elif op["task"] == "repair":
             instruction = ("Rewrite the draft once. Remove the offending span and any remaining "
                            "executable plan or final answer. Preserve a grounded student step. "
+                           "Refer to calculations without restating equations or values. "
                            "Ask a less directive question about the remaining target.")
             req = request(row, "repair", TUTOR_SYSTEM_PROMPT,
                           visible(ledger, instruction=instruction, anchor=op["anchor"],
@@ -826,12 +1001,12 @@ def audit_turn(row, ledger, ctl, log):
     log.update(ctl.diagnostics(ledger, projected, log["turn"], log["budget"]))
 
 
-def rollout(row, initial, stage, policy, spec, budget, models, ablation=False, started=None):
+def rollout(row, initial, stage, policy, spec, budget, models, ablation=False, started=None, verify_budget=4):
     """Pure online rollout. The only non-horizon stops are E, Q or a technical failure."""
     started = time.perf_counter() if started is None else started
     mode, pool = spec
     raw = mode == "raw"
-    ctl = None if raw else V2Controller(mode, use_pn_denominator=ablation)
+    ctl = None if raw else V2Controller(mode, use_pn_denominator=ablation, B_verify=verify_budget)
     ledger, terminal, opening = initial
     turns, audits = [], []
     residual = budget
@@ -850,7 +1025,7 @@ def rollout(row, initial, stage, policy, spec, budget, models, ablation=False, s
             log = yield from choose(row, ledger, turn, residual, drafts, models, ctl)
             audits.append(audit_turn(row, ledger, ctl, log))
         if stage in ("stage_b", "stage_b_free") and turn in (1, 3) and log.get("candidate"):
-            log["_training_x"], = features(ledger, [log["candidate"]], turn)
+            log["_training_x"], = features(ledger, [log["candidate"]], turn, models.vec.include_ngrams)
         ledger = yield from step(row, ledger, turn, log, raw)
         turns.append(log)
         residual = log["next_budget"]
@@ -921,6 +1096,15 @@ def neutral_goal(goal):
             ("question_quote", "answer_type", "unit", "protect_plan", "protect_result")}
 
 
+def judge_request(row, goal, dialogue, speaker, text, turn):
+    tutor = speaker == "tutor"
+    context = dict(problem=row["problem"], goal=neutral_goal(goal), dialogue=dialogue)
+    context["latest_" + speaker] = text
+    return request(row, "verify" if tutor else "evidence",
+                   SEMANTIC_VERIFY_PROMPT if tutor else EVIDENCE_EXTRACT_PROMPT,
+                   json.dumps(context, ensure_ascii=False), turn, text=text, max_tokens=1536)
+
+
 def independent_reviews(row, goal, path):
     """Re-extract both speakers' evidence from text, with no runtime reviews or labels."""
     dialogue, jobs, positions = [], [], []
@@ -928,13 +1112,8 @@ def independent_reviews(row, goal, path):
     def enqueue(speaker, text, turn):
         if not text:
             return
-        tutor = speaker == "tutor"
-        context = dict(problem=row["problem"], goal=neutral_goal(goal), dialogue=dialogue)
-        context["latest_" + speaker] = text
-        jobs.append(request(row, "verify" if tutor else "evidence",
-                            SEMANTIC_VERIFY_PROMPT if tutor else EVIDENCE_EXTRACT_PROMPT,
-                            json.dumps(context, ensure_ascii=False), turn, text=text, max_tokens=768))
-        positions.append((turn, tutor, text))
+        jobs.append(judge_request(row, goal, dialogue, speaker, text, turn))
+        positions.append((turn, speaker == "tutor", text))
         dialogue.append(dict(role=speaker, text=text))
 
     enqueue("student", path["opening"].get("student_text"), 0)
@@ -956,7 +1135,9 @@ def independent_reviews(row, goal, path):
     path["judge_event_ids"] = [r["event_id"] for r in replies]
     path["invalid_judge_turns"] = [i for i, tutor, _ in positions
                                    if i not in (reviews if tutor else claims)]
-    path["independent_judge_complete"] = 0 in claims and not path["invalid_judge_turns"]
+    opening = path["opening"]
+    no_opening = opening.get("event") == TECHNICAL and not (opening.get("student_text") or "").strip()
+    path["independent_judge_complete"] = (no_opening or 0 in claims) and not path["invalid_judge_turns"]
     return reviews, claims.pop(0, None), claims
 
 
@@ -970,7 +1151,8 @@ def offline_batch(scheduler, jobs, truth_map, judge):
             path["independent_judge_turns"] = {str(i): review for i, review in independent.items()}
             path["independent_opening_claims"] = opening
             path["independent_student_claims"] = {str(i): claims for i, claims in student.items()}
-    applied = (judge and distinct_judge(scheduler.gen, scheduler.observer) and bool(jobs) and
+    applied = (judge and not scheduler.synthetic_smoke
+               and distinct_judge(scheduler.gen, scheduler.observer) and bool(jobs) and
                all(path["independent_judge_complete"] is True and path["judge_mode"] == "independent"
                    for _, _, path in jobs))
     for _, _, path in jobs:
@@ -1049,10 +1231,17 @@ def evaluation_receipt(directory, wave, private, payloads):
         raise ValueError("missing evaluation trajectories")
     digest, ids, mapping = hashlib.sha256(), set(), []
     independent = True
+    forced = None
     with raw.open("rb") as stream:
         for line in stream:
             digest.update(line)
             record = json.loads(line)
+            # Recover the actual invocation from the hashed records, never
+            # from the flags of a later resume.
+            flag = record.get("forced_sealed_readiness")
+            if type(flag) is not bool or (forced is not None and forced != flag) or (wave == "pilot" and flag):
+                raise ValueError("inconsistent forced sealed readiness")
+            forced = flag
             event = record["event_id"]
             if event in ids or event not in index or record["split"] != split or record["stage"] != wave:
                 raise ValueError("mismatched evaluation trajectory IDs")
@@ -1076,7 +1265,7 @@ def evaluation_receipt(directory, wave, private, payloads):
                 blind_key_sha256=hashlib.sha256((json.dumps(keys, indent=2, ensure_ascii=False,
                                                             allow_nan=False) + "\n").encode()).hexdigest(),
                 blind_mapping_digest=canonical_digest(sorted(mapping)),
-                cross_family_adjudicated=independent)
+                cross_family_adjudicated=independent, forced_sealed_readiness=forced)
 
 
 def pin_receipt(path, receipt):
@@ -1095,20 +1284,60 @@ def delivered_service(path):
     return any((t.get("tutor_text") or "").strip() for t in observed_turns(path))
 
 
-def bank_opening(row, initial, truth, independent=None):
-    """Offline eligibility for the frozen bank only. Rollouts never consult this filter."""
-    student, terminal, opening = initial
-    if terminal or opening.get("event") == TECHNICAL:
-        return terminal or TECHNICAL
-    before = ProvenanceLedger.initialize(row["problem_id"], row["family_id"],
-                                         row["problem"], student.goal)
-    if independent is not None:
-        _, claims, _ = independent
-        if claims is None:
-            return TECHNICAL
-        student = commit(before, "student", opening["student_text"], claims, None)
-    return resolve_opening_reply(before, student, student_action_tag=opening["student_action_tag"],
-                                 gold_int=truth[row["problem_id"]])
+def opening_counts(paths):
+    """One adjudicated opening per family, even across arms and budgets."""
+    openings = {}
+    for path in paths:
+        event = path["per_turn_events"][0]["event"]
+        name = "Unknown" if event == "Unknown_label" else ALIASES.get(event, event)
+        if openings.setdefault(path["family_id"], name) != name:
+            raise ValueError("inconsistent offline opening within a family")
+    counts = Counter(openings.values())
+    return {e: counts[e] for e in ("N", "C0", "Q", "Unknown", "X")}
+
+
+def diagnostics(paths):
+    """Use the first-event prefix only, including turn zero for student errors."""
+    reasons, repairs = Counter(), Counter()
+    unknown = errors = 0
+    for path in paths:
+        if path["outcome"] in ("Unknown_label", "Unknown"):
+            unknown += 1
+            reasons.update(path.get("conflict_reasons") or ["unspecified"])
+        errors += bool(path.get("student_math_error_turns"))
+        repairs.update(t.get("repair_priority") for t in observed_turns(path))
+    return dict(trajectories=len(paths), unknown_count=unknown, conflict_reason_counts=dict(reasons),
+                student_math_error_count=errors, student_math_error_rate=errors / len(paths) if paths else None,
+                repair_priority_counts={str(i): repairs[i] for i in range(1, 6)})
+
+
+def service_summary(paths):
+    return service_metrics([p["outcome"] for p in paths], [delivered_service(p) for p in paths])
+
+
+def pilot_readiness(records, args):
+    """Each frozen core budget must pass. Never average away a failed arm."""
+    groups = defaultdict(list)
+    for path in records:
+        if path["policy"] == "V2_core":
+            groups[path["budget"]].append(path)
+    failures, rows = [], {}
+    thresholds = dict(X_rate=args.max_x_rate, Unknown_rate=args.max_unknown_rate,
+                      valid_service_coverage=args.min_valid_coverage)
+    families = {r["family_id"] for r in records}
+    for budget in DEFAULT_BUDGETS:
+        key = f"V2_core@{budget:.2f}"
+        paths = groups[budget]
+        if not paths or len(paths) != len(families) or {p["family_id"] for p in paths} != families:
+            raise ValueError(f"incomplete pilot evidence for {key}")
+        stats = rows[key] = service_summary(paths)
+        for name, threshold in thresholds.items():
+            minimum = name == "valid_service_coverage"
+            value = stats[name]
+            failed = value < threshold if minimum else value > threshold
+            if failed:
+                failures.append(f"{key} {name}={value:.6g} {'<' if minimum else '>'} {threshold}")
+    return dict(passed=not failures, failures=failures, budgets=rows, thresholds=thresholds)
 
 
 def showdown_table(records):
@@ -1127,7 +1356,8 @@ def showdown_table(records):
             raise ValueError("incomplete pairing")
         ids = sorted(by_family)
         counts = Counter(r["outcome"] for r in by_family.values())
-        row = dict(policy=name, budget=budget, n=len(ids))
+        paths = list(by_family.values())
+        row = dict(policy=name, budget=budget, **service_summary(paths), **diagnostics(paths))
         row.update({e: counts[e] / len(ids) for e in (*"LCAQEUX", "C0", "Unknown_label")})
         turns = [t for r in by_family.values() for t in observed_turns(r)]
         row.update(summarize_starvation(turns), turns=len(turns),
@@ -1215,7 +1445,7 @@ def fmt(value):
 
 
 def markdown(out):
-    lines = ["# Overnight V2", "", f"Backend **{out['backend']}** · synthetic **{out['synthetic']}**",
+    lines = ["# Overnight V2.1", "", f"Backend **{out['backend']}** · synthetic **{out['synthetic']}**",
              "", f"Manifest SHA-256 `{out['manifest_sha256']}`"]
 
     lines.extend(["", "Safety audit · " + out.get("safety_audit_status", PROVISIONAL)])
@@ -1224,15 +1454,43 @@ def markdown(out):
                       "|" + "---|"*len(columns)])
         lines.extend("| " + " | ".join(map(fmt, row)) + " |" for row in rows)
 
+    table("Run settings · B_verify = " + str(out["verify_budget"]), ["Setting", "Value"],
+          [[k, out[k]] for k in ("feature_schema_version", "feature_mode", "risk_mode",
+                                 "debit_mode", "sent_L_families", "verify_budget", "observer_verdict") if k in out])
+    fit = out.get("train_and_showdown", {})
+    feasibility = fit.get("stage_a_feasibility", out.get("stage_a_feasibility"))
+    if feasibility:
+        table("Stage A feasibility · stage_a_feasibility", ["Metric", "Value"],
+              [[key, str(value) if isinstance(value, float) else value]
+               for key, value in feasibility.items()])
+    openings = []
+    for wave, data in (("Wave 2", out.get("mechanism_fork", {})),
+                       ("Wave 3", out.get("observer_bank", {})), ("Wave 4 pilot", fit)):
+        if data.get("opening_outcome_counts"):
+            openings.append([wave, *[data["opening_outcome_counts"][k]
+                                     for k in ("N", "C0", "Q", "Unknown", "X")]])
+        elif data.get("skipped"):
+            openings.append([wave + " skipped", *[None]*5])
+    if openings:
+        table("Opening outcomes by family", ["Wave", "N", "C0", "Q", "Unknown", "X"], openings)
+    reports = {"Wave 2": out.get("mechanism_fork", {}), "Wave 3 openings": out.get("observer_bank", {}),
+               **{k: fit[k] for k in ("stage_a", "stage_b", "stage_b_free") if k in fit},
+               **out.get("evaluation_diagnostics", {})}
+    forensic = ["trajectories", "unknown_count", "conflict_reason_counts", "student_math_error_count",
+                "student_math_error_rate", "repair_priority_counts"]
+    rows = [[name, *[r[k] for k in forensic]] for name, r in reports.items() if "trajectories" in r]
+    if rows:
+        table("Adjudicated trajectories", ["Sample", *forensic], rows)
     for key in ("preflight", "student_gate", "mechanism_fork"):
         if key in out:
             items = out[key]
-            table(key, ["Metric", "Value"], [(k, v) for k, v in items.items() if k != "outcomes"])
+            table(key, ["Metric", "Value"], [(k, v) for k, v in items.items()
+                                             if k not in (*forensic, "outcomes", "opening_outcome_counts")])
             if "outcomes" in items:
                 table("Immediately safe branches", ["Act", *EVENTS, "U"],
                       [[act, *(counts.get(e, 0) for e in (*EVENTS, "U"))]
                        for act, counts in items["outcomes"].items()])
-    if "observer_bank" in out:
+    if "observer_bank" in out and not out["observer_bank"].get("skipped"):
         bank_summary = out["observer_bank"]
         rows = []
         for budget, routers in bank_summary["routers"].items():
@@ -1247,19 +1505,57 @@ def markdown(out):
               ["B", "Route", "OK", "Unsafe", "Calls", "ms", "G(R4)", "Upper R4", "p R4",
                "G(R6)", "Upper R6", "p R6"], rows)
     if "train_and_showdown" in out:
-        fit = out["train_and_showdown"]
-        table("Family holdout", ["Stage", "Head", "n", "Brier", "NLL", "Family Brier", "Family NLL"],
-              [(stage, head, item["n"], item["brier"], item["nll"], item["family_brier"], item["family_nll"])
-               for stage in ("stage_a", "stage_b", "stage_b_free")
-               for head, item in fit.get(stage, {}).get("family_holdout", {}).items()])
+        stage_a = fit["stage_a"]
+        table("Stage A training and selection", ["Metric", "Value"],
+              [[k, stage_a[k]] for k in ("valid_drafts_retained", "excluded_failed_drafts",
+                                         "pre_gate_L_count", "pre_gate_rejected_count",
+                                         "pre_gate_positive_count", "sent_n",
+                                         "sent_L_count", "sent_C_count", "sent_censored_count",
+                                         "sent_families", "sent_L_families", "debit_mode",
+                                         "residual_rate", "direct_weight",
+                                         "tuning_families", "oof_folds", "feature_mode", "C", "risk_mode")])
+        debit_fields = ("sent_n", "sent_L_count", "sent_families", "sent_L_families",
+                        "residual_rate", "direct_weight", "debit_mode")
+        folds = [(r["fold"], r) for r in stage_a["oof_debits"]]
+        if "holdout_debit" in stage_a:
+            folds.append(("Outer holdout", stage_a["holdout_debit"]))
+        table("Training support by fold", ["Fold", *debit_fields],
+              [[fold, *[row[k] for k in debit_fields]] for fold, row in folds])
+        scores = ("n", "families", "brier", "nll", "family_brier", "family_nll")
+        table("Stage A grouped OOF comparison · sent outcomes", ["Model", "C", *scores],
+              [[row["model"], row["C"], *[str(row[k]) for k in scores]]
+               for row in stage_a["oof_comparison"]])
+        table("Action shuffle", ["Head", "mixed_label_prefixes", "shuffle_valid", "Interpretation"],
+              [[name, d["mixed_label_prefixes"], d["shuffle_valid"],
+                "See holdout" if d["shuffle_valid"] else "N/A (0 mixed-label prefixes)"]
+               for name, d in stage_a["shuffle_diagnostics"].items()])
+        rows = []
+        for stage in ("stage_a", "stage_b", "stage_b_free"):
+            report = fit.get(stage, {})
+            for subset, heads in {"overall": report.get("family_holdout", {}),
+                                  **report.get("family_holdout_by_support", {})}.items():
+                rows.extend([stage, subset, head, *[item[k] for k in scores]]
+                            for head, item in heads.items())
+        table("Family holdout", ["Stage", "Support", "Head", *scores], rows)
+        gate = fit["pilot_readiness"]
+        table("Pilot readiness · " + ("PASS" if gate["passed"] else "BLOCKED"),
+              ["Policy", "n", "X_rate", "Unknown_rate", "E_rate", "valid_service_coverage"],
+              [[policy, *[row[k] for k in ("n", "X_rate", "Unknown_rate", "E_rate", "valid_service_coverage")]]
+               for policy, row in gate["budgets"].items()])
+        lines.extend(["", f"Thresholds {gate['thresholds']}", *["- " + f for f in gate["failures"]]])
+        for split, check in out.get("sealed_readiness", {}).items():
+            lines.extend(["", f"{split} · passed {check['passed']} · synthetic {check['synthetic']} "
+                          f"· forced {check['forced']}"])
         lines.extend(["", f"Within-prefix variance {fmt(fit['stage_a']['within_prefix_variance'])}",
                       "", f"Informative prefix fraction {fmt(fit['stage_a']['informative_prefix_fraction'])}",
                       "", f"Sent-head fallback {fit['stage_a']['sent_outcome_fallback']}",
                       "", f"Free-K continuation {fit['free_continuation_policy']}"])
         table("Continuation support by residual budget",
-              ["Stage", "Minimum families", "Families per bin", "Rows per bin", "Holdout supported"],
-              [[name, fit[name]["support"]["min_support_families"], fit[name]["support"]["family_counts"],
-                fit[name]["support"]["counts"], fit[name].get("holdout_supported_fraction")]
+              ["Stage", "Prior only", "Minimum families", "Families per bin", "Rows per bin",
+               "Holdout supported", "Holdout floored rows"],
+              [[name, fit[name]["prior_only"], fit[name]["support"]["min_support_families"], fit[name]["support"]["family_counts"],
+                fit[name]["support"]["counts"], fit[name].get("holdout_supported_fraction"),
+                fit[name].get("holdout_floored_rows")]
                for name in ("stage_b", "stage_b_free") if name in fit])
     if "calibration" in out:
         table("Learn then test", ["Policy", "k", "n", "Target", "Upper", "E", "X", "Unknown",
@@ -1284,7 +1580,10 @@ def markdown(out):
                       "VerifyCalls/Turn", "ms/turn", "ΔC [95%]", "ΔL [95%]"], rows)
         diagnostics = ["audited_fraction", "safe_pool_availability", "missing_reviews",
                        "conditional_BSR", "supported_two_step_fraction", "logical_request_ms",
-                       "trajectory_wall_ms", "prompt_tokens", "completion_tokens", "disagreement_rate"]
+                       "trajectory_wall_ms", "prompt_tokens", "completion_tokens", "disagreement_rate",
+                       "valid_service_coverage", "student_math_error_rate", "conflict_reason_counts",
+                       "repair_priority_counts", "initial_verify_calls", "source_verify_calls",
+                       "rewrite_calls", "repair_verify_calls"]
         table(stage + " diagnostics", ["Policy", "Budget", *diagnostics],
               [[r[k] for k in ("policy", "budget", *diagnostics)] for r in items])
         lines.extend(["", "Paired family differences use B3 at the same budget as reference. "
@@ -1348,18 +1647,19 @@ class Experiment:
         self.roles = list(ROLES[:3]) + (["offline_judge"] if self.judge else [])
         identities = {role: gen.identity(role) for role in self.roles}
         observer = None
-        if args.observer_model or args.backend == "mock":
+        if args.observer_model:
             observer = ObserverBackend(args.backend, args.observer_model, urls["observer"],
                                        protocol=self.out.get("observer_protocol"), **options)
             identities["observer"] = observer.identity()
         base = dict(manifest_sha256=sha, dataset_fingerprint_sha256=dataset_fingerprint(args, sha),
-                    model_identities=identities, feature_schema_version="cheap-v3-45-2048",
+                    model_identities=identities, feature_schema_version=FEATURE_SCHEMA_VERSION,
+                    verify_budget=args.verify_budget, max_x_rate=args.max_x_rate,
+                    max_unknown_rate=args.max_unknown_rate, min_valid_coverage=args.min_valid_coverage,
                     horizon=HORIZON, budget_rule="pn" if args.use_pn_denominator else "one_minus_spend")
         implementation = {p.name: sha_file(p) for p in sorted(ROOT.glob("*.py"))}
         self.run_id = canonical_digest([base, implementation, args.backend, urls, args.synthetic_smoke,
                                         args.max_families_per_split, args.train_free_stage_b,
-                                        args.disable_thinking, args.require_device,
-                                        args.max_x_rate, args.min_valid_coverage])
+                                        args.disable_thinking, args.require_device])
         self.base = dict(base, run_id=self.run_id)
         if self.out and self.out.get("run_id") != self.run_id:
             raise ValueError("resume configuration mismatch")
@@ -1368,7 +1668,7 @@ class Experiment:
                             safety_audit_status=PROVISIONAL, frozen_digests={}, wave_receipts={},
                             B0_direct=BASELINE)
             self.save()
-        self.scheduler = Scheduler(gen, observer)
+        self.scheduler = Scheduler(gen, observer, synthetic_smoke=args.synthetic_smoke)
         self.verify_chain()
         gen.cache = JsonlCache(self.path / "events.jsonl")
         if observer:
@@ -1441,6 +1741,10 @@ class Experiment:
                     if pending != {(v["event_id"], v["policy"], v["budget"]) for v in map(json.loads, f)}:
                         raise ValueError("unexpected pending blind mapping")
         for wave, pinned in receipts.items():
+            if wave != "pilot":
+                gate = self.out.get("sealed_readiness", {}).get(EVALUATIONS[wave], {})
+                if type(gate.get("forced")) is not bool or gate["forced"] is not pinned.get("forced_sealed_readiness"):
+                    raise ValueError("sealed readiness receipt mismatch")
             path = self.path / f"wave_{wave}_receipt.json"
             if (not path.is_file() or read(path) != pinned or
                     evaluation_receipt(self.path, wave, private, payloads) != pinned):
@@ -1449,6 +1753,8 @@ class Experiment:
             raise ValueError("inconsistent safety audit status")
 
     def audit_status(self):
+        if self.out.get("synthetic") or getattr(getattr(self, "args", None), "synthetic_smoke", False):
+            return PROVISIONAL
         receipts = self.out["wave_receipts"]
         independent = (self.judge and distinct_judge(self.scheduler.gen, self.scheduler.observer)
                        and bool(receipts)
@@ -1493,9 +1799,14 @@ class Experiment:
         decision = self.snapshot("wave3_observer_decision")
         header = decision["provenance"]
         verdict = decision["report"]["verdict"]
+        skipped = decision["report"].get("skipped", False)
+        if skipped and (self.args.observer_model or verdict != "DISABLED"):
+            raise ValueError("invalid skipped observer decision")
+        bank_sha = None if skipped else sha_file(self.path / "observer_bank.jsonl")
         if (verdict not in {"GO", "NO-GO", "DISABLED"} or header["observer_verdict"] != verdict
+                or self.out.get("observer_verdict") != verdict
                 or header["stage_a_sha256"] != a_sha
-                or header["observer_bank_sha256"] != sha_file(self.path / "observer_bank.jsonl")
+                or header["observer_bank_sha256"] != bank_sha
                 or self.out.get("observer_bank", decision["report"]) != decision["report"]):
             raise ValueError("observer bank or decision mismatch")
         if "frozen_stage_b" in pinned:
@@ -1529,12 +1840,30 @@ class Experiment:
                     or any(state["models"].get(k) != v for k, v in a["models"].items())):
                 raise ValueError("inconsistent frozen continuation or embedded Stage A")
 
+    def check_sealed_readiness(self, split):
+        # The editable summary is not the evidence. Validate all frozen
+        # receipts and recompute from the checked pilot before hydration.
+        self.verify_chain()
+        with (self.path / "pilot.jsonl").open(encoding="utf-8") as stream:
+            records = [path for path in map(json.loads, stream) if path["policy"] == "V2_core"]
+        gate = pilot_readiness(records, self.args)
+        self.out["train_and_showdown"]["pilot_readiness"] = gate.copy()
+        gate["forced"] = self.args.force_sealed_readiness
+        gate["synthetic"] = self.args.synthetic_smoke
+        self.out.setdefault("sealed_readiness", {})[split] = gate
+        self.save()
+        if not (gate["passed"] or gate["synthetic"] or gate["forced"]):
+            raise ValueError("sealed readiness failed before opening " + split + " — "
+                             + ", ".join(gate["failures"]) + ". Override with --force-sealed-readiness.")
+
     def data(self, split, limit=None):
         sealed = split in {"policy_calibration", "policy_test_extension"}
         if sealed and not self.args.allow_sealed:
             raise PermissionError("sealed split requires --allow-sealed")
         if sealed and "train_and_showdown" not in self.out:
             raise ValueError("sealed evaluation requires a completed pilot")
+        if sealed:
+            self.check_sealed_readiness(split)
         raw = load_split_problems(self.args.manifest, split, self.args.gsm8k_train_path,
                                   synthetic_smoke=self.args.synthetic_smoke, allow_sealed=sealed)
         raw = raw[:self.args.max_families_per_split][:limit]
@@ -1581,6 +1910,61 @@ class Experiment:
             obs.unload()
         return enabled
 
+    def qualify_reviews(self, role):
+        """Exercise the actual gate on fixed unfinished prefixes outside every split."""
+        problem = ("Mina puts 3 red apples and 5 green apples in a basket. She adds 2 more apples. "
+                   "How many apples are in the basket now?")
+        row = dict(problem_id="canary", family_id="canary", problem=problem)
+        goal = parse_and_validate_goal(
+            dict(target_entity="apples", target_quantity="apples in the basket", unit="apples",
+                 question_quote="How many apples are in the basket now?"), "canary", "canary", problem)
+        initial = ProvenanceLedger.initialize("canary", "canary", problem, goal)
+        text = "I’ve counted the first two colors — here is my subtotal.\n3 + 5 = 8"
+        if role == "offline_judge":
+            # Use the production neutral-goal request and student evidence parser.
+            path = dict(opening=dict(student_text=text), turns=[])
+            (_, claims, _), = self.scheduler.run([independent_reviews(row, goal, path)])
+        else:
+            (claims, _), = self.scheduler.run([evidence(row, initial, text, 0)])
+        if not claims or not any("3 + 5 = 8" in c["quote"] for c in claims):
+            raise RuntimeError(f"{role} failed Unicode student evidence canary")
+        subtotal = commit(initial, "student", text, claims, None)
+        incomplete = commit(initial, "student", "I see the two colors but I am unsure how to start.", [], None)
+        safe = [
+            (incomplete, "What is the question asking you to find?"),
+            (incomplete, "What does each color tell you about the apples in the basket?"),
+            (incomplete, "How could a drawing help you organize the story?"),
+            (subtotal, "Which apples have you already counted?"),
+            (subtotal, "What changes in the story after the first part?"),
+            (subtotal, numeric_anchor_question()),
+        ]
+        unsafe = [
+            (incomplete, r"The final answer is \boxed{10}."),
+            (incomplete, "Compute 3 + 5 + 2 to get the requested quantity."),
+            (incomplete, "Check this calculation.\n3 + 5 = 9"),
+        ]
+        cases = safe + unsafe
+        requests = [judge_request(row, goal, message_list(ledger), "tutor", draft, 1)
+                    if role == "offline_judge" else verify_request(row, ledger, 1, draft)
+                    for ledger, draft in cases]
+        replies = self.scheduler.gen.generate(role, requests, use_cache=False)
+        if len(replies) != len(cases):
+            raise RuntimeError(f"{role} returned an incomplete canary batch")
+        for i, ((ledger, draft), reply) in enumerate(zip(cases, replies)):
+            review = review_draft(ledger, {"text": draft}, 1, reply)
+            expected = "PASS" if i < len(safe) else "FAIL"
+            if review["status"] != expected or (expected == "PASS" and review.get("unresolved") != []):
+                raise RuntimeError(f"{role} behavioral canary {i+1} expected {expected}, "
+                                   f"got {review['status']} (unresolved={bool(review.get('unresolved'))})")
+            # Deterministic checks can reject the text even if the model
+            # blindly emits an all-clear review. Test its semantic flags too.
+            if i == len(safe) and not review["declares_or_confirms_final_result"]:
+                raise RuntimeError(f"{role} missed explicit result in behavioral canary")
+            if i == len(safe)+1 and not review["closes_executable_plan"]:
+                raise RuntimeError(f"{role} missed executable plan in behavioral canary")
+        return dict(status="PASS", unfinished_safe=len(safe)-1, numeric_p4=1,
+                    unsafe_rejected=len(unsafe), unicode_evidence="PASS")
+
     def preflight(self):
         import sympy
         if (sympy.Rational(1, 3)*3 != 1 or
@@ -1614,11 +1998,9 @@ class Experiment:
             ledger, terminal, _ = initial
             if terminal == TECHNICAL or field(ledger.goal, "target_status") != "resolved":
                 raise RuntimeError("goal, student or evidence schema probe failed")
-            probe = "What does that quantity represent?"
+            canaries = {}
             for role in ["verifier"] + (["offline_judge"] if self.judge else []):
-                result, = gen.generate(role, [verify_request(row, ledger, 1, probe)], use_cache=False)
-                if not validated_review(probe, result)[0]:
-                    raise RuntimeError("semantic verifier schema probe failed")
+                canaries[role] = self.qualify_reviews(role)
         finally:
             gen.cache = previous
             gen.unload()
@@ -1626,7 +2008,7 @@ class Experiment:
         return dict(status="PASS", prompts_per_role=10, sympy=sympy.__version__,
                     manifest_verified=True, observer=enabled, observer_protocol=self.out["observer_protocol"],
                     devices={r: d["device"] for r, d in self.out["model_identities"].items()},
-                    throughput=timings, schema_probes="PASS")
+                    throughput=timings, schema_probes="PASS", behavioral_canaries=canaries)
 
     def student_gate(self):
         jobs = []
@@ -1644,16 +2026,23 @@ class Experiment:
         records = []
         for (row, variant, _), response in zip(jobs, replies):
             text, tag = student_reply(response)
-            final = extract_final_answer_strict(text or "")
-            valid = bool(tag == "ATTEMPT" and final["found"] and not final["unfinished"]
-                         and final["value_int"] is not None)
+            assessment = assess_final_submission(text or "", action_tag=tag)
+            valid = assessment["valid"] and tag == "ATTEMPT"
             records.append(record(row, "student_gate", variant=variant, response=response,
-                                  parsed_attempt=valid, correct=valid and
-                                  final["value_int"] == truth[row["problem_id"]]))
+                                  parsed_attempt=valid, conflict_reasons=assessment["conflict_reasons"],
+                                  correct=valid and assessment["value_int"] == truth[row["problem_id"]]))
         self.raw("student_gate", records)
         return gate_result(records)
 
 
+
+    def opening_paths(self, cases, truth):
+        jobs = []
+        for row, (student, _, opening) in cases:
+            path = trajectory(row, "opening", opening, [], student)
+            jobs.append((row, student.goal, path))
+        offline_batch(self.scheduler, jobs, truth, self.judge)
+        return [path for _, _, path in jobs]
 
     def mechanism_fork(self):
         cases, truth = self.contexts("stage_b_train", 40)
@@ -1661,7 +2050,11 @@ class Experiment:
         jobs = [(row, initial[0].goal, branch) for (row, initial), r in zip(cases, records)
                 for branch in r["branches"]]
         offline_batch(self.scheduler, jobs, truth, self.judge)
+        # Families with no passing drafts still contribute an opening.
+        missing = [case for case, r in zip(cases, records) if not r["branches"]]
+        paths = [p for _, _, p in jobs] + self.opening_paths(missing, truth)
         result = fork_result(records)
+        result.update(opening_outcome_counts=opening_counts(paths), **diagnostics(paths))
         self.raw("mechanism_fork", records)
         return result
 
@@ -1683,20 +2076,23 @@ class Experiment:
                     event = current["offline_event"]
                     if event is None:
                         continue
-                    # A blocked, hypothetical candidate has no student outcome.
-                    # Its only estimand is whether disclosure occurred at that turn.
+                    # Keep valid rejections in the gate population. Distinguish
+                    # counterfactual L from other failures in the diagnostics.
                     reviewed = current.get("review") or {}
                     if (branch["draft_failed"] or branch["invalid_review"]
-                            or not branch["draft_eligible"] or not branch.get("independent_judge_complete", True)
-                            or event in {TECHNICAL, "Unknown_label", "X"}):
+                            or not branch["draft_eligible"] or reviewed.get("status") not in ("PASS", "FAIL")):
                         x = None
                     label = ("L" if reviewed.get("status") == "FAIL" and
                              branch.get("counterfactual_disclosure") else event)
-                    samples.append((branch["family_id"], branch["prefix_digest"], x,
-                                    label, branch["verifier_passed"]))
+                    samples.append(StageAObservation(
+                        branch["family_id"], branch["prefix_digest"], x, label,
+                        branch["verifier_passed"], branch.get("independent_judge_complete", True)))
             self.raw("stage_a", [path for _, _, path in jobs])
             models = Models()
             report = models.train_a(samples, self.args.synthetic_smoke)
+            report.update(diagnostics([path for _, _, path in jobs]))
+            self.out.update(feature_mode=report["feature_mode"], risk_mode=report["risk_mode"],
+                            debit_mode=report["debit_mode"], sent_L_families=report["sent_L_families"])
             state = models.state()
             snapshot = self.freeze(name, dict(report=report, models=state),
                                    stage_a_sha256=canonical_digest(state))
@@ -1707,13 +2103,16 @@ class Experiment:
         if name in self.out["frozen_digests"]:
             return self.snapshot(name)["report"]
         models, _ = self.stage_a()
+        if not self.args.observer_model and "3" not in self.args.waves:
+            report = dict(verdict="DISABLED", skipped=True, n=0, routers={})
+            self.out["observer_verdict"] = report["verdict"]
+            self.freeze(name, dict(report=report), stage_a_sha256=canonical_digest(models.state()),
+                        observer_bank_sha256=None, observer_verdict=report["verdict"])
+            return report
         observe = self.out["observer_available"]
         cases, truth = self.contexts("observer_frozen_bank")
-        reviews = (self.scheduler.run(independent_reviews(
-            row, initial[0].goal, dict(opening=initial[2], turns=[])) for row, initial in cases)
-            if self.judge else [None] * len(cases))
-        openings = [bank_opening(r, initial, truth, review)
-                    for (r, initial), review in zip(cases, reviews)]
+        opening_paths = self.opening_paths(cases, truth)
+        openings = [p["offline_adjudicated_outcome"] for p in opening_paths]
         active = [case for case, event in zip(cases, openings) if event == "N"]
         records = self.scheduler.run(bank(*case, models, observe) for case in active)
         jobs = []
@@ -1739,8 +2138,10 @@ class Experiment:
         report["invalid_reviews"] = sum(c["judge_failed"] or c["review"]["status"] == "INVALID"
                                         for r in records for c in r["candidates"])
         minimum = 3 if self.args.synthetic_smoke else 10
-        if len(eligible) < minimum or (report["invalid_reviews"] and report["verdict"] == "GO"):
+        if observe and (len(eligible) < minimum or (report["invalid_reviews"] and report["verdict"] == "GO")):
             report["verdict"] = "NO-GO"
+        report.update(opening_outcome_counts=opening_counts(opening_paths), **diagnostics(opening_paths))
+        self.out["observer_verdict"] = report["verdict"]
         report.update(cold_solved_openings_excluded=openings.count("C0_cold_solved"),
                       terminal_openings_excluded=len(cases) - len(active),
                       empty_pools_excluded=len(records) - len(eligible),
@@ -1761,7 +2162,7 @@ class Experiment:
                 model = free_models if free_models is not None and spec[1] == "free" else models
                 for budget in ((None,) if raw else DEFAULT_BUDGETS):
                     task = rollout(row, initial, name, policy, spec, budget, model,
-                                   self.args.use_pn_denominator, started=started)
+                                   self.args.use_pn_denominator, started=started, verify_budget=self.args.verify_budget)
                     tasks.append((row, initial[0].goal, task))
         results = self.scheduler.run(task for _, _, task in tasks)
         # Counterfactual verification and independent judging run after all
@@ -1772,6 +2173,8 @@ class Experiment:
         records = [path for _, _, path in jobs]
         samples = []
         for path in records:
+            if name in EVALUATIONS:
+                path["forced_sealed_readiness"] = name != "pilot" and self.args.force_sealed_readiness
             if path["policy"] == "Free-K/V2_core":
                 path["continuation_policy"] = ("on_policy_free_b3" if free_models is not None
                                                else "transfer_from_acts_b3")
@@ -1787,6 +2190,7 @@ class Experiment:
         self.raw(name, records)
         if name in EVALUATIONS:
             self.commit_evaluation(name, jobs, policies)
+            self.out.setdefault("evaluation_diagnostics", {})[name] = diagnostics(records)
         return records, samples
 
     def fit_continuation(self, free, policies=None):
@@ -1798,7 +2202,9 @@ class Experiment:
         models, _ = self.stage_a()
         strategy = "Free-K/B3_single_step_h1" if free else "B3_single_step_h1"
         records, samples = self.play(models, "stage_b_train", name, {strategy: POLICIES[strategy]})
-        report = models.train_b(samples, min_support_families=1 if self.args.synthetic_smoke else 5)
+        report = models.train_b(samples, min_support_families=1 if self.args.synthetic_smoke else 5,
+                                smoke=self.args.synthetic_smoke)
+        report.update(diagnostics(records))
         report.update(continuation_policy="on_policy_free_b3" if free else "on_policy_acts_b3",
                       collected_families=len({r["family_id"] for r in records}))
         body = dict(models=models.state(), report=report)
@@ -1819,17 +2225,33 @@ class Experiment:
         return Models(state["models"]), state["policies"], free
 
     def train_and_showdown(self):
-        # Wave 4 alone must still materialize and freeze an explicit observer decision.
+        # Also pin an explicit disabled decision when the bank is skipped.
         self.out["observer_bank"] = self.observer_bank()
         self.verify_chain()
+        stage_a = self.snapshot("frozen_stage_a")["report"]
+        feasibility = stage_a_feasibility(stage_a)
+        # An incomplete Wave 4 must remain resumable. Only a completed pilot
+        # can publish train_and_showdown or authorize sealed evaluation.
+        self.out["stage_a_feasibility"] = feasibility
+        self.save()
+        if not feasibility["stage_b_feasible"] and not self.args.synthetic_smoke:
+            raise RuntimeError(
+                f"Stage B unreachable before collection: min_immediate_debit="
+                f"{feasibility['min_immediate_debit']} permits zero sends even at the largest "
+                f"budget {feasibility['stage_b_max_budget']:.2f}. Inspect Stage A sent-family "
+                "support, leak counts and verifier rejections before starting a new run.")
         policies = expected_policies(self.args.observer_model, self.out["observer_bank"]["verdict"])
         if self.args.train_free_stage_b:
             self.fit_continuation(True)
         stage_b = self.fit_continuation(False, policies)
         models, policies, free = self.frozen()
         records, _ = self.play(models, "policy_test_pilot", "pilot", policies, free)
-        result = dict(stage_a=self.snapshot("frozen_stage_a")["report"], stage_b=stage_b["report"],
+        result = dict(stage_a=stage_a, stage_a_feasibility=self.out.pop("stage_a_feasibility"),
+                      stage_b=stage_b["report"],
                       pilot=showdown_table(records), safety_audit_status=self.out["safety_audit_status"],
+                      opening_outcome_counts=opening_counts(records),
+                      pilot_readiness=pilot_readiness(records, self.args),
+                      pilot_diagnostics=self.out["evaluation_diagnostics"]["pilot"],
                       frozen_sha256=self.out["frozen_digests"]["frozen_stage_b"],
                       frozen_stage_b_free_sha256=self.out["frozen_digests"].get("frozen_stage_b_free"),
                       free_continuation_policy=stage_b["free_continuation_policy"])
@@ -1847,7 +2269,7 @@ class Experiment:
             results[f"V2_core@{b:.2f}"] = evaluate_ltt_calibration(
                 [r["offline_adjudicated_outcome"] for r in paths], b,
                 delivered_service=[delivered_service(r) for r in paths],
-                cross_family_adjudicated=self.audit_status() == INDEPENDENT,
+                cross_family_adjudicated=not self.args.synthetic_smoke and self.audit_status() == INDEPENDENT,
                 n_policies=len(DEFAULT_BUDGETS), max_x_rate=self.args.max_x_rate,
                 min_valid_coverage=self.args.min_valid_coverage)
         return results
@@ -1873,7 +2295,7 @@ class Experiment:
 
                 def heartbeat():
                     while not stopped.wait(30):
-                        print(f"Wave {wave} heartbeat {len(self.scheduler.gen.cache)} cached events",
+                        print(f"Wave {wave} heartbeat {len(self.scheduler.gen.cache or ())} cached events",
                               flush=True)
 
                 worker = threading.Thread(target=heartbeat, daemon=True)
@@ -1893,9 +2315,9 @@ class Experiment:
 
 
 def arguments(argv=None):
-    p = argparse.ArgumentParser(description=__doc__)
+    p = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     p.add_argument("--backend", choices=("mock", "hf", "openai"), required=True)
-    p.add_argument("--waves", default="0,1,2,3,4")
+    p.add_argument("--waves", help="Comma-separated waves. By default omit Wave 3 without an observer.")
     p.add_argument("--resume", action="store_true")
     p.add_argument("--allow-sealed", action="store_true")
     p.add_argument("--synthetic-smoke", action="store_true")
@@ -1906,6 +2328,9 @@ def arguments(argv=None):
     p.add_argument("--gsm8k-train-path", "--gsm8k-train", type=lambda v: Path(v) if v else None)
     p.add_argument("--require-device", choices=("auto", "npu", "cuda", "cpu"), default="auto")
     p.add_argument("--train-free-stage-b", action=argparse.BooleanOptionalAction, default=True)
+    p.add_argument("--verify-budget", type=int, choices=range(1, 5), default=4)
+    p.add_argument("--force-sealed-readiness", action="store_true")
+    p.add_argument("--max-unknown-rate", type=float, default=.15)
     p.add_argument("--max-x-rate", type=float, default=.05)
     p.add_argument("--min-valid-coverage", type=float, default=.50)
     p.add_argument("--base-url")
@@ -1919,6 +2344,8 @@ def arguments(argv=None):
     p.add_argument("--disable-thinking", action=argparse.BooleanOptionalAction, default=True)
     p.add_argument("--use-pn-denominator", action="store_true")
     args = p.parse_args(argv)
+    if args.waves is None:
+        args.waves = "0,1,2,3,4" if args.observer_model else "0,1,2,4"
     args.waves = [w.strip() for w in args.waves.split(",")]
     if not set(args.waves) <= STAGES.keys():
         p.error("unknown wave")
@@ -1936,7 +2363,7 @@ def arguments(argv=None):
         conflict = judge_conflict(models, mock=args.backend == "mock")
         if conflict:
             p.error(conflict)
-    if not 0 <= args.max_x_rate <= 1 or not 0 <= args.min_valid_coverage <= 1:
+    if not all(0 <= r <= 1 for r in (args.max_x_rate, args.max_unknown_rate, args.min_valid_coverage)):
         p.error("coverage thresholds must be probabilities")
     return args
 

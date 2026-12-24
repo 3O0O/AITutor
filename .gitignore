@@ -116,6 +116,7 @@ Info_*.csv
 /v2_overnight/**
 !/v2_overnight/tests/
 !/v2_overnight/manifests/
+!/v2_overnight/PROJECT_OVERVIEW_AND_MONITORING_GUIDE.md
 !/v2_overnight/README_OVERNIGHT_V2.md
 !/v2_overnight/__init__.py
 !/v2_overnight/backends.py

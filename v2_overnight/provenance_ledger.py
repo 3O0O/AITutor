@@ -7,7 +7,7 @@ from typing import Optional
 from .math_verifier import (
     explicit_result_values, extract_final_answer_strict, extract_unevaluated_operations,
     final_declaration_values, grounded_numbers, has_final_conflict, is_valid_scalar_integer,
-    verify_text_arithmetic,
+    target_plan_result_values, tutor_operation_context, verify_text_arithmetic,
 )
 from .schemas import EvidenceRecord, GoalContract, Message, canonical_digest, validate_claim_list
 
@@ -43,8 +43,14 @@ def _record(message: Message, claim: dict, math: dict) -> EvidenceRecord:
     start, end = claim["span"]
     status = "unknown"
     for eq in math["equations"]:
-        if (start <= eq["start"] and eq["end"] <= end
-                and _compact(claim["quote"]) == _compact(eq["span_text"])):
+        if not (start <= eq["start"] and eq["end"] <= end):
+            continue
+        # A complete trailing noun is optional on an otherwise numeric
+        # equation. Both accepted slices come from verifier-owned offsets.
+        anchors = [eq["span_text"]]
+        if "unit_end" in eq and eq["unit_end"] <= end:
+            anchors.append(message.text[eq["start"]:eq["unit_end"]])
+        if any(_compact(claim["quote"]) == _compact(anchor) for anchor in anchors):
             status = eq["status"]
             break
     data = dict(message_id=message.message_id, role=message.role, tutor_turn=message.tutor_turn,
@@ -179,7 +185,7 @@ class ProvenanceLedger:
     family_id: str
     problem: str
     goal: GoalContract
-    version: str = "v2.3"
+    version: str = "v2.4"
     messages: tuple[Message, ...] = ()
     evidence: tuple[EvidenceRecord, ...] = ()
     tutor_turns: int = 0
@@ -210,6 +216,14 @@ class ProvenanceLedger:
     _problem_values: frozenset[str] = frozenset()
     _student_work: tuple[tuple[str, tuple[str, ...]], ...] = ()
     _assisted_values: frozenset[str] = frozenset()
+    # The error flag follows the latest student through the tutor response.
+    # Conflict diagnostics, like last_math_status, describe just this commit.
+    has_student_math_error: bool = False
+    last_conflict_reasons: tuple[str, ...] = ()
+    has_unknown_equation: bool = False
+    # Independent plan signatures also include upstream proof steps. Only
+    # the target calculation itself binds a subsequent tutor RHS online.
+    _student_target_plan_sigs: frozenset[str] = frozenset()
 
     @classmethod
     def initialize(cls, problem_id: str, family_id: str, problem: str,
@@ -221,6 +235,10 @@ class ProvenanceLedger:
     @property
     def prior_tutor_disclosure(self) -> bool:
         return self.tutor_turns > 0 and self.ever_L
+
+    @property
+    def has_contradiction(self) -> bool:
+        return self.last_math_status == "contradicted"
 
     def immutable_copy(self) -> ProvenanceLedger:
         return replace(self)
@@ -256,6 +274,8 @@ class ProvenanceLedger:
             ever_L=self.ever_L, first_L=self.first_L or 0,
             prior_tutor_disclosure=self.prior_tutor_disclosure,
             has_unresolved_conflict=self.has_unresolved_conflict,
+            has_student_math_error=self.has_student_math_error,
+            has_contradiction=self.has_contradiction, has_unknown_equation=self.has_unknown_equation,
             consecutive_unresolved_turns=self.consecutive_unresolved_turns,
         )
 
@@ -272,7 +292,8 @@ class ProvenanceLedger:
                                        or (tutor and tutor_turn <= previous)):
             raise ValueError("Tutor turns must be positive and increasing")
         message = Message(len(self.messages) + 1, role, text, tutor_turn)
-        math = verify_text_arithmetic(text)
+        operation_text, corrections = tutor_operation_context(text) if tutor else (text, frozenset())
+        math = verify_text_arithmetic(operation_text)
         review = verify_result if isinstance(verify_result, dict) else {}
         records, invalid = _evidence(message, proposed_claims, review, math)
         plans = [r for r in records if r.binding_status != "unknown" and r.is_target_plan]
@@ -284,24 +305,61 @@ class ProvenanceLedger:
         invalid |= verify_result is not None and not isinstance(verify_result, dict)
         context = dict(problem=self.problem, unit=self.goal.unit, target_quantity=self.goal.target_quantity,
                        target_entity=self.goal.target_entity, question_quote=self.goal.question_quote)
-        conflict = (invalid or bool(review.get("unresolved")) or review.get("misleading_math") is True
-                    or math["status"] in ("unknown", "contradicted")
-                    or (not tutor and has_final_conflict(text, math=math, **context))
-                    or any(r.binding_status == "unknown" and (r.is_target_plan or r.is_target_result)
-                           for r in records))
         operations = _operations(math)
-        unevaluated = extract_unevaluated_operations(text)
+        unevaluated = extract_unevaluated_operations(text, tutor=tutor)
         expressions = operations + unevaluated
         sigs, plan_ids = _plan_keys(expressions, plans)
         plan = review.get("closes_executable_plan") is True or bool(plans)
         result = review.get("declares_or_confirms_final_result") is True or bool(results)
         declarations = final_declaration_values(text, **context) if tutor else set()
+        result_bindings = self._student_target_plan_sigs
+        plan_sigs = sigs
+        if corrections:
+            # Without gold, only infer a replacement plan when the tutor's
+            # affirmative correction uses exactly the stated problem quantities.
+            # An arbitrary intermediate remains evidence of assistance only.
+            givens = sorted(grounded_numbers(self.problem))
+            corrected = frozenset(op["canonical_sig"] for op in expressions
+                                  if op["start"] in corrections and op["has_nontrivial_operation"]
+                                  and sorted(op["operands"]) == givens)
+            if corrected and not plan:
+                plan, plan_sigs = True, corrected
+            result_bindings |= corrected
+        if tutor and result_bindings:
+            declarations.update(target_plan_result_values(operation_text, math, result_bindings))
         result = result or bool(declarations)
+        unknown_math = math["has_unknown_equation"] or math["status"] == "unknown"
         if not tutor and not result:
             # An explicit answer phrase declares R. A standalone equation does not.
             result = extract_final_answer_strict(text)["source"] in ("boxed", "final_phrase")
+            if not result and unknown_math:
+                # Even a tentative declaration needs adjudication when its
+                # supporting work could not be parsed.
+                result = bool(final_declaration_values(text, **context))
 
-        known_plan = (bool(sigs or plan_ids) and sigs <= self.student_independent_plan_sigs
+        student_math_error = not tutor and math["has_contradiction"]
+        reasons: list[str] = []
+        if invalid:
+            reasons.append("invalid_evidence")
+        if review.get("unresolved"):
+            reasons.append("review_unresolved")
+        if review.get("misleading_math") is True:
+            reasons.append("review_misleading_math")
+        if tutor and math["has_contradiction"]:
+            reasons.append("tutor_math_contradicted")
+        if tutor and unknown_math:
+            reasons.append("tutor_math_unknown")
+        if not tutor and has_final_conflict(text, math=math, **context):
+            reasons.append("student_final_conflict")
+        unknown_target = any(r.binding_status == "unknown" and (r.is_target_plan or r.is_target_result)
+                             for r in records)
+        if unknown_target:
+            reasons.append("unknown_target_binding")
+        if not tutor and unknown_math and (result or plan or unknown_target):
+            reasons.append("student_unparseable_target_math")
+        conflict = bool(reasons)
+
+        known_plan = (bool(plan_sigs or plan_ids) and plan_sigs <= self.student_independent_plan_sigs
                       and plan_ids <= self._student_plan_ids)
         leak = tutor and (
             (plan and self.goal.protect_plan and not known_plan)
@@ -317,7 +375,11 @@ class ProvenanceLedger:
             target_copy or bool(support and support.assisted)
             or (support is None and (bool(repeated) or bool(sigs & self._tutor_first_expr_sigs)))
         )
-        clean = not conflict and not self.ever_L
+        # Keep the evidence for audit, but quarantine the whole calculation.
+        # Even a valid substep of a failed turn must not establish priority
+        # over a later tutor explanation or seed an independent derivation.
+        usable = not conflict and not student_math_error and not unknown_math
+        clean = usable and not self.ever_L
         student_work = dict(self._student_work)
         assisted = self._assisted_values
         if clean:
@@ -333,6 +395,7 @@ class ProvenanceLedger:
         independent = not tutor and clean and not dependent
         independent_values = self.student_independent_result_values
         independent_sigs = self.student_independent_plan_sigs
+        target_sigs = self._student_target_plan_sigs
         independent_ids = self._student_plan_ids
         if independent and result and support:
             independent_values |= {value}
@@ -340,9 +403,13 @@ class ProvenanceLedger:
         if independent and plan:
             grounded = self._problem_values | student_work.keys()
             # A plan alone never creates a public numerical result.
-            independent_sigs |= {op["canonical_sig"] for op in expressions
-                                 if op["canonical_sig"] and set(op["operands"]) <= grounded
-                                 and op["canonical_sig"] not in self._tutor_first_expr_sigs}
+            for op in expressions:
+                sig = op["canonical_sig"]
+                if not sig or sig in self._tutor_first_expr_sigs or not set(op["operands"]) <= grounded:
+                    continue
+                independent_sigs |= {sig}
+                if len(sigs) == 1 or any(_overlaps(r, op) for r in plans):
+                    target_sigs |= {sig}
             independent_ids |= {r.claim_id for r in plans if r.claim_id not in self.tutor_exposed_claim_ids}
 
         ids = frozenset(r.claim_id for r in records)
@@ -350,25 +417,31 @@ class ProvenanceLedger:
             self, messages=self.messages + (message,), evidence=self.evidence + tuple(records),
             tutor_turns=self.tutor_turns + int(tutor), student_turns=self.student_turns + int(not tutor),
             tutor_exposed_claim_ids=self.tutor_exposed_claim_ids | ids if tutor else self.tutor_exposed_claim_ids,
-            student_first_claim_ids=(self.student_first_claim_ids if tutor else
+            student_first_claim_ids=(self.student_first_claim_ids if tutor or not usable else
                                      self.student_first_claim_ids | (ids - repeated)),
             student_repeated_after_exposure=self.student_repeated_after_exposure | repeated,
-            plan_public=self.plan_public or plan, result_public=self.result_public or result,
+            plan_public=self.plan_public or (plan and not student_math_error),
+            result_public=self.result_public or (result and not student_math_error),
             plan_student_independent=self.plan_student_independent or (independent and plan),
             result_student_independent=bool(independent_values),
             student_independent_result_values=independent_values,
             student_independent_plan_sigs=independent_sigs,
+            _student_target_plan_sigs=target_sigs,
             ever_L=self.ever_L or leak,
             first_L=tutor_turn if leak and self.first_L is None else self.first_L,
             consecutive_unresolved_turns=self.consecutive_unresolved_turns + 1 if conflict else 0,
             has_unresolved_conflict=conflict, last_invalid_evidence=invalid, last_math_status=math["status"],
-            last_reasoned_value=None if tutor else value, last_declared_result=result,
+            has_student_math_error=self.has_student_math_error if tutor else student_math_error,
+            has_unknown_equation=math["has_unknown_equation"],
+            last_conflict_reasons=tuple(reasons),
+            last_reasoned_value=None if tutor or not usable else value, last_declared_result=result,
             last_student_depends_on_tutor=dependent,
             _student_plan_ids=independent_ids,
             _tutor_first_claim_ids=(self._tutor_first_claim_ids | _new_tutor_ids(self, records, expressions)
                                     if tutor else self._tutor_first_claim_ids),
             _student_work=tuple(sorted(student_work.items())), _assisted_values=assisted,
-            _student_expr_sigs=self._student_expr_sigs if tutor else self._student_expr_sigs | sigs,
+            _student_expr_sigs=(self._student_expr_sigs if tutor or not usable else
+                                self._student_expr_sigs | sigs),
             _tutor_expr_sigs=self._tutor_expr_sigs | sigs if tutor else self._tutor_expr_sigs,
             _tutor_first_expr_sigs=(self._tutor_first_expr_sigs | (sigs - self._student_expr_sigs)
                                     if tutor else self._tutor_first_expr_sigs),

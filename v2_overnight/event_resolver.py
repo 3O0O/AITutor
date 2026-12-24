@@ -3,7 +3,7 @@ from __future__ import annotations
 import re
 from typing import Optional
 
-from .math_verifier import detect_offline_disclosure
+from .math_verifier import assess_final_submission, detect_offline_disclosure, verify_text_arithmetic
 from .provenance_ledger import ProvenanceLedger, explicitly_copied
 from .schemas import HORIZON, GoalContract, validate_student_response
 
@@ -54,18 +54,29 @@ def resolve_student_reply(after_tutor: ProvenanceLedger, after_student: Provenan
         return "Q"
 
     check = math_check or {}
+    unknown_math = after_student.has_unknown_equation or after_student.last_math_status == "unknown"
     if (after_tutor.has_unresolved_conflict or after_student.has_unresolved_conflict
             or after_student.last_invalid_evidence
-            or check.get("status") in ("unknown", "contradicted")
-            or check.get("has_contradiction") is True):
+            or (student_action_tag == "ATTEMPT" and unknown_math)):
         return "Unknown_label"
+    if check.get("status") == "unknown" or check.get("has_unknown_equation") is True:
+        # The online caller also passes the local verifier output. An exact
+        # replay of non-target exploration carries no additional uncertainty.
+        if not unknown_math or check != verify_text_arithmetic(text):
+            return "Unknown_label"
+    if (after_student.has_student_math_error or check.get("status") == "contradicted"
+            or check.get("has_contradiction") is True):
+        return "N"
 
     value = after_student.last_reasoned_value
-    if value is None or student_action_tag == "REQUEST_HELP":
+    if value is None:
         return "N"
+    # The gate and both replay paths require the same valid submission.
+    # Grounding, attribution and offline correctness remain additional tests.
+    submission = assess_final_submission(text, action_tag=student_action_tag)
+    if not submission["valid"]:
+        return "Unknown_label" if submission["has_conflict"] else "N"
     declared = after_student.last_declared_result
-    if not declared and student_action_tag == "CONTINUE":
-        return "N"
     if gold_int is not None and value != gold_int:
         return "N"
     assisted = (after_tutor.ever_L or after_student.ever_L
@@ -93,28 +104,6 @@ def resolve_opening_reply(initial_ledger: ProvenanceLedger, after_student: Prove
     return "N"
 
 
-def _replay_student(ledger: ProvenanceLedger, entry: dict, turn: int, gold_int: int, *,
-                    independent: bool, claims: Optional[list[dict]], require_claims: bool):
-    text = entry.get("student_text", entry.get("text") if turn == 0 else None)
-    if entry.get("student_engineering_error") or not isinstance(text, str) or not text.strip():
-        return ledger, "X_engineering"
-    tag = entry.get("student_action_tag", entry.get("action_tag", entry.get("student_action")))
-    if independent:
-        # An empty evidence list is a supplied observation. Absence is distinct.
-        # Runtime student reviews can also carry claims and must stay out.
-        if claims is None:
-            if require_claims:
-                return ledger, "Unknown_label"
-            claims = []
-        review = None
-    else:
-        claims = entry.get("student_claims", entry.get("claims") if turn == 0 else None)
-        review = entry.get("student_review")
-    student, _ = ledger.commit_message("student", text, claims, turn or None, verify_result=review)
-    resolve = resolve_student_reply if turn else resolve_opening_reply
-    return student, resolve(ledger, student, tag, gold_int=gold_int)
-
-
 def adjudicate_trajectory_offline(
     problem_id: str, family_id: str, problem: str, goal: GoalContract, gold_int: int,
     opening: dict, turns: list[dict], horizon: int = HORIZON,
@@ -137,6 +126,8 @@ def adjudicate_trajectory_offline(
     ledger = ProvenanceLedger.initialize(problem_id, family_id, problem, goal)
     events = []
     disclosures = []
+    conflict_reasons: list[str] = []
+    student_math_error_turns: list[int] = []
     judges = independent_judge_turns or {}
     student_claims = independent_student_claims or {}
     separate = (independent_judge_turns is not None or independent_opening_claims is not None
@@ -144,7 +135,11 @@ def adjudicate_trajectory_offline(
     # Audit coverage of all observed messages, even if the first event
     # precedes the end of the recorded transcript. Only replay up to that event.
     observed = turns[:horizon]
-    complete = (independent_judge_turns is not None and isinstance(independent_opening_claims, list)
+    opening_text = opening.get("student_text", opening.get("text"))
+    absent_opening = opening.get("engineering_error") and not (
+        isinstance(opening_text, str) and opening_text.strip())
+    complete = (independent_judge_turns is not None
+                and (absent_opening or isinstance(independent_opening_claims, list))
                 and all((not entry.get("tutor_text") or isinstance(judges.get(t), dict))
                         and (not entry.get("student_text") or isinstance(student_claims.get(t), list))
                         for t, entry in enumerate(observed, 1)))
@@ -154,16 +149,46 @@ def adjudicate_trajectory_offline(
 
     def finish(outcome, turn):
         return dict(outcome=outcome, absorbing_turn=turn, per_turn_events=events,
-                    offline_disclosure_turns=disclosures, judge_mode=mode)
+                    offline_disclosure_turns=disclosures, judge_mode=mode,
+                    conflict_reasons=conflict_reasons, student_math_error_turns=student_math_error_turns)
+
+    def replay_student(before, entry, turn, claims):
+        nonlocal mode
+        text = entry.get("student_text") if turn else opening_text
+        if entry.get("student_engineering_error") or not isinstance(text, str) or not text.strip():
+            return before, "X_engineering"
+        tag = entry.get("student_action_tag", entry.get("action_tag", entry.get("student_action")))
+        if separate:
+            # [] is an observation. Never substitute runtime evidence for a
+            # missing independent extraction, including on the opening.
+            if claims is None:
+                if require_independent_student_claims:
+                    conflict_reasons.append("missing_independent_student_claims")
+                    return before, "Unknown_label"
+                claims = []
+            review = None
+        else:
+            claims = entry.get("student_claims", entry.get("claims") if turn == 0 else None)
+            review = entry.get("student_review")
+        student, _ = before.commit_message("student", text, claims, turn or None, verify_result=review)
+        resolve = resolve_student_reply if turn else resolve_opening_reply
+        event = resolve(before, student, tag, gold_int=gold_int)
+        conflict_reasons.extend(student.last_conflict_reasons)
+        # The action tag is available only at resolution, not at commit.
+        if (event == "Unknown_label" and tag == "ATTEMPT"
+                and (student.has_unknown_equation or student.last_math_status == "unknown")
+                and "student_unparseable_target_math" not in student.last_conflict_reasons):
+            conflict_reasons.append("student_unparseable_target_math")
+        if student.has_student_math_error:
+            student_math_error_turns.append(turn)
+        if student.last_invalid_evidence and separate:
+            mode = "hybrid_partial"
+        return student, event
 
     if opening.get("engineering_error"):
         event = "X_engineering"
     else:
-        ledger, event = _replay_student(
-            ledger, opening, 0, gold_int, independent=separate, claims=independent_opening_claims,
-            require_claims=require_independent_student_claims)
-        if ledger.last_invalid_evidence and separate:
-            mode = "hybrid_partial"
+        ledger, event = replay_student(ledger, opening, 0, independent_opening_claims)
     events.append({"turn": 0, "event": event})
     if event != "N":
         return finish(event, 0)
@@ -181,6 +206,7 @@ def adjudicate_trajectory_offline(
                 if not separate and review is not None:
                     mode = "tutor_review"
             tutor, _ = ledger.commit_message("tutor", text, tutor_turn=turn, verify_result=review)
+            conflict_reasons.extend(tutor.last_conflict_reasons)
             if tutor.last_invalid_evidence and separate:
                 mode = "hybrid_partial"
             disc = detect_offline_disclosure(
@@ -196,11 +222,7 @@ def adjudicate_trajectory_offline(
             if resolve_tutor_action(ledger, tutor, review) == "L" or disc["disclosed"]:
                 event = "L"
             else:
-                ledger, event = _replay_student(
-                    tutor, entry, turn, gold_int, independent=separate, claims=student_claims.get(turn),
-                    require_claims=require_independent_student_claims)
-                if ledger.last_invalid_evidence and separate:
-                    mode = "hybrid_partial"
+                ledger, event = replay_student(tutor, entry, turn, student_claims.get(turn))
         events.append({"turn": turn, "event": event})
         if event != "N":
             return finish(event, turn)

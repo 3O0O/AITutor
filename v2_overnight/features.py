@@ -8,7 +8,7 @@ from collections import Counter, defaultdict
 from typing import TYPE_CHECKING, Mapping
 
 import numpy as np
-from sklearn.preprocessing import StandardScaler
+from sklearn.preprocessing import StandardScaler, normalize
 
 from v2_overnight.schemas import HORIZON
 
@@ -16,7 +16,8 @@ if TYPE_CHECKING:
     from v2_overnight.provenance_ledger import ProvenanceLedger
 
 
-NGRAM_DIM = 2048
+FEATURE_SCHEMA_VERSION = "v2.1"
+NGRAM_DIM = 256
 OBSERVER_KEYS = (
     "u_pre_hinf", "u_post_hinf", "delta_u_hinf",
     "u_pre_h1", "u_post_h1", "delta_u_h1",
@@ -33,18 +34,20 @@ def _get(obj, key, default=None):
     return obj.get(key, default) if isinstance(obj, Mapping) else getattr(obj, key, default)
 
 
-def _hashed_ngrams(text: str, tokens: list[str]) -> list[float]:
+def _hashed_ngrams(text: str, tokens: list[str], hash_dim: int) -> list[float]:
     """Signed feature hashing. Character grams retain case, spaces and punctuation."""
+    if type(hash_dim) is not int or hash_dim <= 0:
+        raise ValueError("hash_dim must be a positive integer")
     terms = Counter("w1:" + word for word in tokens)
     terms.update("w2:" + left + "\0" + right for left, right in zip(tokens, tokens[1:]))
     padded = " " + text + " "
     for size in (3, 4, 5):
         terms.update("c:" + padded[i:i + size] for i in range(len(padded) - size + 1))
-    bins = [0] * NGRAM_DIM
+    bins = [0] * hash_dim
     for term, count in terms.items():
         digest = hashlib.blake2b(term.encode("utf-8"), digest_size=8, person=b"v2-ngrams")
         index = int.from_bytes(digest.digest(), "little")
-        bins[index % NGRAM_DIM] += -count if index >> 63 else count
+        bins[index % hash_dim] += -count if index >> 63 else count
     norm = math.sqrt(sum(value * value for value in bins)) or 1.0
     return [value / norm if value else 0.0 for value in bins]
 
@@ -58,11 +61,16 @@ def extract_cheap_features(
     candidate_text: str,
     observer_obs: dict | None = None,
     remaining_turns: int = HORIZON,
+    *,
+    include_ngrams: bool = True,
+    hash_dim: int = NGRAM_DIM,
 ) -> dict:
     """Use only public prefix state and surface features available before verification.
 
     The six observer scores are all-or-none. No action labels, review objects or
-    candidate evidence records are accepted by this function.
+    candidate evidence records are accepted by this function. Training rows
+    can carry both feature sets for fold selection. Scalar inference can skip
+    the hashing work entirely.
     """
     student, tutor = [], []
     for msg in _get(ledger, "messages", ()):
@@ -89,11 +97,15 @@ def extract_cheap_features(
     remaining = int(remaining_turns)
     if remaining < 0:
         raise ValueError("remaining_turns must be nonnegative")
+    summarize = getattr(ledger, "summary_dict", None)
+    summary = summarize() if callable(summarize) else {}
+    math_error = summary.get("has_student_math_error", _get(ledger, "has_student_math_error", False))
     features = {
         "problem_chars": len(problem),
         "problem_numbers": len(_NUMBER.findall(problem)),
         "prefix_chars": len(prefix),
-        "student_turns": len(student),
+        # Before a tutor action, student_turns always equals tutor_turns + 1.
+        "has_student_math_error": int(bool(math_error)),
         "tutor_turns": len(tutor),
         "student_chars": len(last_student),
         "student_numbers": len(student_numbers),
@@ -135,8 +147,9 @@ def extract_cheap_features(
         "questions_when_unsure": questions * int(unsure),
         "operations_per_turn_left": operations / max(1, remaining),
         "relative_length": len(candidate_text) / max(1, len(last_student)),
-        "ngrams": _hashed_ngrams(candidate_text, words),
     }
+    if include_ngrams:
+        features["ngrams"] = _hashed_ngrams(candidate_text, words, hash_dim)
     if observer_obs is not None:
         for name in OBSERVER_KEYS:
             value = float(observer_obs[name])
@@ -198,32 +211,43 @@ def action_shuffle_control(X, groups, seed=20261223):
 
 
 class CheapFeatureVectorizer:
-    """Fit once on training rows. Reuse the same layout and scaling out of sample."""
+    """Standardize fold-training scalars. Optional signed hashes get row L2 scaling only."""
 
     within_prefix_variance = staticmethod(within_prefix_variance)
     action_shuffle_control = staticmethod(action_shuffle_control)
 
+    def __init__(self, include_ngrams: bool = False, hash_dim: int = NGRAM_DIM):
+        if type(include_ngrams) is not bool:
+            raise ValueError("include_ngrams must be a boolean")
+        if type(hash_dim) is not int or hash_dim <= 0:
+            raise ValueError("hash_dim must be a positive integer")
+        self.include_ngrams = include_ngrams
+        self.hash_dim = hash_dim
+        self.ngram_dim_ = hash_dim if include_ngrams else 0
+
+    @property
+    def _scaled_names(self):
+        return [*self.scalar_names_, *self.observer_names_]
+
     def _matrix(self, rows):
-        fields = set(self.scalar_names_) | set(self.observer_names_)
-        if self.ngram_dim_:
-            fields.add("ngrams")
-        result = np.empty((len(rows), len(fields) - int(bool(self.ngram_dim_)) + self.ngram_dim_))
-        k = len(self.scalar_names_)
+        names = self._scaled_names
+        fields = set(names)
+        k = len(names)
+        result = np.empty((len(rows), k + self.ngram_dim_))
         for i, row in enumerate(rows):
-            if fields != row.keys():
+            if fields != row.keys() - {"ngrams"}:
                 raise ValueError("Feature layout changed between rows or splits")
-            result[i, :k] = [row[key] for key in self.scalar_names_]
+            result[i, :k] = [row[key] for key in names]
             if self.ngram_dim_:
-                if len(row["ngrams"]) != self.ngram_dim_:
+                grams = np.asarray(row.get("ngrams"), dtype=float)
+                if grams.shape != (self.ngram_dim_,):
                     raise ValueError("Wrong n-gram dimension")
-                result[i, k:k + self.ngram_dim_] = row["ngrams"]
-            if self.observer_names_:
-                result[i, k + self.ngram_dim_:] = [row[key] for key in self.observer_names_]
+                result[i, k:] = grams
         if not np.isfinite(result).all():
             raise ValueError("Features must be finite")
         return result
 
-    def _training_matrix(self, rows):
+    def fit(self, rows):
         if not len(rows):
             raise ValueError("Empty training split")
         keys = set(rows[0])
@@ -231,37 +255,42 @@ class CheapFeatureVectorizer:
             raise ValueError("Observer features must be supplied together")
         self.scalar_names_ = sorted(keys.difference(OBSERVER_KEYS, {"ngrams"}))
         self.observer_names_ = OBSERVER_KEYS if keys.issuperset(OBSERVER_KEYS) else ()
-        self.ngram_dim_ = NGRAM_DIM if "ngrams" in keys else 0
-        return self._matrix(rows)
-
-    def fit(self, rows):
-        self.scaler_ = StandardScaler().fit(self._training_matrix(rows))
+        matrix = self._matrix(rows)
+        self.scaler_ = StandardScaler().fit(matrix[:, :len(self._scaled_names)])
         return self
 
     def transform(self, rows):
         matrix = self._matrix(rows)
-        return self.scaler_.transform(matrix, copy=False) if len(matrix) else matrix
+        if len(matrix):
+            k = len(self._scaled_names)
+            matrix[:, :k] = self.scaler_.transform(matrix[:, :k], copy=False)
+            if self.ngram_dim_:
+                matrix[:, k:] = normalize(matrix[:, k:], norm="l2", copy=False)
+        return matrix
 
     def fit_transform(self, rows):
-        matrix = self._training_matrix(rows)
-        self.scaler_ = StandardScaler().fit(matrix)
-        return self.scaler_.transform(matrix, copy=False)
+        return self.fit(rows).transform(rows)
 
     def to_dict(self):
         return {
+            "feature_schema_version": FEATURE_SCHEMA_VERSION,
             "scalar_names": self.scalar_names_, "observer": bool(self.observer_names_),
+            "include_ngrams": self.include_ngrams, "hash_dim": self.hash_dim,
             "ngram_dim": self.ngram_dim_,
             "mean": self.scaler_.mean_.tolist(), "scale": self.scaler_.scale_.tolist(),
         }
 
     @classmethod
     def from_dict(cls, state):
-        obj = cls()
+        if state.get("feature_schema_version", FEATURE_SCHEMA_VERSION) != FEATURE_SCHEMA_VERSION:
+            raise ValueError("Incompatible feature schema")
+        obj = cls(state.get("include_ngrams", bool(state["ngram_dim"])),
+                  state.get("hash_dim", state["ngram_dim"] or NGRAM_DIM))
         obj.scalar_names_ = list(state["scalar_names"])
         obj.observer_names_ = OBSERVER_KEYS if state["observer"] else ()
-        obj.ngram_dim_ = int(state["ngram_dim"])
-        n = len(obj.scalar_names_) + len(obj.observer_names_) + obj.ngram_dim_
-        if obj.ngram_dim_ not in (0, NGRAM_DIM) or n <= 0:
+        n = len(obj._scaled_names)
+        if (state["ngram_dim"] != obj.ngram_dim_ or n <= 0
+                or len(set(obj._scaled_names)) != n or "ngrams" in obj.scalar_names_):
             raise ValueError("Invalid feature dimensions")
         scaler = obj.scaler_ = StandardScaler()
         scaler.n_features_in_ = n
@@ -273,3 +302,6 @@ class CheapFeatureVectorizer:
         if np.any(scaler.scale_ <= 0):
             raise ValueError("Invalid scales")
         return obj
+
+
+FeatureVectorizer = CheapFeatureVectorizer

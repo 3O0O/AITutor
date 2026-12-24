@@ -6,13 +6,15 @@ an answer, verifier output or action type as a covariate.
 from __future__ import annotations
 
 from collections import Counter
-from math import fsum, isfinite
+from functools import lru_cache
+from math import expm1, fsum, isfinite, log1p
 from warnings import catch_warnings, filterwarnings
 
 import numpy as np
 from sklearn.linear_model import LogisticRegression
 
-from v2_overnight.schemas import ABSORBING_EVENTS, EVENTS
+from v2_overnight.calibration_and_stats import clopper_pearson_upper
+from v2_overnight.schemas import ABSORBING_EVENTS, EVENTS, HORIZON
 
 
 JOINT_SLOTS = tuple(
@@ -159,6 +161,10 @@ class _Multinomial:
             raise ValueError("Non-finite model fit")
         self.coef_ = model.coef_
         self.intercept_ = model.intercept_
+        if n == 2:
+            # sklearn returns one log-odds row for binary logistic regression.
+            self.coef_ = np.vstack((np.zeros_like(model.coef_), model.coef_))
+            self.intercept_ = np.r_[0., model.intercept_]
         return self
 
     def _logits(self, X, mask=None):
@@ -212,21 +218,94 @@ class ImmediateHead(_Multinomial):
     """A normal sent utterance cannot be an explicit escalation."""
 
     def fit(self, X, labels, family_ids):
+        self.sent_n = len(labels)
+        self.sent_L_count = sum(1 for y in labels if y == "L")
+        self.sent_families = len(set(family_ids))
+        self.sent_L_families = len({f for f, y in zip(family_ids, labels) if y == "L"})
         return self._fit(_matrix(X), labels, family_ids)
+
+    def to_dict(self):
+        return dict(super().to_dict(), sent_n=self.sent_n, sent_L_count=self.sent_L_count,
+                    sent_families=self.sent_families, sent_L_families=self.sent_L_families)
+
+    @classmethod
+    def from_dict(cls, state):
+        obj = super().from_dict(state)
+        obj.sent_n = state.get("sent_n", 0)
+        obj.sent_L_count = state.get("sent_L_count", 0)
+        # Legacy row counts cannot establish independent family support.
+        obj.sent_families = state.get("sent_families", 0)
+        obj.sent_L_families = state.get("sent_L_families", 0)
+        n, k = obj.sent_families, obj.sent_L_families
+        if (any(type(v) is not int for v in (obj.sent_n, obj.sent_L_count, n, k))
+                or not 0 <= k <= n <= obj.sent_n or not k <= obj.sent_L_count <= obj.sent_n
+                or n - k > obj.sent_n - obj.sent_L_count
+                or (n and bool(k) != bool(obj.sent_L_count))):
+            raise ValueError("Invalid sent outcome counts")
+        return obj
 
     def predict_proba(self, X, normal_sent=True):
         return self._probabilities(_matrix(X), "E" if normal_sent else None)
 
 
-class PreGateRiskHead(ImmediateHead):
-    """Binary disclosure readout in the common event-vector representation."""
+class PreGateRiskHead(_Multinomial):
+    """L encodes rejection or observed disclosure. N includes censored replies after PASS."""
+
+    classes = ("L", "N")
+
+    def fit(self, X, labels, family_ids):
+        return self._fit(_matrix(X), labels, family_ids)
 
     def predict_proba(self, X, normal_sent=True):
-        logits = self._logits(_matrix(X))
-        # The other event slots receive priors at fit time. They are not
-        # possible outcomes of a disclosure-only measurement.
-        scores = self._softmax(logits[:, [EVENTS.index("L"), EVENTS.index("N")]], ("L", "N"))
+        scores = self._probabilities(_matrix(X))
         return [dict(dict.fromkeys(EVENTS, 0.), **pair) for pair in scores]
+
+
+@lru_cache(maxsize=128)
+def residual_rate(k, n):
+    """Upper limit on the fraction of sent families with any observed leak."""
+    return clopper_pearson_upper(k, n, alpha=.20)
+
+
+def debit_metadata(first):
+    n, k = first.sent_families, first.sent_L_families
+    # Phase in only upward corrections, from 1/5 at five to full weight at nine.
+    weight = min(1., max(0., (k - 4) / 5))
+    return dict(sent_families=n, sent_L_families=k, sent_n=first.sent_n,
+                sent_L_count=first.sent_L_count, residual_rate=residual_rate(k, n),
+                direct_weight=weight,
+                risk_mode="direct_sent_head" if weight else "residual_pre_gate_scaled",
+                debit_mode="family_cp_floored_sent" if weight else "family_cp_pre_gate")
+
+
+def sent_predictions(first, pre, X):
+    """Use the same debit for grouped validation, holdout and deployment.
+
+    Spread the family score over HORIZON equal hazards before applying the
+    per-send head's upward correction. This is a policy surrogate. The
+    conditional Stage B predictions are already on the one-turn scale.
+    """
+    risks = [p["L"] for p in pre.predict_proba(X)]
+    sent = first.predict_proba(X)
+    meta = debit_metadata(first)
+    upper, weight = meta["residual_rate"], meta["direct_weight"]
+    for i, (p, risk) in enumerate(zip(sent, risks)):
+        family_risk = upper + risk * upper * (1 - upper)
+        floor = 1. if family_risk >= 1. else -expm1(log1p(-family_risk) / HORIZON)
+        # At full weight use max directly to avoid one-ulp dips on a plateau.
+        leak = max(floor, p["L"]) if weight == 1. else floor + weight * max(0., p["L"] - floor)
+        rest = {e: p[e] for e in EVENTS if e not in ("L", "E")}
+        mass = fsum(rest.values())
+        if not mass:  # extreme softmax underflow
+            rest["N"] = mass = 1.
+        # Close on the largest nonstructural cell to avoid rounding negatives.
+        last = max(rest, key=rest.get)
+        row = {"L": leak, "E": 0.}
+        row.update({e: (1 - leak) * (v / mass) for e, v in rest.items() if e != last})
+        row[last] = 1. - sum(row.values())
+        _check_pmf(row)
+        sent[i] = row
+    return sent, [float(1 - risk) for risk in risks]
 
 
 class ContinuationHead(_Multinomial):
@@ -317,14 +396,15 @@ class RecastJointHead(_Multinomial):
 
 
 class EmpiricalConstantHead:
-    """Unsmoothed fold-training frequencies with the same family weights."""
+    """Family-weighted frequencies, optionally with a symmetric prior."""
 
-    def fit(self, X, labels, family_ids=None):
+    def fit(self, X, labels, family_ids=None, *, pseudocount=0.):
         n = len(_matrix(X))
         ids = range(n) if family_ids is None else family_ids
-        if not n or len(labels) != n or len(ids) != n:
+        if (not isfinite(pseudocount) or pseudocount < 0 or not (n or pseudocount)
+                or len(labels) != n or len(ids) != n):
             raise ValueError("Invalid constant baseline training rows")
-        mass = dict.fromkeys(EVENTS, 0.0)
+        mass = dict.fromkeys(EVENTS, float(pseudocount))
         for label, weight in zip(labels, family_weights(ids)):
             if label not in mass:
                 raise ValueError("Unknown event")

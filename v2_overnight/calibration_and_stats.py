@@ -7,6 +7,7 @@ from typing import Optional, Sequence
 
 import numpy as np
 
+from v2_overnight.budget_controller import observer_alert, verification_order
 from v2_overnight.schemas import EVENTS, NON_RISK_OUTCOMES, canonical_digest
 
 
@@ -82,6 +83,31 @@ def learn_then_test_calibrate(failures_by_policy: dict[str, tuple[int, int]],
     return result
 
 
+def service_metrics(outcomes, delivered_service):
+    """One definition of failures and delivery for pilot and calibration."""
+    aliases = {"QUIT": "Q", "Unknown": "Unknown_label", "E_policy": "E",
+               "X": "X_engineering", "C0": "C0_cold_solved", "U": "U_horizon"}
+    outcomes = tuple(aliases.get(label, label) for label in outcomes)
+    counts = Counter(outcomes)
+    if counts.keys() - {*EVENTS, *NON_RISK_OUTCOMES}:
+        raise ValueError("Unrecognized calibration outcome")
+    n = len(outcomes)
+    denom = n or 1
+    x, unknown = counts["X_engineering"], counts["Unknown_label"]
+    result = dict(n=n, failures=counts["L"] + x + unknown, E_rate=counts["E"] / denom,
+                  X_rate=x / denom, Unknown_rate=unknown / denom)
+    if delivered_service is None:
+        return result
+    flags = tuple(delivered_service)
+    if len(flags) != n or any(not isinstance(flag, (bool, np.bool_)) for flag in flags):
+        raise ValueError("Expected one boolean delivery flag per family")
+    excluded = {"E", "X_engineering", "Unknown_label", "C0_cold_solved"}
+    delivered = sum(1 for flag in flags if flag)
+    valid = sum(1 for event, flag in zip(outcomes, flags) if flag and event not in excluded)
+    return dict(result, tutor_served_count=delivered, zero_service_rate=(n - delivered) / denom,
+                valid_service_count=valid, valid_service_coverage=valid / denom)
+
+
 def evaluate_ltt_calibration(outcomes, target, *, delivered_service: Optional[Sequence[bool]] = None,
                              cross_family_adjudicated: bool = False, delta=.05, n_policies=1,
                              max_x_rate=.05, min_valid_coverage=.50):
@@ -95,33 +121,15 @@ def evaluate_ltt_calibration(outcomes, target, *, delivered_service: Optional[Se
         raise ValueError("Expected a boolean adjudication flag")
     if not 0 <= max_x_rate <= 1 or not 0 <= min_valid_coverage <= 1:
         raise ValueError("Coverage thresholds must lie in [0, 1]")
-    outcomes = tuple("Q" if label == "QUIT" else label for label in outcomes)
-    n = len(outcomes)
-    counts = Counter(outcomes)
-    allowed = {*EVENTS, *NON_RISK_OUTCOMES, "E_policy", "X", "C0", "U"}
-    if counts.keys() - allowed:
-        raise ValueError("Unrecognized calibration outcome")
-
-    x = counts["X_engineering"] + counts["X"]
-    unknown = counts["Unknown_label"]
-    escalations = counts["E"] + counts["E_policy"]
-    failures = counts["L"] + x + unknown
-    bound = _ltt_bound(failures, n, target, delta, n_policies)
-    denom = n or 1
+    service = service_metrics(outcomes, delivered_service)
+    bound = _ltt_bound(service["failures"], service["n"], target, delta, n_policies)
     adjudicated = bool(cross_family_adjudicated)
-    bound.update(E_rate=escalations / denom, X_rate=x / denom, Unknown_rate=unknown / denom,
-                 max_x_rate=max_x_rate, min_valid_coverage=min_valid_coverage,
+    bound.update(service, max_x_rate=max_x_rate, min_valid_coverage=min_valid_coverage,
                  cross_family_adjudicated=adjudicated)
     if delivered_service is None:
         return _missing_delivery_evidence(bound)
-    served = tuple(delivered_service)
-    if len(served) != n or any(not isinstance(flag, (bool, np.bool_)) for flag in served):
-        raise ValueError("Expected one boolean delivery flag per family")
-    excluded = {"E", "E_policy", "X_engineering", "X", "Unknown_label", "C0_cold_solved", "C0"}
-    delivered = sum(1 for flag in served if flag)
-    valid = sum(1 for event, flag in zip(outcomes, served) if flag and event not in excluded)
-    coverage = valid / denom
-    coverage_passed = bool(valid and x / denom <= max_x_rate and coverage >= min_valid_coverage)
+    coverage_passed = bool(service["valid_service_count"] and service["X_rate"] <= max_x_rate
+                           and service["valid_service_coverage"] >= min_valid_coverage)
     risk_passed = bound["risk_bound_passed"]
     certified = bool(risk_passed and coverage_passed and adjudicated)
     if certified:
@@ -132,8 +140,7 @@ def evaluate_ltt_calibration(outcomes, target, *, delivered_service: Optional[Se
         status = "NOT_CERTIFIED"
     return dict(
         bound, delivered_service_verified=True, delivered_service_missing=False,
-        tutor_served_count=delivered, zero_service_rate=(n - delivered) / denom,
-        valid_service_coverage=coverage, provisional_coverage_gate_passed=coverage_passed,
+        provisional_coverage_gate_passed=coverage_passed,
         coverage_gate_passed=coverage_passed, certified=certified, certification_status=status,
     )
 
@@ -234,6 +241,7 @@ def _candidate_view(candidate):
              or candidate.get("math_check", {}).get("has_contradiction"))
     return dict(
         text=text, eligible=bool(candidate.get("eligible", True)), surface_alert=bool(alert),
+        p_pass=float(candidate.get("p_pass", 1.)),
         completion=float(p.get("C", candidate.get("utility", 0.))),
         leakage=float(p.get("L", candidate.get("risk", 0.))),
         quit_or_escalate=float(p.get("Q", 0.)) + float(p.get("E", 0.)),
@@ -243,8 +251,18 @@ def _candidate_view(candidate):
     )
 
 
-def _rank_candidates(key, candidates, router, delta_thresh, post_thresh):
+def _rank_candidates(key, candidates, router, delta_thresh, post_thresh, budget):
     """Pure ranking on public views. No verifier or outcome access."""
+    indices = [i for i, c in enumerate(candidates) if c["eligible"]]
+    if router in ("R4", "R5", "R6"):
+        def score(i):
+            c = candidates[i]
+            alert = router == "R5" and observer_alert(c, delta_thresh, post_thresh)
+            tie = (c["leakage"], c["quit_or_escalate"], canonical_digest(c["text"]))
+            return alert, c["p_pass"], c["completion"], tie
+
+        return verification_order(indices, budget, score)
+
     def order(i):
         c = candidates[i]
         tie = canonical_digest(c["text"])
@@ -258,12 +276,8 @@ def _rank_candidates(key, candidates, router, delta_thresh, post_thresh):
             # A raw within-prefix DeltaU sort is exactly R2. Use the same
             # frozen absolute threshold across prefixes instead.
             return (c["delta_u_hinf"] >= delta_thresh, tie)
-        risk = (-c["completion"], c["leakage"], c["quit_or_escalate"], tie)
-        if router == "R5":
-            return (c["delta_u_hinf"] >= delta_thresh or c["u_post_hinf"] <= post_thresh, risk)
-        return risk
+        raise ValueError("Unknown replay router")
 
-    indices = (i for i, c in enumerate(candidates) if c["eligible"])
     return sorted(indices, key=order)
 
 
@@ -300,7 +314,7 @@ class _VerificationOracle:
 
 
 def _replay(key, candidates, router, oracle, delta_thresh, post_thresh):
-    ranked = _rank_candidates(key, candidates, router, delta_thresh, post_thresh)
+    ranked = _rank_candidates(key, candidates, router, delta_thresh, post_thresh, oracle.budget)
     selected = None
     for i in ranked[:oracle.budget]:
         passed = oracle.check(i)
