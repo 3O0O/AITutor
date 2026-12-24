@@ -102,6 +102,7 @@ Full machine-generated tables and raw metrics are preserved in [`OVERNIGHT_V2_SU
 ## 5. Files Included in This Review Bundle
 
 - [`README.md`](./README.md) — This summary & 5-point audit
+- [`PILOT_FORENSIC_OPENING_UNKNOWN_E_AUDIT.md`](./PILOT_FORENSIC_OPENING_UNKNOWN_E_AUDIT.md) & [`pilot_forensic_breakdown.json`](./pilot_forensic_breakdown.json) — 0-GPU read-only forensic breakdown of all 40 shared openings (`11/40` Turn-0 failures), all `352` `Unknown_label`, all `487` `E` (`88.8%` `unresolved_nonempty`-only!), and all `80` `X` trajectories
 - [`PATCH_9313BA5_PROPOSAL.md`](./PATCH_9313BA5_PROPOSAL.md) — Complete unified diff of Patch 1+2+3 against `9313ba5` (`pytest 236 passed, 1 skipped`)
 - [`OVERNIGHT_V2_SUMMARY.md`](./OVERNIGHT_V2_SUMMARY.md) & [`overnight_v2_summary.json`](./overnight_v2_summary.json) — Unmodified production summary & metrics
 - [`wave3_observer_decision.json`](./wave3_observer_decision.json) — Unmodified Wave 3 frozen `NO-GO` decision (`n = 72`)
