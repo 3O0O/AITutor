@@ -14,12 +14,20 @@ import numpy as np
 from sklearn.linear_model import LogisticRegression
 
 from v2_overnight.calibration_and_stats import clopper_pearson_upper
-from v2_overnight.schemas import ABSORBING_EVENTS, EVENTS, HORIZON
+from v2_overnight.schemas import ABSORBING_EVENTS, EVENTS, HORIZON, PROTOCOL_VERSION
 
 
+ESTIMATOR_VERSION = PROTOCOL_VERSION
+SENT_EVENTS = tuple(j for j in EVENTS if j != "E")
 JOINT_SLOTS = tuple(
     f"step{step}_{j}" for step in (1, 2) for j in ABSORBING_EVENTS
 ) + ("survive_gt2",)
+SENT_JOINT_SLOTS = tuple(j for j in JOINT_SLOTS if j != "step1_E")
+
+
+def _check_version(state):
+    if state.get("estimator_version") != ESTIMATOR_VERSION:
+        raise ValueError("Incompatible estimator version")
 
 
 def family_weights(family_ids):
@@ -108,12 +116,14 @@ class BudgetSupportTracker:
         return index is not None and self.family_counts[index] >= self.min_support_families
 
     def to_dict(self):
-        return {"edges": list(self.edges), "counts": self.counts.copy(),
+        return {"estimator_version": ESTIMATOR_VERSION,
+                "edges": list(self.edges), "counts": self.counts.copy(),
                 "family_counts": self.family_counts.copy(),
                 "min_support_families": self.min_support_families}
 
     @classmethod
     def from_dict(cls, state):
+        _check_version(state)
         obj = cls(state["min_support_families"])
         obj.counts = list(state["counts"])
         obj.family_counts = list(state["family_counts"])
@@ -167,14 +177,12 @@ class _Multinomial:
             self.intercept_ = np.r_[0., model.intercept_]
         return self
 
-    def _logits(self, X, mask=None):
+    def _logits(self, X):
         if X.shape[1] != self.coef_.shape[1]:
             raise ValueError("Model and feature dimensions differ")
         logits = np.einsum("ij,kj->ik", X, self.coef_) + self.intercept_
         if not np.isfinite(logits).all():
             raise ValueError("Invalid logits")
-        if mask is not None:
-            logits[:, self.classes.index(mask)] = -np.inf
         return logits
 
     @staticmethod
@@ -191,17 +199,19 @@ class _Multinomial:
             rows.append(dict(zip(classes, row)))
         return rows
 
-    def _probabilities(self, X, mask=None):
-        return self._softmax(self._logits(X, mask), self.classes)
+    def _probabilities(self, X):
+        return self._softmax(self._logits(X), self.classes)
 
     def to_dict(self):
         return {
+            "estimator_version": ESTIMATOR_VERSION,
             "kind": type(self).__name__, "classes": list(self.classes), "C": self.C,
             "coef": self.coef_.tolist(), "intercept": self.intercept_.tolist(),
         }
 
     @classmethod
     def from_dict(cls, state):
+        _check_version(state)
         if state["kind"] != cls.__name__ or tuple(state["classes"]) != cls.classes:
             raise ValueError("Incorrect model or class order")
         obj = cls(C=state["C"])
@@ -216,6 +226,9 @@ class _Multinomial:
 
 class ImmediateHead(_Multinomial):
     """A normal sent utterance cannot be an explicit escalation."""
+
+    # A structural zero must also be excluded when fitting the prior.
+    classes = SENT_EVENTS
 
     def fit(self, X, labels, family_ids):
         self.sent_n = len(labels)
@@ -245,11 +258,11 @@ class ImmediateHead(_Multinomial):
         return obj
 
     def predict_proba(self, X, normal_sent=True):
-        return self._probabilities(_matrix(X), "E" if normal_sent else None)
+        return [dict(row, E=0.) for row in self._probabilities(_matrix(X))]
 
 
-class PreGateRiskHead(_Multinomial):
-    """L encodes rejection or observed disclosure. N includes censored replies after PASS."""
+class _BinaryGate(_Multinomial):
+    """Use L and N as the two gate slots for the common scoring interface."""
 
     classes = ("L", "N")
 
@@ -259,6 +272,14 @@ class PreGateRiskHead(_Multinomial):
     def predict_proba(self, X, normal_sent=True):
         scores = self._probabilities(_matrix(X))
         return [dict(dict.fromkeys(EVENTS, 0.), **pair) for pair in scores]
+
+
+class VerifyPassHead(_BinaryGate):
+    """N denotes verifier PASS, including later leaks and censored replies."""
+
+
+class PreGateRiskHead(_BinaryGate):
+    """L denotes verifier rejection or an observed disclosure."""
 
 
 @lru_cache(maxsize=128)
@@ -278,8 +299,8 @@ def debit_metadata(first):
                 debit_mode="family_cp_floored_sent" if weight else "family_cp_pre_gate")
 
 
-def sent_predictions(first, pre, X):
-    """Use the same debit for grouped validation, holdout and deployment.
+def immediate_predictions(first, pre, verify, X):
+    """Return policy PMFs, pass probabilities, adverse probabilities and raw PMFs.
 
     Spread the family score over HORIZON equal hazards before applying the
     per-send head's upward correction. This is a policy surrogate. The
@@ -287,9 +308,11 @@ def sent_predictions(first, pre, X):
     """
     risks = [p["L"] for p in pre.predict_proba(X)]
     sent = first.predict_proba(X)
+    passes = [p["N"] for p in verify.predict_proba(X)]
     meta = debit_metadata(first)
     upper, weight = meta["residual_rate"], meta["direct_weight"]
-    for i, (p, risk) in enumerate(zip(sent, risks)):
+    adjusted = []
+    for p, risk in zip(sent, risks):
         family_risk = upper + risk * upper * (1 - upper)
         floor = 1. if family_risk >= 1. else -expm1(log1p(-family_risk) / HORIZON)
         # At full weight use max directly to avoid one-ulp dips on a plateau.
@@ -304,8 +327,8 @@ def sent_predictions(first, pre, X):
         row.update({e: (1 - leak) * (v / mass) for e, v in rest.items() if e != last})
         row[last] = 1. - sum(row.values())
         _check_pmf(row)
-        sent[i] = row
-    return sent, [float(1 - risk) for risk in risks]
+        adjusted.append(row)
+    return adjusted, passes, risks, sent
 
 
 class ContinuationHead(_Multinomial):
@@ -352,51 +375,61 @@ class ContinuationHead(_Multinomial):
         return obj
 
 
-class RecastJointHead(_Multinomial):
-    """Direct 11-cell first-event distribution with the same budget covariates."""
+def _joint_labels(first_labels, next_labels):
+    if next_labels is None or len(next_labels) != len(first_labels):
+        raise ValueError("Inconsistent joint event rows")
+    labels = []
+    for first, second in zip(first_labels, next_labels):
+        if first in ABSORBING_EVENTS and first != "E":
+            labels.append(f"step1_{first}")
+        elif first == "N" and second in ABSORBING_EVENTS:
+            labels.append(f"step2_{second}")
+        elif first == second == "N":
+            labels.append("survive_gt2")
+        else:
+            raise ValueError("Missing or invalid first event")
+    return labels
 
-    classes = JOINT_SLOTS
+
+def _two_step_pmf(joint):
+    cumulative = {j: joint.get(f"step1_{j}", 0.) + joint[f"step2_{j}"] for j in ABSORBING_EVENTS}
+    cumulative["N"] = joint["survive_gt2"]
+    _check_pmf(cumulative)
+    return cumulative
+
+
+class RecastJointHead(_Multinomial):
+    """Ten admissible joint events, with a structural zero for first-step E."""
+
+    classes = SENT_JOINT_SLOTS
 
     def fit(self, X, first_labels, family_ids, b_next, next_labels):
-        if len(next_labels) != len(first_labels):
-            raise ValueError("Inconsistent joint event rows")
-        labels = []
-        for first, second in zip(first_labels, next_labels):
-            if first in ABSORBING_EVENTS:
-                labels.append(f"step1_{first}")
-            elif first == "N" and second in ABSORBING_EVENTS:
-                labels.append(f"step2_{second}")
-            elif first == second == "N":
-                labels.append("survive_gt2")
-            else:
-                raise ValueError("Missing or invalid first event")
-        return self._fit(_augmented(X, b_next), labels, family_ids)
+        return self._fit(_augmented(X, b_next), _joint_labels(first_labels, next_labels), family_ids)
 
     def predict_joint(self, X, b_next, normal_sent=True):
-        return self._probabilities(_augmented(X, b_next), "step1_E" if normal_sent else None)
+        return [dict(joint, step1_E=0.) for joint in self._probabilities(_augmented(X, b_next))]
 
     def predict_proba(self, X, b_next, normal_sent=True):
-        logits = self._logits(_augmented(X, b_next), "step1_E" if normal_sent else None)
+        logits = self._logits(_augmented(X, b_next))
         joint_rows = self._softmax(logits, self.classes)
         # Conditional on reaching step two, only the last six slots remain.
         # This restricted softmax equals joint[step2_j] / p1[N], even when
         # numerical underflow would make both terms in that ratio zero.
-        conditional = self._softmax(logits[:, len(ABSORBING_EVENTS):], EVENTS)
+        conditional = self._softmax(logits[:, -len(EVENTS):], EVENTS)
         predictions = []
         for joint, q2 in zip(joint_rows, conditional):
-            first = {j: joint[f"step1_{j}"] for j in ABSORBING_EVENTS}
-            cumulative = {j: first[j] + joint[f"step2_{j}"] for j in ABSORBING_EVENTS}
+            first = {j: joint.get(f"step1_{j}", 0.) for j in ABSORBING_EVENTS}
             first["N"] = fsum(joint[s] for s in JOINT_SLOTS if not s.startswith("step1_"))
-            cumulative["N"] = joint["survive_gt2"]
             _check_pmf(first)
-            _check_pmf(cumulative)
             _check_pmf(q2)
-            predictions.append({"p1": first, "F": cumulative, "q2": q2})
+            predictions.append({"p1": first, "F": _two_step_pmf(joint), "q2": q2})
         return predictions
 
 
 class EmpiricalConstantHead:
     """Family-weighted frequencies, optionally with a symmetric prior."""
+
+    classes = EVENTS
 
     def fit(self, X, labels, family_ids=None, *, pseudocount=0.):
         n = len(_matrix(X))
@@ -404,24 +437,69 @@ class EmpiricalConstantHead:
         if (not isfinite(pseudocount) or pseudocount < 0 or not (n or pseudocount)
                 or len(labels) != n or len(ids) != n):
             raise ValueError("Invalid constant baseline training rows")
-        mass = dict.fromkeys(EVENTS, float(pseudocount))
+        mass = dict.fromkeys(self.classes, float(pseudocount))
         for label, weight in zip(labels, family_weights(ids)):
             if label not in mass:
                 raise ValueError("Unknown event")
             mass[label] += float(weight)
         total = fsum(mass.values())
-        self.probs = {j: mass[j] / total for j in EVENTS}
+        self.probs = {j: value / total for j, value in mass.items()}
         return self
 
     def predict_proba(self, X):
         return [self.probs.copy() for _ in _matrix(X)]
 
     def to_dict(self):
-        return {"probs": self.probs.copy()}
+        return {"estimator_version": ESTIMATOR_VERSION, "kind": type(self).__name__,
+                "probs": self.probs.copy()}
+
+    @classmethod
+    def _load_probs(cls, state):
+        _check_version(state)
+        if state.get("kind") != cls.__name__:
+            raise ValueError("Incorrect constant head")
+        _check_pmf(state["probs"])
+        return dict(state["probs"])
 
     @classmethod
     def from_dict(cls, state):
-        _check_pmf(state["probs"])
         obj = cls()
-        obj.probs = dict(state["probs"])
+        obj.probs = cls._load_probs(state)
+        return obj
+
+
+class MatchedPriorConstantHead(EmpiricalConstantHead):
+    """Intercept-only comparator with one half count per admissible model slot."""
+
+    supports = {"gate": _BinaryGate.classes, "sent": SENT_EVENTS,
+                "continuation": EVENTS, "two_step": SENT_JOINT_SLOTS}
+
+    def __init__(self, support="sent"):
+        if support not in self.supports:
+            raise ValueError("Unknown constant support")
+        self.support = support
+        self.classes = self.supports[support]
+
+    def fit(self, X, labels, family_ids=None, *, second_labels=None):
+        if self.support == "two_step":
+            labels = _joint_labels(labels, second_labels)
+        elif second_labels is not None:
+            raise ValueError("Only two-step constants accept second labels")
+        super().fit(X, labels, family_ids, pseudocount=.5)
+        # Marginalize after smoothing. E can arise only at step two, while
+        # each of L, C, A and Q has two admissible first-event slots.
+        self.probs = (_two_step_pmf(self.probs) if self.support == "two_step"
+                      else {j: self.probs.get(j, 0.) for j in EVENTS})
+        return self
+
+    def to_dict(self):
+        return dict(super().to_dict(), support=self.support)
+
+    @classmethod
+    def from_dict(cls, state):
+        obj = cls(state.get("support"))
+        obj.probs = cls._load_probs(state)
+        support = EVENTS if obj.support == "two_step" else obj.classes
+        if any((obj.probs[j] > 0) != (j in support) for j in EVENTS):
+            raise ValueError("Incorrect matched-prior support")
         return obj

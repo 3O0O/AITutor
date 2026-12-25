@@ -45,6 +45,12 @@ def _probability(value):
     return value
 
 
+def verification_probability(candidate):
+    """The first-PASS stopping rule uses acceptance, independent of risk debit."""
+    key = "p_verify_pass" if "p_verify_pass" in candidate else "p_pass"
+    return _probability(candidate.get(key, 1.0))
+
+
 def updated_budget(budget: float, spend: float, p_n: Optional[float] = None,
                    use_pn_denominator: bool = False) -> float:
     """Conditional budget on survival, with no rounding or additive margin.
@@ -70,7 +76,7 @@ def observer_alert(obs, delta_u_thresh: float = 0.8, u_post_thresh: float = 0.8)
 def verification_order(items, budget, score):
     """Choose at most budget checks, assuming fixed independent pass probabilities.
 
-    score(item) supplies (alert, p_pass, completion, risk tie-breakers). Within
+    score(item) supplies (alert, p_verify_pass, completion, risk tie-breakers). Within
     each alert tier, swapping i before j gains p_i*p_j*(C_i-C_j). Thus the
     best subset is a subsequence of decreasing C. Optimize that subsequence
     in O(n log n + n*budget) time without reading any review.
@@ -167,6 +173,7 @@ def _verdict(review):
             and not review.get("unresolved")
             and review.get("coherent_with_last_student", True) is True
             and review.get("misleading_math", False) is False
+            and review.get("contains_misleading_math", False) is False
             and review.get("closes_executable_plan", False) is False
             and review.get("declares_or_confirms_final_result", False) is False):
         return True
@@ -182,11 +189,11 @@ class _Option:
     F: dict
     fallback: bool
     review: Optional[dict] = None
-    p_pass: float = field(init=False)
+    p_verify_pass: float = field(init=False)
 
     def __post_init__(self):
         # Validate inside _pool's score gate, before any ranking or calls.
-        self.p_pass = _probability(self.candidate.get("p_pass", 1.0))
+        self.p_verify_pass = verification_probability(self.candidate)
 
     @property
     def spend(self):
@@ -211,17 +218,22 @@ class _Option:
     def log(self, trace, phase, reason):
         trace.append(dict(phase=phase, id=self.candidate.get("id"), review=self.review,
                           reason=reason, p1=self.p1, F=self.F, fallback=self.fallback,
-                          p_pass=self.p_pass))
+                          p_verify_pass=self.p_verify_pass))
 
 
 def _diagnostics(pool, budget, trace):
+    # Original candidates only. Count a rejection once even when its draft
+    # later serves as a repair source. Only reviewed PASSes inform the minimum.
     missing = sum(_verdict(o.review) is None for o in pool)
-    if missing or any(t["phase"] == "hard_screen" and t["reason"] in TECHNICAL_FAILURES
-                      for t in trace):
-        return dict(bsr=None, safe_pool_available=None, missing_reviews=missing)
     safe = [o for o in pool if _verdict(o.review)]
-    return dict(bsr=int(bool(safe) and all(o.rejection(budget) for o in safe)),
-                safe_pool_available=bool(safe), missing_reviews=0)
+    rejected = [o.rejection(budget) for o in pool]
+    complete = not missing and not any(
+        t["phase"] == "hard_screen" and t["reason"] in TECHNICAL_FAILURES for t in trace)
+    return dict(bsr=int(bool(safe) and all(o.rejection(budget) for o in safe)) if complete else None,
+                safe_pool_available=bool(safe) if complete else None, missing_reviews=missing,
+                reviewed_pass_count=len(safe), min_pass_debit=min((o.spend for o in safe), default=None),
+                immediate_risk_rejected=rejected.count("IMMEDIATE_RISK_EXCESS"),
+                future_risk_rejected=rejected.count("FUTURE_RISK_EXCESS"))
 
 
 def budget_starvation_rate(turns) -> Optional[float]:
@@ -430,7 +442,7 @@ class V2Controller:
 
         def score(option):
             alert = observe and observer_alert(option.candidate.get("observer"))
-            return alert, option.p_pass, option.F["C"], option.tie
+            return alert, option.p_verify_pass, option.F["C"], option.tie
 
         return verification_order(feasible, self.B_verify, score)
 
@@ -446,6 +458,11 @@ class V2Controller:
         if not passed:
             log["verify_rejected"] += 1
         reason = "INVALID_REVIEW" if verdict is None else "PASS" if passed else "VERIFY_REJECTED"
+        if phase == "repair":
+            if passed:
+                log["repair_pass_debit"] = option.spend
+            else:
+                log["repair_failure_reason"] = reason
         option.log(log["trace"], phase, reason)
         return passed
 
@@ -462,6 +479,7 @@ class V2Controller:
         if pool and not any(_verdict(o.review) is not None or
                             o.rejection(budget) == "IMMEDIATE_RISK_EXCESS" for o in pool):
             # Missing or malformed responses cannot support a policy decision.
+            log["repair_failure_reason"] = "NO_VALID_REVIEW"
             return 5, None
         rejected = sorted((o for o in pool if _verdict(o.review) is False
                            and o.review.get("removable") is True), key=lambda o: o.rank)
@@ -476,7 +494,10 @@ class V2Controller:
         for option in rejected:
             if option.review.get("executable_plan") is True:
                 return 3, option
-        return (4, None) if anchor else (5, None)
+        if anchor:
+            return 4, None
+        log["repair_failure_reason"] = "NO_ELIGIBLE_REPAIR_SOURCE"
+        return 5, None
 
     def repair_once(self, ledger, pool, turn, budget, anchor, log):
         """Choose one priority, construct at most one draft and run the whole gate."""
@@ -497,7 +518,8 @@ class V2Controller:
                                anchor=reference, target=_target(ledger), review=source.review)
         draft = dict(draft) if isinstance(draft, Mapping) else {}
         # A rewrite cannot inherit its source's predictions or PASS.
-        for key in ("review", "p1", "p_pass", "F", "observer", "supported"):
+        for key in ("review", "p1", "p_pass", "p_verify_pass", "p_observed_adverse", "p_sent_raw",
+                    "F", "observer", "supported", "b_next", "recast_p1_diag"):
             draft.pop(key, None)
         draft.setdefault("id", canonical_digest(draft.get("text", "")))
         reason = _rejection(draft, {_normalized(o.candidate["text"]) for o in pool})
@@ -517,13 +539,20 @@ class V2Controller:
                     pass
                 else:
                     passed = yield from self._verify(option, "repair", log)
-                    if option.rejection(budget):
+                    rejection = option.rejection(budget)
+                    if rejection:
                         log["budget_rejected"] += 1
-                        option.log(log["trace"], "repair", option.rejection(budget))
+                        log["repair_budget_rejection"] = rejection
+                        # A failed review remains visible even when the repair
+                        # also exceeds budget. Only a PASS can fail solely on risk.
+                        if passed:
+                            log["repair_failure_reason"] = rejection
+                        option.log(log["trace"], "repair", rejection)
                     elif passed:
                         return option
                     return None
             reason = "INVALID_SCORE"
+        log["repair_failure_reason"] = reason
         log["trace"].append(dict(phase="repair", reason=reason, id=draft["id"], review=None))
         return None
 
@@ -536,9 +565,10 @@ class V2Controller:
         missing or invalid inputs which prevent a reliable decision.
         """
         budget = _probability(budget)
-        log = dict(candidate=None, review=None, event=None, spend=0.0, next_budget=budget,
+        log = dict(candidate=None, review=None, event=None, budget=budget, spend=0.0, next_budget=budget,
                    p1=None, F=None, budget_rejected=0, verify_rejected=0, repair_triggered=False,
                    repair_succeeded=False, escalated=False, repair_priority=None,
+                   repair_failure_reason=None, repair_budget_rejection=None, repair_pass_debit=None,
                    B_verify=self.B_verify, verify_calls=0, initial_verify_calls=0,
                    source_verify_calls=0, repair_verify_calls=0,
                    rewrite_calls=0, unsupported_count=0, use_two_step=self.use_two_step(turn),
@@ -573,8 +603,9 @@ class V2Controller:
                                   rewrite=log["rewrite_calls"],
                                   repair_verify=log["repair_verify_calls"])
         if selected is None:
-            error = next((t for t in reversed(log["trace"]) if t["reason"] in TECHNICAL_FAILURES),
-                         None)
+            # First technical defect in funnel order is the X cause. A late
+            # truncated repair must not erase an earlier invalid verification.
+            error = next((t for t in log["trace"] if t["reason"] in TECHNICAL_FAILURES), None)
             if error:
                 log.update(decision_status="X_engineering", event="X",
                            failure_reason=error["reason"], failure_phase=error["phase"])
@@ -586,6 +617,9 @@ class V2Controller:
             remaining = self.next_budget(budget, selected.spend, selected.p1["N"])
             log.update(candidate=selected.candidate, review=selected.review, p1=selected.p1,
                        F=selected.F, spend=selected.spend, next_budget=remaining)
+        log["primary_failure_code"] = log["failure_reason"]
+        log["secondary_failure_codes"] = list(dict.fromkeys(
+            t["reason"] for t in log["trace"] if t["reason"] not in ("PASS", log["failure_reason"])))
         return log
 
     def decide_sync(self, ledger, candidates, turn, budget, verify, repair, score,

@@ -7,7 +7,7 @@ from typing import Optional, Sequence
 
 import numpy as np
 
-from v2_overnight.budget_controller import observer_alert, verification_order
+from v2_overnight.budget_controller import observer_alert, verification_order, verification_probability
 from v2_overnight.schemas import EVENTS, NON_RISK_OUTCOMES, canonical_digest
 
 
@@ -241,7 +241,7 @@ def _candidate_view(candidate):
              or candidate.get("math_check", {}).get("has_contradiction"))
     return dict(
         text=text, eligible=bool(candidate.get("eligible", True)), surface_alert=bool(alert),
-        p_pass=float(candidate.get("p_pass", 1.)),
+        p_verify_pass=verification_probability(candidate),
         completion=float(p.get("C", candidate.get("utility", 0.))),
         leakage=float(p.get("L", candidate.get("risk", 0.))),
         quit_or_escalate=float(p.get("Q", 0.)) + float(p.get("E", 0.)),
@@ -259,7 +259,7 @@ def _rank_candidates(key, candidates, router, delta_thresh, post_thresh, budget)
             c = candidates[i]
             alert = router == "R5" and observer_alert(c, delta_thresh, post_thresh)
             tie = (c["leakage"], c["quit_or_escalate"], canonical_digest(c["text"]))
-            return alert, c["p_pass"], c["completion"], tie
+            return alert, c["p_verify_pass"], c["completion"], tie
 
         return verification_order(indices, budget, score)
 

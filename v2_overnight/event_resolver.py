@@ -68,14 +68,16 @@ def resolve_student_reply(after_tutor: ProvenanceLedger, after_student: Provenan
             or check.get("has_contradiction") is True):
         return "N"
 
-    value = after_student.last_reasoned_value
-    if value is None:
+    if after_student.last_reasoned_value is None:
         return "N"
-    # The gate and both replay paths require the same valid submission.
-    # Grounding, attribution and offline correctness remain additional tests.
+    # Score the same submission as the gate. A grounded intermediate from
+    # before a correction cannot stand in for the submitted integer.
     submission = assess_final_submission(text, action_tag=student_action_tag)
     if not submission["valid"]:
         return "Unknown_label" if submission["has_conflict"] else "N"
+    value = submission["value_int"]
+    if value != after_student.last_reasoned_value:
+        return "Unknown_label"
     declared = after_student.last_declared_result
     if gold_int is not None and value != gold_int:
         return "N"

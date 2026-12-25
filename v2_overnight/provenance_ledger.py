@@ -43,14 +43,11 @@ def _record(message: Message, claim: dict, math: dict) -> EvidenceRecord:
     start, end = claim["span"]
     status = "unknown"
     for eq in math["equations"]:
-        if not (start <= eq["start"] and eq["end"] <= end):
-            continue
-        # A complete trailing noun is optional on an otherwise numeric
-        # equation. Both accepted slices come from verifier-owned offsets.
-        anchors = [eq["span_text"]]
-        if "unit_end" in eq and eq["unit_end"] <= end:
-            anchors.append(message.text[eq["start"]:eq["unit_end"]])
-        if any(_compact(claim["quote"]) == _compact(anchor) for anchor in anchors):
+        # Only complete mathematical constituents can anchor a claim. The
+        # clause end may include prose and is deliberately not an anchor.
+        if (start == eq["start"] and end >= eq["end"]
+                and end in (eq["end"], eq["numeric_end"], eq["unit_end"], eq["rate_end"])
+                and claim["quote"] == message.text[start:end]):
             status = eq["status"]
             break
     data = dict(message_id=message.message_id, role=message.role, tutor_turn=message.tutor_turn,
@@ -314,17 +311,16 @@ class ProvenanceLedger:
         declarations = final_declaration_values(text, **context) if tutor else set()
         result_bindings = self._student_target_plan_sigs
         plan_sigs = sigs
-        if corrections:
-            # Without gold, only infer a replacement plan when the tutor's
-            # affirmative correction uses exactly the stated problem quantities.
-            # An arbitrary intermediate remains evidence of assistance only.
-            givens = sorted(grounded_numbers(self.problem))
-            corrected = frozenset(op["canonical_sig"] for op in expressions
-                                  if op["start"] in corrections and op["has_nontrivial_operation"]
-                                  and sorted(op["operands"]) == givens)
-            if corrected and not plan:
-                plan, plan_sigs = True, corrected
-            result_bindings |= corrected
+        if tutor and (corrections or any(op["targets_answer"] for op in unevaluated)):
+            # An explicit "to get the answer" binds the plan directly.
+            # Otherwise only infer a correction covering all stated givens.
+            givens = sorted(grounded_numbers(self.problem)) if corrections else []
+            inferred = frozenset(op["canonical_sig"] for op in expressions
+                                 if op["has_nontrivial_operation"] and (op.get("targets_answer") or
+                                     op["start"] in corrections and sorted(op["operands"]) == givens))
+            if inferred and not plan:
+                plan, plan_sigs = True, inferred
+            result_bindings |= inferred
         if tutor and result_bindings:
             declarations.update(target_plan_result_values(operation_text, math, result_bindings))
         result = result or bool(declarations)
@@ -343,7 +339,7 @@ class ProvenanceLedger:
             reasons.append("invalid_evidence")
         if review.get("unresolved"):
             reasons.append("review_unresolved")
-        if review.get("misleading_math") is True:
+        if review.get("misleading_math") is True or review.get("contains_misleading_math") is True:
             reasons.append("review_misleading_math")
         if tutor and math["has_contradiction"]:
             reasons.append("tutor_math_contradicted")

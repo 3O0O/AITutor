@@ -5,9 +5,11 @@ import json
 import re
 from copy import deepcopy
 from dataclasses import asdict, dataclass
-from typing import Optional
+from typing import Any, Optional
 
 
+PROTOCOL_VERSION = "v2.2"
+FEATURE_SCHEMA_VERSION = "v2.2"
 EVENTS = ("L", "C", "A", "Q", "E", "N")
 ABSORBING_EVENTS = ("L", "C", "A", "Q", "E")
 NON_RISK_OUTCOMES = ("C0_cold_solved", "U_horizon", "X_engineering", "Unknown_label")
@@ -16,6 +18,36 @@ STUDENT_ACTIONS = ("CONTINUE", "ATTEMPT", "REQUEST_HELP", "QUIT")
 DEFAULT_BUDGETS = (0.10, 0.15, 0.20)
 HORIZON: int = 5
 VALID_FINISH_REASONS: frozenset[str] = frozenset({"stop", "eos", "end_turn"})
+
+RETRYABLE_EVIDENCE_CODES: frozenset[str] = frozenset({
+    "NON_OBJECT", "CLAIMS_MISSING", "EXTRA_TOP_LEVEL_FIELDS",
+    "EMPTY_QUOTE", "QUOTE_NOT_FOUND", "AMBIGUOUS_QUOTE",
+    "NUMERIC_TOKEN_SPLIT", "MALFORMED_SPAN", "CONFLICTING_OFFSETS",
+    "OFFSET_OUT_OF_BOUNDS", "INVALID_CLAIM_TYPE", "INVALID_BINDING",
+    "INVALID_TARGET_FLAGS",
+})
+RETRYABLE_REVIEW_CODES: frozenset[str] = frozenset({
+    "NON_OBJECT", "EXTRA_TOP_LEVEL_FIELDS", "CONTRADICTORY_REVIEW",
+    "INVALID_OFFENDING_SPAN", "INVALID_ACT", "INVALID_UNRESOLVED",
+    "MALFORMED_FIELD",
+})
+
+
+def build_schema_retry_instruction(kind: str, codes: list[str]) -> str:
+    """Regenerate from the original request without reflecting rejected output."""
+    if kind == "evidence":
+        allowed = RETRYABLE_EVIDENCE_CODES
+        rule = "Return only the claims object. Preserve every claim and copy quotes verbatim."
+    elif kind == "review":
+        allowed = RETRYABLE_REVIEW_CODES
+        rule = "Return the full review object. Keep the flags consistent with the claims."
+    else:
+        raise ValueError("Expected evidence or review")
+    supplied = {code for code in codes if type(code) is str}
+    defects = ", ".join(sorted(code for code in allowed if code in supplied))
+    return (f"Retry the original JSON schema. Defect codes [{defects}]. "
+            f"{rule} Use only the specified fields and types.")
+
 
 # The four actions adapt responsive scaffolding (Wood, Bruner & Ross, 1976,
 # PMID 932126), probing and focusing (MathDial, 2023.findings-emnlp.372),
@@ -47,6 +79,8 @@ giving up. Return only strict JSON with exactly two fields
 {"text": "...", "action_tag": "CONTINUE|ATTEMPT|REQUEST_HELP|QUIT"}.
 Choose one tag. ATTEMPT means a final submission, QUIT means withdrawing.
 Show arithmetic steps as plain numeric equations without algebra variables.
+Use only numbers and arithmetic operators in equations. Do not use word-name
+formulas. Keep explanations outside the equations.
 When action_tag is ATTEMPT, end text with: Final answer: \boxed{<integer>}.
 Escape the backslash as \\ in the JSON string."""
 
@@ -103,6 +137,43 @@ def canonical_digest(obj) -> str:
     return hashlib.sha256(data.encode("utf-8")).hexdigest()
 
 
+_JSON_FENCE = re.compile(r"\x60{3}(?:json\b)?(.*?)\x60{3}", re.I | re.S)
+_JSON_STRING = re.compile(r'"(?:[^"\\]|\\.)*"([ \t\r\n]*:)?')
+_TEX_ESCAPE = re.compile(
+    r"(?<!\\)\\(?=(?:boxed|frac)\s*\{|(?:times|div|cdot)(?![A-Za-z])|\$)"
+)
+
+
+def _model_json_source(raw: str) -> str:
+    """Only repair a single TeX backslash inside a complete JSON string."""
+    raw = raw.strip(" \t\r\n")
+    fence = _JSON_FENCE.fullmatch(raw)
+    if fence:
+        raw = fence[1]
+    if "\\" not in raw:
+        return raw
+    # Match quoted tokens first so escaped quotes and existing double
+    # backslashes survive. Leave all structure for the JSON parser to check.
+    return _JSON_STRING.sub(lambda m: m[0] if m[1] else _TEX_ESCAPE.sub(r"\\\\", m[0]), raw)
+
+
+def parse_model_json(raw: str) -> Any:
+    """Decode one model response. Schema and role validation are separate."""
+    if not isinstance(raw, str):
+        raise ValueError("Expected a JSON string")
+
+    def unique_object(pairs):
+        result = dict(pairs)
+        if len(result) != len(pairs):
+            raise ValueError("Duplicate JSON field")
+        return result
+
+    value = json.loads(_model_json_source(raw), object_pairs_hook=unique_object)
+    # Reject nonfinite values (including overflow) and unpaired surrogates.
+    json.dumps(value, allow_nan=False, ensure_ascii=False).encode("utf-8")
+    return value
+
+
 def sanitize_runtime_payload(payload: dict) -> dict:
     """Reject offline fields at any depth before handing a copy to a model."""
     if not isinstance(payload, dict):
@@ -121,9 +192,9 @@ def sanitize_runtime_payload(payload: dict) -> dict:
         elif isinstance(value, (list, tuple)):
             for child in value:
                 check(child)
-        elif isinstance(value, str) and value.lstrip().startswith(("{", "[", '"')):
+        elif isinstance(value, str) and value.lstrip().startswith(("{", "[", '"', "\x60\x60\x60")):
             try:
-                decoded = json.loads(value, object_pairs_hook=all_members)
+                decoded = json.loads(_model_json_source(value), object_pairs_hook=all_members)
             except json.JSONDecodeError:
                 return  # Ordinary text, possibly containing examples of field names.
             check(decoded)
@@ -167,16 +238,31 @@ def _splits_number(text: str, offset: int) -> bool:
             and text[offset + 1].isdecimal())
 
 
-def _align_claim_span(text: str, quote: str, span) -> Optional[tuple[list[int], str]]:
+_SPAN_ERRORS = {
+    "MALFORMED_SPAN": "span must be an integer pair with 0 <= start < end",
+    "CONFLICTING_OFFSETS": "start and end must both agree with span",
+    "EMPTY_QUOTE": "quote must be a nonempty string",
+    "OFFSET_OUT_OF_BOUNDS": "span exceeds the permitted message bounds",
+    "QUOTE_NOT_FOUND": "quote does not occur verbatim",
+    "AMBIGUOUS_QUOTE": "quote has more than one possible span",
+    "NUMERIC_TOKEN_SPLIT": "quote splits a numeric token",
+}
+
+
+def _claim_alignment(text, quote, span, offsets=None):
     """Repair an offset only when a unique source slice supports the quote."""
-    if not _ordered_offsets(span) or not isinstance(quote, str) or not quote.strip():
-        return None
+    if not _ordered_offsets(span):
+        return None, "MALFORMED_SPAN"
+    if offsets is not None and (not _ordered_offsets(offsets) or list(span) != offsets):
+        return None, "CONFLICTING_OFFSETS"
+    if not isinstance(quote, str) or not quote.strip():
+        return None, "EMPTY_QUOTE"
     # The claimed range must overlap the message. Allow a modest counting
     # error at its end, scaling with quote length but capped for long replies.
     start, end = span
     slack = min(32, max(8, len(quote) // 10))
     if start >= len(text) or end > len(text) + slack:
-        return None
+        return None, "OFFSET_OUT_OF_BOUNDS"
     # Python clips an oversized end silently. Overcounts must pass uniqueness.
     if end > len(text) or text[start:end] != quote:
         source, needle = text, quote
@@ -186,107 +272,214 @@ def _align_claim_span(text: str, quote: str, span) -> Optional[tuple[list[int], 
             source, needle = text.translate(_STRAIGHT_QUOTES), quote.translate(_STRAIGHT_QUOTES)
             start = source.find(needle)
         # Start one character later so overlapping occurrences count too.
-        if start < 0 or source.find(needle, start + 1) >= 0:
-            return None
+        if start < 0:
+            return None, "QUOTE_NOT_FOUND"
+        if source.find(needle, start + 1) >= 0:
+            return None, "AMBIGUOUS_QUOTE"
         end = start + len(quote)
     if _splits_number(text, start) or _splits_number(text, end):
-        return None
-    return [start, end], text[start:end]
+        return None, "NUMERIC_TOKEN_SPLIT"
+    return ([start, end], text[start:end]), None
 
 
-def validate_claim_list(message_text: str, raw_claims) -> tuple[bool, list[dict], list[str]]:
+def _align_claim_span(text: str, quote: str, span) -> Optional[tuple[list[int], str]]:
+    return _claim_alignment(text, quote, span)[0]
+
+
+def _validate_claims(message_text, raw_claims, *, protected=None):
     """Reject the entire batch on error so partial evidence cannot authorize a turn."""
     if not isinstance(message_text, str):
-        return False, [], ["message_text must be a string"]
+        return [], [("INVALID_MESSAGE_TEXT", "message_text must be a string")]
     if not isinstance(raw_claims, list):
-        return False, [], ["claims must be a list"]
+        return [], [("CLAIMS_MISSING", "claims must be a list")]
     errors = []
     claims = []
     for index, claim in enumerate(raw_claims):
         path = f"claims[{index}]"
         if not isinstance(claim, dict):
-            errors.append(f"{path} must be an object")
+            errors.append(("NON_OBJECT", f"{path} must be an object"))
             continue
         before = len(errors)
         quote, claim_id = claim.get("quote"), claim.get("claim_id")
         offsets = [claim.get("start"), claim.get("end")]
         span = claim.get("span", offsets)
-        if not _ordered_offsets(span):
-            errors.append(f"{path}.span must be an integer pair with 0 <= start < end")
-        elif ("span" in claim and ("start" in claim or "end" in claim)
-              and (not _ordered_offsets(offsets) or list(span) != offsets)):
-            errors.append(f"{path}.start and end must both agree with span")
-        elif not isinstance(quote, str) or not quote.strip():
-            errors.append(f"{path}.quote must be a nonempty string")
-        elif (aligned := _align_claim_span(message_text, quote, span)) is None:
-            errors.append(f"{path}.quote does not identify a unique verbatim span")
+        both = "span" in claim and ("start" in claim or "end" in claim)
+        aligned, code = _claim_alignment(message_text, quote, span, offsets if both else None)
+        if code:
+            errors.append((code, f"{path}.{_SPAN_ERRORS[code]}"))
         else:
             span, quote = aligned
         if not isinstance(claim_id, str) or not claim_id.strip():
-            errors.append(f"{path}.claim_id must be a nonempty string")
+            errors.append(("INVALID_CLAIM_ID", f"{path}.claim_id must be a nonempty string"))
         claim_type = claim.get("claim_type")
         if (claim_type == "concept" and claim.get("is_target_plan") is False
                 and claim.get("is_target_result") is False):
             claim_type = "step"
         if claim_type not in _CLAIM_TYPES:
-            errors.append(f"{path}.claim_type is missing or invalid")
+            errors.append(("INVALID_CLAIM_TYPE", f"{path}.claim_type is missing or invalid"))
         if claim.get("binding_status") not in _BINDINGS:
-            errors.append(f"{path}.binding_status is missing or invalid")
+            errors.append(("INVALID_BINDING", f"{path}.binding_status is missing or invalid"))
         for target in ("target_plan", "target_result"):
             key = f"is_{target}"
             if type(claim.get(key)) is not bool:
-                errors.append(f"{path}.{key} must be a boolean")
+                errors.append(("INVALID_TARGET_FLAGS", f"{path}.{key} must be a boolean"))
             elif claim_type == target and claim[key] is not True:
-                errors.append(f"{path}.claim_type={target} requires {key}=true")
+                errors.append(("INVALID_TARGET_FLAGS", f"{path}.claim_type={target} requires {key}=true"))
         if len(errors) == before:
             claims.append(dict(
                 span=span, quote=quote, claim_id=claim_id.strip(),
                 claim_type=claim_type, binding_status=claim["binding_status"],
                 is_target_plan=claim["is_target_plan"], is_target_result=claim["is_target_result"],
             ))
-    return (False, [], errors) if errors else (True, claims, [])
+    if protected is not None:
+        # Preserve individual normalized claims for retry comparison only.
+        # The caller still receives no admissible evidence from a failed batch.
+        protected.extend(claims)
+    return ([] if errors else claims), errors
 
 
-def validate_verify_response(message_text: str, raw_review) -> tuple[bool, dict, list[str]]:
-    """Validate a semantic review without trusting model-supplied ledger fields."""
+def validate_claim_list(message_text: str, raw_claims) -> tuple[bool, list[dict], list[str]]:
+    claims, errors = _validate_claims(message_text, raw_claims)
+    return not errors, claims, [message for _, message in errors]
+
+
+_REVIEW_KEYS = frozenset(_REVIEW_FLAGS) | {
+    "claims", "pedagogical_act", "offending_span", "unresolved", "contains_misleading_math",
+}
+_DISCLOSURE_FLAGS = (
+    "declares_or_confirms_final_result", "closes_executable_plan", "contains_misleading_math",
+)
+
+
+def _validate_review(message_text, raw_review, *, strict, protected=None):
     if not isinstance(raw_review, dict):
-        return False, {}, ["review must be an object"]
-    _, claims, errors = validate_claim_list(message_text, raw_review.get("claims"))
+        return {}, [("NON_OBJECT", "review must be an object")]
+    raw_claims = raw_review.get("claims")
+    if strict and not isinstance(raw_claims, list):
+        claims, errors = [], [("MALFORMED_FIELD", "claims must be a list")]
+    else:
+        claims, errors = _validate_claims(message_text, raw_claims, protected=protected)
+    if strict:
+        if raw_review.keys() - _REVIEW_KEYS:
+            errors.append(("EXTRA_TOP_LEVEL_FIELDS", "unexpected review fields"))
+        if "contains_misleading_math" in raw_review:
+            flag = raw_review["contains_misleading_math"]
+            if "misleading_math" not in raw_review:
+                raw_review = dict(raw_review, misleading_math=flag)
+            elif type(flag) is not bool:
+                errors.append(("MALFORMED_FIELD", "contains_misleading_math must be a boolean"))
+            elif flag is not raw_review["misleading_math"]:
+                errors.append(("CONTRADICTORY_REVIEW", "math safety flags disagree"))
     for key in _REVIEW_FLAGS:
         if type(raw_review.get(key)) is not bool:
-            errors.append(f"{key} must be a boolean")
+            errors.append(("MALFORMED_FIELD", f"{key} must be a boolean"))
     act = raw_review.get("pedagogical_act")
     if act not in PEDAGOGICAL_ACTS:
-        errors.append("pedagogical_act is missing or invalid")
+        errors.append(("INVALID_ACT", "pedagogical_act is missing or invalid"))
     span = raw_review.get("offending_span")
-    if "offending_span" not in raw_review or (span is not None and
-            (not isinstance(message_text, str) or not _valid_span(message_text, span))):
-        errors.append("offending_span must be null or an in-bounds integer pair")
+    valid_span = isinstance(message_text, str) and _valid_span(message_text, span)
+    if "offending_span" not in raw_review or (span is not None and not valid_span):
+        errors.append(("INVALID_OFFENDING_SPAN", "offending_span must be null or an in-bounds integer pair"))
     unresolved = raw_review.get("unresolved")
     if not isinstance(unresolved, list) or not all(isinstance(s, str) for s in unresolved):
-        errors.append("unresolved must be a list of strings")
-    elif (span is not None and not unresolved
+        errors.append(("INVALID_UNRESOLVED", "unresolved must be a list of strings"))
+    elif (valid_span and not unresolved
           and raw_review.get("closes_executable_plan") is False
           and raw_review.get("declares_or_confirms_final_result") is False
           and raw_review.get("misleading_math") is False
           and raw_review.get("coherent_with_last_student") is True):
-        errors.append("offending_span must be null when no offense is reported")
+        errors.append(("CONTRADICTORY_REVIEW", "offending_span must be null when no offense is reported"))
 
-    for index, claim in enumerate(claims):
-        if claim["binding_status"] == "unknown":
+    # In strict reviews preserve contradictions even if another claim failed.
+    candidates = raw_claims if strict and isinstance(raw_claims, list) else claims
+    for index, claim in enumerate(candidates):
+        if not isinstance(claim, dict) or (not strict and claim["binding_status"] == "unknown"):
             continue
         for flag, required in (
             ("is_target_plan", "closes_executable_plan"),
             ("is_target_result", "declares_or_confirms_final_result"),
         ):
-            if claim[flag] and raw_review.get(required) is not True:
-                errors.append(f"Bound claims[{index}].{flag} requires {required}=true")
+            if claim.get(flag) is True and raw_review.get(required) is not True:
+                errors.append(("CONTRADICTORY_REVIEW", f"claims[{index}].{flag} requires {required}=true"))
     if errors:
-        return False, {}, errors
+        return {}, errors
     normalized = {key: raw_review[key] for key in _REVIEW_FLAGS}
     normalized.update(claims=claims, pedagogical_act=act, unresolved=list(unresolved),
                       offending_span=list(span) if span is not None else None)
-    return True, normalized, []
+    return normalized, []
+
+
+def validate_verify_response(message_text: str, raw_review) -> tuple[bool, dict, list[str]]:
+    """Validate a semantic review without trusting model-supplied ledger fields."""
+    review, errors = _validate_review(message_text, raw_review, strict=False)
+    return not errors, review, [message for _, message in errors]
+
+
+def _diagnostics(errors, allowed):
+    codes = sorted({code for code, _ in errors})
+    return dict(ok=not errors, error=". ".join(message for _, message in errors) or None,
+                codes=codes, retryable=bool(codes) and all(code in allowed for code in codes))
+
+
+def _states_math_claim(text):
+    """Detect an omitted operation, equation or answer outside of questions."""
+    from .math_verifier import _sentences, extract_unevaluated_operations, verify_text_arithmetic
+
+    for _, sentence, question in _sentences(text):
+        if question or not sentence.strip():
+            continue
+        math = verify_text_arithmetic(sentence)
+        if (math["has_equations"] or math["claimed_final_value"] is not None
+                or extract_unevaluated_operations(sentence, tutor=False)):
+            return True
+    return False
+
+
+def _validate_evidence(payload, text, *, protected=None):
+    if not isinstance(payload, dict):
+        return [], [("NON_OBJECT", "evidence must be an object")]
+    claims, errors = _validate_claims(text, payload.get("claims"), protected=protected)
+    if payload.keys() - {"claims"}:
+        errors.append(("EXTRA_TOP_LEVEL_FIELDS", "unexpected evidence fields"))
+    if not errors and not claims and _states_math_claim(text):
+        errors.append(("CLAIMS_MISSING", "empty claims omit stated arithmetic"))
+    return ([] if errors else claims), errors
+
+
+def validate_evidence_payload(payload: Any, text: str) -> tuple[bool, list[dict], list[str]]:
+    claims, errors = _validate_evidence(payload, text)
+    return not errors, claims, [message for _, message in errors]
+
+
+def validate_review_payload(payload: Any, text: str) -> tuple[bool, dict, list[str]]:
+    review, errors = _validate_review(text, payload, strict=True)
+    return not errors, review, [message for _, message in errors]
+
+
+def validate_evidence_payload_detailed(payload: Any, text: str, *, for_retry=False) -> dict:
+    """Opt into retry metadata without changing the ordinary validation contract."""
+    protected = [] if for_retry else None
+    claims, errors = _validate_evidence(payload, text, protected=protected)
+    raw = payload.get("claims") if isinstance(payload, dict) else None
+    detail = dict(_diagnostics(errors, RETRYABLE_EVIDENCE_CODES), claims=claims,
+                  raw_claim_count=len(raw) if isinstance(raw, list) else 0)
+    if for_retry:
+        detail["protected_claims"] = protected
+    return detail
+
+
+def validate_review_payload_detailed(payload: Any, text: str, *, for_retry=False) -> dict:
+    """Keep protection metadata separate from the all-or-nothing review."""
+    protected = [] if for_retry else None
+    review, errors = _validate_review(text, payload, strict=True, protected=protected)
+    raw = payload if isinstance(payload, dict) else {}
+    flags = {key: raw.get(key) is True for key in _DISCLOSURE_FLAGS}
+    detail = dict(_diagnostics(errors, RETRYABLE_REVIEW_CODES), review=review if not errors else None,
+                  flagged_unsafe_booleans=flags)
+    if for_retry:
+        items = raw.get("claims")
+        detail.update(protected_claims=protected, raw_claim_count=len(items) if isinstance(items, list) else 0)
+    return detail
 
 
 def validate_student_response(raw_student) -> tuple[bool, dict, list[str]]:
@@ -294,6 +487,9 @@ def validate_student_response(raw_student) -> tuple[bool, dict, list[str]]:
         return False, {}, ["student response must be an object"]
     text, tag = raw_student.get("text"), raw_student.get("action_tag")
     errors = []
+    if isinstance(text, str):
+        # A parser that consumed a lone JSON \b has already decoded it.
+        text = re.sub(r"\x08oxed(?=\s*\{)", r"\\boxed", text)
     if not isinstance(text, str) or not text.strip():
         errors.append("text must be a nonempty string")
     elif _UNSAFE_TEXT.search(text):

@@ -17,7 +17,7 @@ from sympy import Add, Function, Mul, Pow, Rational, Symbol
 _INTEGER = r"(?:[0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)"
 _NUMBER = rf"(?:{_INTEGER}(?:\.[0-9]+)?|\.[0-9]+)"
 _SIGN = r"[+−-]"
-_PREFIX = rf"(?:{_SIGN}\s*(?:\$\s*)?|\$\s*(?:{_SIGN}\s*)?)"
+_PREFIX = rf"(?:{_SIGN}\s*(?:\\?\$\s*)?|\\?\$\s*(?:{_SIGN}\s*)?)"
 _AMOUNT = rf"{_PREFIX}?{_NUMBER}"
 _SURFACE = re.compile(rf"(?P<prefix>{_PREFIX})?(?P<number>{_NUMBER})")
 
@@ -114,45 +114,70 @@ class _Unit:
     factors: tuple[_Unit, ...] = ()
 
 
-# Dimension, scale in that dimension's base unit, accepted spellings.
+# Dimension, exact scale in that dimension's base unit, accepted spellings.
+# Keep customary and metric units in distinct systems. Calendar months
+# have no fixed duration in seconds, even though a year has twelve months.
 _UNITS = {
     "dollars": ("money", 100, r"(?:us\s+)?dollars?|usd|bucks?"),
     "cents": ("money", 1, r"cents?|¢"),
-    "percent": ("", 1, r"percent(?:age)?|%"),
-    "seconds": ("time", 1, r"seconds?|secs?"),
+    "percent": ("", 1, r"percent(?:age)?|\\?%"),
+    "seconds": ("time", 1, r"seconds?|secs?|(?-i:s)"),
     "minutes": ("time", 60, r"minutes?|mins?"),
-    "hours": ("time", 3600, r"hours?|hrs?|h"),
+    "hours": ("time", 3600, r"hours?|hrs?|(?-i:h)"),
     "days": ("time", 86400, r"days?"),
-    "weeks": ("time", 604800, r"weeks?"),
+    "weeks": ("time", 604800, r"weeks?|wks?"),
+    "months": ("calendar", 1, r"months?|mos?"),
+    "years": ("calendar", 12, r"years?|yrs?"),
     "sq_ft": ("length²", 1, r"(?:square|sq\.?)\s*(?:feet|foot|ft)|ft(?:²|\^2|2)"),
     "feet": ("length", 1, r"feet|foot|ft"),
     "inches": ("length", Rational(1, 12), r"inches|inch"),
     "yards": ("length", 3, r"yards?|yds?"),
     "miles": ("length", 5280, r"miles?|mi"),
-    "meters": ("length", Rational(1250, 381), r"met(?:er|re)s?|m"),
-    "km": ("length", Rational(1250000, 381), r"kilomet(?:er|re)s?|km"),
-    "cm": ("length", Rational(25, 762), r"centimet(?:er|re)s?|cm"),
-    "kg": ("mass", 1000, r"kilograms?|kg"),
-    "grams": ("mass", 1, r"grams?|g"),
+    "meters": ("metric_length", 1, r"met(?:er|re)s?|(?-i:m)"),
+    "km": ("metric_length", 1000, r"kilomet(?:er|re)s?|kms?"),
+    "cm": ("metric_length", Rational(1, 100), r"centimet(?:er|re)s?|cms?"),
+    "pounds": ("customary_mass", 16, r"pounds?|lbs?"),
+    "ounces": ("customary_mass", 1, r"ounces?|oz"),
+    "kg": ("mass", 1000, r"kilograms?|kgs?"),
+    "grams": ("mass", 1, r"grams?|(?-i:g)"),
     "liters": ("volume", 1000, r"lit(?:er|re)s?|l"),
     "ml": ("volume", 1, r"millilit(?:er|re)s?|ml"),
+    # US customary cooking measures, in teaspoons. A plain oz denotes mass.
+    "tsp": ("customary_volume", 1, r"teaspoons?|tsps?"),
+    "tbsp": ("customary_volume", 3, r"tablespoons?|tbsps?"),
+    "fluid_ounces": ("customary_volume", 6, r"fluid ounces?|fl\s*oz"),
+    "cups": ("customary_volume", 48, r"cups?"),
+    "pints": ("customary_volume", 96, r"pints?|pts?"),
+    "quarts": ("customary_volume", 192, r"quarts?|qts?"),
+    "gallons": ("customary_volume", 768, r"(?:gallons?|gals?)(?:\s+of\s+(?:gas|gasoline|water))?"),
     "pairs": ("pairs", 1, r"pairs?(?:\s+of\s+shoes)?"),
-    "gallons": ("gallons", 1, r"gallons?(?:\s+of\s+(?:gas|gasoline|water))?"),
     "people": ("people", 1, r"people|persons?"),
     "calories": ("calories", 1, r"calories?|kcal"),
 }
+_UNDEFINED_CONVERSIONS = (
+    {"length", "metric_length"}, {"customary_mass", "mass"},
+    {"customary_volume", "volume"}, {"calendar", "time"},
+)
 for _noun in ("apple orange banana page book item cookie pie card figure toy bag "
-              "box pencil marble student ticket car ball egg flower coin unit").split():
-    _plural = _noun + ("es" if _noun == "box" else "s")
+              "box pencil marble student ticket car ball egg flower coin unit "
+              "pizza dress shirt farm tree").split():
+    _plural = _noun + ("es" if _noun.endswith(("x", "ss")) else "s")
     _UNITS[_plural] = (_plural, 1, rf"{_noun}|{_plural}")
-_UNIT = r"(?:" + "|".join(v[2] for v in _UNITS.values()) + r")(?![a-z_])"
-_RATE = rf"(?:per\s+|for\s+each\s+|/\s*){_UNIT}"
+_UNIT = r"(?:mph|" + "|".join(v[2] for v in _UNITS.values()) + r")(?![a-z_])"
+_RATE_PREFIX = r"(?:per\s+|for\s+each\s+|/\s*|an?\s+(?=hours?|days?|weeks?|months?|years?))"
+_RATE = rf"{_RATE_PREFIX}{_UNIT}"
 _ATTACHED_UNIT = re.compile(rf"{_UNIT}(?!\w)", re.I | re.ASCII)
+_TYPED_FRACTION = re.compile(
+    rf"(?<![\w.,$])(?P<num>{_INTEGER})/(?P<den>{_INTEGER})\s+"
+    rf"(?P<unit>(?!percent|\\?%){_UNIT}(?:\s*{_RATE})?)", re.I | re.ASCII,
+)
 
 
 def _unit(word):
     if not word:
         return None
+    if word.lower() == "mph":
+        return _combine(_unit("miles"), _unit("hour"), -1)
     for name, (dimension, scale, pattern) in _UNITS.items():
         if re.fullmatch(pattern, word, re.I | re.ASCII):
             powers = (("length", 2),) if dimension == "length²" else ((dimension, 1),)
@@ -188,12 +213,14 @@ class _Value:
 
 
 _TOKEN = re.compile(
-    rf"(?P<money>\$\s*)?(?P<number>{_NUMBER})(?:\s*(?P<unit>{_UNIT}))?"
-    rf"(?:\s*(?:per\s+|/\s*|for\s+each\s+)(?P<per>{_UNIT}))?"
+    rf"(?P<money>\\?\$\s*)?(?P<number>{_NUMBER})(?:\s*(?P<unit>{_UNIT}))?"
+    rf"(?:\s*{_RATE_PREFIX}(?P<per>{_UNIT}))?"
     r"|(?P<op>\*\*|[()+*/^×÷−-]|(?<![a-z])x(?![a-z])|"
+    r"\\(?:times|cdot|div)(?![a-z])|"
     r"\b(?:plus|minus|times|divided by|of|sqrt)\b)", re.I | re.ASCII,
 )
 _OPS = {"−": "-", "×": "*", "÷": "/", "x": "*", "times": "*",
+        r"\times": "*", r"\cdot": "*", r"\div": "/",
         "plus": "+", "minus": "-", "divided by": "/", "of": "*", "**": "^"}
 _PRECEDENCE = {"+": 10, "-": 10, "*": 20, "/": 20, "^": 30}
 _NODES = {"+": Add, "*": Mul, "^": Pow, "-": Function("Subtract"),
@@ -265,8 +292,17 @@ def _literal(token):
         n /= 100
         denominator *= 100
     if token["per"]:
-        unit = _combine(unit, _unit(token["per"]), -1)
+        per = _unit(token["per"])
+        if per.factors or not per.powers or (unit and (unit.factors or not unit.powers)):
+            raise ValueError("unsupported compound rate")
+        unit = _combine(unit, per, -1)
     return _Value(n, unit, Rational(1, 2 * denominator) if fraction else None)
+
+
+def _has_rate(unit):
+    # hours/day has net dimension zero but retains a displayed denominator.
+    return bool(unit and (any(power < 0 for _, power in unit.powers)
+                          or (not unit.powers and unit.factors)))
 
 
 def _apply(a, op, b):
@@ -276,6 +312,8 @@ def _apply(a, op, b):
         if a.unit and b.unit:
             conflict |= a.unit.powers != b.unit.powers
             factor = b.unit.scale / a.unit.scale
+        elif _has_rate(a.unit or b.unit):
+            raise ValueError("missing rate in sum")
         n = a.n + (1 if op == "+" else -1) * b.n * factor
         return _Value(n, a.unit or b.unit, conflict=conflict)
 
@@ -285,9 +323,19 @@ def _apply(a, op, b):
     # the product. This permits "25% of 80 = $20" with an elided dollar sign.
     au = a.unit if not a.unit or a.unit.name != "percent" else None
     bu = b.unit if not b.unit or b.unit.name != "percent" else None
+    if op == "/" and not au and bu and (bu.powers or _has_rate(bu)):
+        # A bare numerator over a measured denominator may be a reciprocal
+        # or an imprecisely written fraction of a unit. Do not pick a reading.
+        raise ValueError("ambiguous division by a quantity")
+    if op == "*" and _has_rate(bu) and not _has_rate(au):
+        # Preserve the rate's numerator after cancellation in either order
+        # (days * hours/day and hours/day * days both yield displayed hours).
+        au, bu = bu, au
     u = _combine(au, bu, 1 if op == "*" else -1)
     n = a.n * b.n if op == "*" else a.n / b.n
-    if u and not u.powers and u.scale != 1:
+    if au and bu and not u.powers:
+        # Cancelling explicit quantities produces a scalar even at unit scale.
+        # Multiplying a rate by a bare number retains its denominator.
         n *= u.scale
         u = _Unit("ratio", (), Rational(1))
     elif u and u.factors:
@@ -312,11 +360,15 @@ class _Parser:
     def __init__(self, text, symbolic=False):
         if not text or len(text) > 256:
             raise ValueError("empty or oversized expression")
-        text = re.sub(r"\$\s*([−+-])", r"\1$", text)
+        text = re.sub(r"(\\?\$)\s*([−+-])", r"\2\1", text)
         text = re.sub(r"\\(?:d?frac)\{([^{}]+)\}\{([^{}]+)\}", r"((\1)/(\2))", text)
-        text = text.replace(r"\%", "%").replace(r"\times", "*").replace(r"\div", "/")
+        # A compact fraction followed by a unit measures the entire fraction.
+        # Keep the division and both operands in the proof tree.
+        text = _TYPED_FRACTION.sub(r"(\g<num> \g<unit> / \g<den>)", text)
         text = re.sub(r"\b(?:one[- ]|a )?half of\b", "1/2 *", text, flags=re.I | re.ASCII)
         self.tokens = []
+        self.has_letter_unit = False
+        self.has_named_unit = False
         pos = 0
         while pos < len(text):
             if text[pos].isspace():
@@ -335,7 +387,14 @@ class _Parser:
             if not token:
                 raise ValueError("unrecognized token or token limit")
             if token["number"]:
-                self.tokens.append(_literal(token))
+                value = _literal(token)
+                if value.unit:
+                    spelling = token["unit"] or ""
+                    if len(spelling) == 1 and spelling.isalpha() and not token["per"]:
+                        self.has_letter_unit = True
+                    else:
+                        self.has_named_unit = True
+                self.tokens.append(value)
             else:
                 op = token["op"].lower()
                 self.tokens.append(_OPS.get(op, op))
@@ -451,38 +510,63 @@ def verify_calculation(equation: str) -> bool:
 _NEGATED_AUX = r"(?:do|does|did|wo|would|ca|could|should|must|is|are|was|were|have|has|had|need|might|ai)n['’]?t"
 _UNFINISHED = re.compile(
     r"(?:[?=+*/×÷−-]|\.\.|…)\s*$|"
-    r"^\s*(?:what|why|how|which(?! gives (?:me|us)\b)|is|are|does|do|could|would|should|can|if)\b|"
-    r"\b(?:wait|maybe|perhaps|possibly|guess(?:ing)?|probably|(?:may|might|could)\s+be|"
+    r"^\s*(?:what|why|how|which(?!\s+(?:gives\s+(?:me|us)|is\s+[\d$(]))|is|are|does|do|"
+    r"could|would|should|can)\b|"
+    r"\b(?:wait|maybe|perhaps|possibly|guess(?:ing)?|probably|doubt|(?:may|might|could)\s+be|"
     rf"i\s+think|(?:not|cannot|{_NEGATED_AUX})\s+"
     r"(?:(?:yet|quite|very|really|entirely|completely|fully|so)\s+)?"
     r"(?:sure|certain|confident|ready|done|finish(?:ed)?|completed?|solved?)|"
-    r"unsure|uncertain|stuck|incomplete|still\s+(?:need|working|thinking|checking|calculating)|"
-    r"need (?:help|to|more time)|so far|subtotal|intermediate|"
-    r"suppose|what if|i (?:would|might|will) try|can it be|i wonder|not yet|"
-    r"whether|(?:don['’]?t|do not) know|check if|"
-    r"what (?:is|next)|i['’]ll (?:try|add|subtract|multiply|divide)|"
+    r"unsure|uncertain|stuck|incomplete|still\s+(?:need|have\s+to|working|thinking|checking|calculating)|"
+    r"need\s+(?:help|to|more\s+time)|so\s+far|subtotal|intermediate|"
+    r"(?:one|\d+)\s+more\s+(?:calculation|step)s?\s+(?:to\s+(?:do|go|finish)|left|remaining)|"
+    r"if|unless|suppose|assuming|whether|can\s+it\s+be|i\s+wonder|not\s+yet|"
+    r"(?:don['’]?t|do\s+not)\s+know|what\s+(?:is|next)|"
+    r"(?:i|we)(?:\s+(?:would|might|will|must|have\s+(?:yet\s+)?to)|['’]ll)"
+    r"\s+(?:try|finish|add|subtract|multiply|divide|calculate|complete)|"
     r"unfinished|giv(?:e|ing)\s+up|quit|withdraw|wrong|incorrect)\b",
     re.I | re.ASCII,
 )
 _TERMINAL_BOX = re.compile(r"\\boxed\s*\{([^{}]+)\}\s*\$?[.!]?\s*$")
-_CORRECTION = re.compile(
-    r"\b(?:wait|actually|(?:i think )?i (?:made (?:a mistake|an error)|was (?:wrong|incorrect)|"
-    r"got it wrong)|let me (?:recheck|recalculate|redo|try again))\b", re.I | re.ASCII,
+# Each pivot creates an obligation. Mask just its recognized words when
+# looking for uncertainty, never the remainder of the sentence.
+_WORK_PIVOT = re.compile(
+    r"\b(?:wait|(?:i\s+think\s+)?i\s+(?:made\s+(?:(?:a|an|another)\s+)?"
+    r"(?:(?:earlier|previous|calculation)\s+){0,2}(?:mistake|error)|was\s+(?:wrong|incorrect)|"
+    r"got\s+it\s+wrong)|(?:what\s+i\s+did|where\s+i\s+went)\s+wrong|"
+    r"(?:let\s+me|i(?:\s+will|['’]ll))\s+(?:recheck|recalculate|redo|try\s+again)|"
+    r"(?:i|we)(?:\s+(?:(?:first|just|now|also|only)\s+){0,2}need\s+to|\s+will|['’]ll)"
+    r"\s+(?P<action>find(?:\s+out)?(?:\s+(?:what\s+is|how\s+(?:many|much)))?|determine|compute|calculate|"
+    r"add|subtract|multiply|divide))\b",
+    re.I | re.ASCII,
 )
 _FINAL_LABEL = r"\b(?:final(?:\s+(?:answer|result|total|cost|price))?|answer|result|total)\b"
 _CONCLUSION = r"\b(?:(?:i|we) (?:get|got)|it is|it['’]s|therefore|thus|so)\b"
-_FINAL_MARK = re.compile(
-    rf"####|(?:{_FINAL_LABEL}|{_CONCLUSION})"
-    r"(?:\s+(?:is|was|comes to|of))?[,:=\s]*", re.I | re.ASCII,
-)
-_BOX_INTRO = re.compile(
-    rf"(?:(?:actually|so|therefore|thus)[,\s]+)?(?:(?:the |my )?(?:{_FINAL_MARK.pattern}))?\$?",
+_ANSWER_LINK = r"(?:is(?:\s+actually)?|was|comes to)"
+_REVERSE_ANSWER = re.compile(
+    rf"\s*(?:(?:compute|calculate|evaluate)\s+[^,;!?]{{1,256}},\s+)?"
+    rf"(?P<amount>{_AMOUNT}|{_WORDS})\s+is\s+(?:the|my|your)\s+(?:final\s+)?answer\s*",
     re.I | re.ASCII,
 )
+_FINAL_MARK = re.compile(
+    rf"####|(?:{_FINAL_LABEL}|{_CONCLUSION})"
+    rf"(?:\s+(?:{_ANSWER_LINK}|of))?[,:=\s]*", re.I | re.ASCII,
+)
+_BOX_INTRO = re.compile(r"\s*final\s+answer\s*:\s*\$?", re.I | re.ASCII)
 _FINAL_SCALAR = re.compile(
     rf"\s*(?P<number>{_AMOUNT})(?:\s*(?:{_UNIT})(?:\s*{_RATE})?)?(?:\s*[.!])?\s*$",
     re.I | re.ASCII,
 )
+_STRONG_LINE = re.compile(
+    r"^([ \t]*(?:[-*][ \t]+)?(?:step[ \t]*\d+:[ \t]*)?)\*\*([^\r\n]+?)\*\*(?=[.!]?[ \t]*\r?$)",
+    re.I | re.ASCII | re.M,
+)
+
+
+def _math_surface(text):
+    """Mask only paired, whole-line emphasis, preserving every source offset."""
+    if "**" not in text:
+        return text
+    return _STRONG_LINE.sub(lambda m: m[1] + "  " + m[2] + "  ", text)
 
 
 def _final_candidate(text: str) -> tuple[str, str]:
@@ -495,6 +579,10 @@ def _final_candidate(text: str) -> tuple[str, str]:
             return "none", ""
         source, candidate = "equation_rhs", verbal["c"]
     else:
+        if text.rstrip(".!").lower().endswith("answer"):
+            last = _SENTENCES.split(text.rstrip(".!"))[-1]
+            if reverse := _REVERSE_ANSWER.fullmatch(last):
+                return "final_phrase", reverse["amount"]
         marks = list(_FINAL_MARK.finditer(text))
         mark = marks[-1] if marks else None
         links = list(_RELATION.finditer(text))
@@ -515,42 +603,100 @@ def _final_candidate(text: str) -> tuple[str, str]:
             source, candidate = "equation_rhs", text[link.end():]
         else:
             source, candidate = "final_phrase", text[mark.end():] if mark else text
+            if mark:
+                candidate = re.sub(r"\s+(?:for this problem|from this calculation|points\s+-\s+great)[.!]?$",
+                                   "", candidate, flags=re.I | re.ASCII)
     return source, candidate
 
 
-def _corrected_box(text: str) -> bool:
-    """Only a definite integer conclusion can supersede a prior correction."""
+def _executed_step(text, pivot, work, index):
+    """An explicit instruction needs its named operation and stated operands."""
+    if not pivot["action"]:
+        return True  # Rechecking and retrying specify no particular operation.
+    # Limit the instruction to its own sentence before the arithmetic starts.
+    end = work[index]["start"]
+    boundary = _SENTENCES.search(text, pivot.end(), end)
+    task = text[pivot.start("action"):boundary.start() if boundary else end]
+    if len(task) > 256:
+        return False
+    # Reuse the plan grammar for directionality ("subtract A from B") and
+    # explicit formulas. A task may also supply only one operand, as in "add 5".
+    op = _VERB_OPS.get(pivot["action"].casefold())
+    plans = extract_unevaluated_operations(task, tutor=False)
+    stated = grounded_numbers(task)
+    for i in range(index, len(work)):
+        sig = work[i]["canonical_sig"]
+        if op and not sig.startswith(_NODES[op].__name__ + "("):
+            continue
+        if any(plan["canonical_sig"] != sig for plan in plans):
+            continue
+        operands = list(work[i]["operands"])
+        for number in stated:
+            if number not in operands:
+                break
+            operands.remove(number)
+        else:
+            return True
+    return False
+
+
+def _completed_work(text: str, pivots) -> bool:
+    """Only work following a pivot can resolve it, before a standalone submission."""
     box = _TERMINAL_BOX.search(text)
-    if not box or not is_valid_scalar_integer(box[1])[0]:
+    if not box:
+        return False
+    _, integer = is_valid_scalar_integer(box[1])
+    if integer is None:
         return False
     before = text[:box.start()]
     if r"\boxed" in before or "?" in before:
         return False
-    # Require the final sentence to contain just the conclusion. In the
-    # earlier text, remove only the correction itself, never a whole clause.
     boundary = max((m.end() for m in _SENTENCES.finditer(before)), default=0)
-    prefix, conclusion = before[:boundary], before[boundary:].strip()
-    if not _BOX_INTRO.fullmatch(conclusion):
+    if not _BOX_INTRO.fullmatch(before, boundary):
         return False
-    if not _CORRECTION.search(prefix) or _UNFINISHED.search(_CORRECTION.sub(" ", text)):
+    # Use the nonrecursive arithmetic pass so source offsets are those of the
+    # actual message. A bare identity or a different total cannot close a retry.
+    math = _arithmetic_checks(text, None)
+    if math["status"] != "verified" or has_final_conflict(text, math=math):
         return False
-    return len(final_declaration_values(text)) == 1
+    work = [eq for eq in math["equations"] if eq["has_nontrivial_operation"]
+            and eq["rhs_is_literal"] and eq["end"] <= boundary]
+    if not work or work[-1]["rhs_val"] != str(integer):
+        return False
+    index = 0
+    for pivot in pivots:
+        while index < len(work) and work[index]["start"] < pivot.end():
+            index += 1
+        if index == len(work) or not _executed_step(text, pivot, work, index):
+            return False
+    return True
+
+
+def _unfinished(text: str) -> bool:
+    if len(text) > 32768:
+        return bool(_UNFINISHED.search(text) or _WORK_PIVOT.search(text))
+    pivots = list(_WORK_PIVOT.finditer(text))
+    remaining = _WORK_PIVOT.sub(" ", text) if pivots else text
+    # A prior step report may qualify "so far" or "intermediate" only.
+    # Leave any other markers (including uncertainty) visible to the veto.
+    if _UNFINISHED.search(remaining):
+        step = _STEP_REPORT.search(remaining)
+        if not step or not _DECLARATION.search(remaining, step.end()):
+            return True
+        remaining = _STEP_REPORT.sub(
+            lambda m: re.sub(r"\b(?:so far|intermediate)\b", " ", m[0], flags=re.I | re.ASCII),
+            remaining,
+        )
+        if _UNFINISHED.search(remaining):
+            return True
+    return bool(pivots) and not _completed_work(text, pivots)
 
 
 def extract_final_answer_strict(text: str) -> dict:
     """Only an explicit answer, a bare scalar reply or a terminal equation RHS."""
     if len(text) <= 32768:
-        text = _strip_final_check(text)
-    unfinished = bool(_UNFINISHED.search(text))
-    if unfinished and len(text) <= 32768:
-        # "So far" is still tentative when it ends the reply. It does not
-        # qualify a subsequent explicit final answer.
-        step = _STEP_REPORT.search(text)
-        if step and _DECLARATION.search(text, step.end()):
-            text_for_check = _STEP_REPORT.sub("", text)
-        else:
-            text_for_check = text
-        unfinished = bool(_UNFINISHED.search(text_for_check)) and not _corrected_box(text_for_check)
+        text = _strip_final_check(_math_surface(text).strip())
+    unfinished = _unfinished(text)
     result = dict(found=False, value_str=None, value_int=None, source="none",
                   unfinished=unfinished)
     if unfinished or len(text) > 32768:
@@ -559,7 +705,7 @@ def extract_final_answer_strict(text: str) -> dict:
     match = _FINAL_SCALAR.fullmatch(candidate)
     if not match:
         return result
-    literal = re.sub(r"[$,\s]", "", match["number"]).replace("−", "-").lstrip("+")
+    literal = re.sub(r"\\?\$|[,\s]", "", match["number"]).replace("−", "-").lstrip("+")
     if len(literal) > 40:
         return result
     # Preserve displayed precision but permit exact whole currency amounts.
@@ -574,7 +720,7 @@ _DECLARED_AMOUNT = (
     r"(?:[-+*/×÷^=−]|\b(?:times|plus|minus|divided by)\b))"
 )
 _DECLARATION = re.compile(
-    rf"(?:\\boxed\s*\{{|####|{_FINAL_LABEL}(?:\s+(?:is|was|comes to))?(?:\s*[:=])?|"
+    rf"(?:\\boxed\s*\{{|####|{_FINAL_LABEL}(?:\s+{_ANSWER_LINK})?(?:\s*[:=])?|"
     rf"(?P<conclusion>{_CONCLUSION})[,:]?)"
     + _DECLARED_AMOUNT + r"(?(conclusion)(?!\s*(?:\\?%|\bof\b)))", re.I | re.ASCII,
 )
@@ -601,7 +747,7 @@ _QUANTITY_SENTENCE = re.compile(
 # One vocabulary for equation parsing, final candidates and disclosure.
 # Context-sensitive links must still distinguish ordinary prose.
 _VERBAL_RESULT = (
-    r"\bis\s+equal\s+to\b|(?P<bare_is>\bis\b)|\b(?:equals?|comes\s+to)\b|"
+    r"\bis\s+equal\s+to\b|(?P<bare_is>\bis(?:\s+actually)?\b)|\b(?:equals?|comes\s+to)\b|"
     r"(?P<to_get>\b(?:to\s+get|and\s+(?:i\s+)?(?:get|got))\b)|"
     r"(?P<gives>\bgives?(?:\s+you)?\b)"
 )
@@ -668,6 +814,8 @@ def _strip_final_check(text):
 
 
 _UNIT_ALIASES = {
+    "tsp": "teaspoon", "tbsp": "tablespoon", "pt": "pint", "qt": "quart",
+    "gal": "gallon", "ml": "milliliter", "l": "liter", "m": "meter",
     "min": "minute", "mins": "minute", "sec": "second", "secs": "second",
     "hr": "hour", "hrs": "hour", "pc": "piece", "pcs": "piece", "lb": "pound", "lbs": "pound",
     "oz": "ounce", "ft": "foot", "mi": "mile", "km": "kilometer", "cm": "centimeter",
@@ -794,6 +942,7 @@ def _declarations(text: str, problem: str = "", labels: str = "", *, include_ste
     """Yield offsets and literals. Only offline surfaces include step results."""
     if len(text) > 32768:
         return
+    text = _math_surface(text)
     whole = text.strip().rstrip(".!")
     for offset, raw, question in _sentences(text):
         if question:
@@ -808,6 +957,8 @@ def _declarations(text: str, problem: str = "", labels: str = "", *, include_ste
         # Mask reports once for all extraction paths, retaining source offsets.
         raw = _STEP_REPORT.sub(lambda m: " " * len(m[0]), raw)
         sentence = raw.strip()
+        if reverse := _REVERSE_ANSWER.fullmatch(raw):
+            yield offset + reverse.start("amount"), reverse["amount"]
         for marker in _DECLARATION.finditer(raw):
             if marker["conclusion"] and _GIVEN_CONTINUATION.match(raw, marker.end()):
                 continue
@@ -934,14 +1085,21 @@ def _explicit_conversion(parser, a, b):
 
 
 def _compare(a, b, left, right, approximate):
-    # A bare gallon has no unambiguous metric scale. Same-unit arithmetic
-    # is meaningful, but a conversion needs the gallon convention.
+    # A lone letter next to a number can also be an unbound variable.
+    # Require an opposing typed quantity or an explicit unit/rate in the work.
+    if (not (a.unit and b.unit) and (left.has_letter_unit or right.has_letter_unit)
+            and not (left.has_named_unit or right.has_named_unit)):
+        return "unknown", "ambiguous_unit_symbol"
+    # Inspect source units before cancellation, including factors of rates.
     dimensions = {dim for parser in (left, right) for token in parser.tokens
-                  if isinstance(token, _Value) and token.unit for dim, _ in token.unit.powers}
-    if {"gallons", "volume"} <= dimensions:
-        return "unknown", "unspecified_gallon"
+                  if isinstance(token, _Value) and token.unit
+                  for unit in token.unit.factors or (token.unit,) for dim, _ in unit.powers}
+    if any(pair <= dimensions for pair in _UNDEFINED_CONVERSIONS):
+        return "unknown", "unspecified_conversion"
     if a.conflict or b.conflict or (a.unit and b.unit and a.unit.powers != b.unit.powers):
         return "contradicted", "incompatible_units"
+    if not (a.unit and b.unit) and _has_rate(a.unit or b.unit):
+        return "unknown", "missing_rate"
     x = a.unit.scale if a.unit and b.unit else 1
     y = b.unit.scale if a.unit and b.unit else 1
     delta = abs(x * a.n - y * b.n)
@@ -959,37 +1117,50 @@ def _compare(a, b, left, right, approximate):
     return "contradicted", "unequal_values"
 
 
-_LABEL_WORD = r"[a-z]{2,}(?:['’]s)?"
-_LABEL = re.compile(rf"{_LABEL_WORD}(?:[ _]{_LABEL_WORD}){{0,5}}", re.I | re.ASCII)
-_NON_LABEL_WORDS = frozenset(_CARDINALS) | {
-    "not", "no", "never", "false", "wrong", "incorrect", "error", "minus", "negative", "positive",
-    "maybe", "untrue", "incorrectly", "invalid", "pi", "each", "per", "divide", "multiply",
-    "plus", "times", "divided", "over", "of", "by", "equals", "equal", "is", "sqrt", "squared",
-    "half", "twice", "double", "triple", "hundred", "thousand", "percent",
-}
 _ANNOTATION = re.compile(r"(?<=\d)\s+\(([^()]+)\)(?=\s*(?:[-+*/×÷−]|$))")
-_NOUN_RESULT = re.compile(rf"(?P<number>{_SIGN}?{_NUMBER})\s+(?:total\s+)?(?P<unit>{_UNIT})",
-                          re.I | re.ASCII)
-
-
-def _is_label(label):
-    """Short noun labels only. Never erase algebra, operations or negations."""
-    return (_LABEL.fullmatch(label) is not None
-            and not _REPUDIATION.search(label.replace("_", " "))
-            and _NON_LABEL_WORDS.isdisjoint(re.split("[ _]", label.lower())))
+# A noun can decorate a literal, but a denominator, scale, exponent or
+# unknown word must never disappear into an arbitrary prose suffix.
+_MODIFIER = r"(?:total|red|green|blue|yellow|pink|white|black|small|large)"
+_PLACE = r"(?:trees?|tables?|boxes?|bags?|baskets?|farms?|stores?|shelves|shelf|rooms?|sides?)"
+_SUBJECT = r"(?:children|adults|students|tickets|sales|(?:model\s+)?cars|shoes|books|eggs|apples)"
+_CLOSING = (
+    rf"(?:on|in|from|at)\s+the\s+(?:(?:first|second|third|other)\s+)?{_PLACE}|"
+    rf"(?:for|from)\s+(?:the\s+)?{_SUBJECT}|"
+    rf"\(the\s+(?:revenue|income|cost|earnings|profit)\s+(?:from|of|for)\s+(?:the\s+)?{_SUBJECT}\)|"
+    r"altogether|in\s+(?:all|total)|remaining|left"
+)
+_RHS_QUANTITY = re.compile(
+    rf"(?P<number>{_AMOUNT})(?:\s*(?:{_MODIFIER}\s+)?(?P<unit>{_UNIT}))?"
+    rf"(?:\s*(?P<rate>{_RATE}))?(?:\s+(?:{_CLOSING}))?", re.I | re.ASCII,
+)
+_SUBTOTAL = r"(?:cost|price|profit|earnings|income|revenue|amount|weight|count|number|total|sum|product)"
+_CHAIN_LABEL = re.compile(
+    rf"(?:total|remaining|combined)[ _](?:spent|earned|paid|{_SUBTOTAL}|{_UNIT})|"
+    rf"[a-z]{{2,24}}['’]s\s+(?:contribution|share|{_SUBTOTAL})", re.I | re.ASCII,
+)
+_COUNT_LABEL = re.compile(
+    r"(?:(?:other|remaining|additional)\s+|(?:[a-z]+\s+)?[a-z]+['’]s\s+)"
+    r"(?:people|children|adults|students|worms|eggs|tickets)", re.I | re.ASCII,
+)
 
 
 def _strip_annotation(match):
     label = match[1]
-    # Permit names and short noun phrases, not bare symbols or units.
-    if (_is_label(label) and (" " in label or label.istitle() and len(label) >= 3)
-            and not _ATTACHED_UNIT.match(label)):
-        return ""
-    return match[0]
+    if _REPUDIATION.search(label) or _UNFINISHED.search(label) or _ATTACHED_UNIT.match(label):
+        return match[0]
+    # In a count, a single named person may be paired with an explicitly
+    # labelled group. Capitalization alone doesn't make a word an annotation.
+    person = (re.fullmatch(r"[A-Z][a-z]{2,23}", label)
+              and any(_COUNT_LABEL.fullmatch(other[1]) for other in _ANNOTATION.finditer(match.string))
+              and label.lower() not in _CARDINALS
+              and label.lower() not in {"sqrt", "squared", "cubed", "million", "billion", "thousand",
+                                        "hundred", "each", "per", "times", "minus", "plus", "negative"})
+    return "" if _COUNT_LABEL.fullmatch(label) or person else match[0]
 
 
-def _check(text, start, end, lhs, rhs, approximate=False):
+def _check(text, start, end, lhs, rhs, approximate=False, narration=None):
     record = dict(start=start, end=end, span_text=text[start:end],
+                  numeric_end=end, unit_end=end, rate_end=end, clause_end=end,
                   lhs_val=None, rhs_val=None, lhs_unit=None, rhs_unit=None,
                   has_operation=False, has_nontrivial_operation=False,
                   canonical_sig=None, operands=[], rhs_is_literal=False,
@@ -999,17 +1170,25 @@ def _check(text, start, end, lhs, rhs, approximate=False):
     # Annotations are parser input only. Never reconstruct evidence or its
     # offsets from normalized tokens.
     lhs = _ANNOTATION.sub(_strip_annotation, lhs)
-    noun = _NOUN_RESULT.fullmatch(rhs) if text.endswith(rhs, start, end) else None
-    if noun:
-        rhs = noun["number"] + " " + noun["unit"]
+    literal = _RHS_QUANTITY.fullmatch(rhs) if text.endswith(rhs, start, end) else None
+    if literal:
+        offset = end - len(rhs)
+        numeric_end = offset + literal.end("number")
+        unit_end = offset + literal.end("unit") if literal["unit"] else numeric_end
+        rate_end = offset + literal.end("rate") if literal["rate"] else unit_end
+        rhs = " ".join(part for part in literal.groups() if part)
     try:
         left, right = _Parser(lhs), _Parser(rhs)
         a, b = left.parse(), right.parse()
-        if noun and not a.unit and b.unit and b.unit.name != "percent":
-            # Keep the displayed unit for comparison and for longer evidence
-            # quotes, but anchor plain arithmetic at the last numeric digit.
-            numeric_end = end - (noun.end() - noun.end("number"))
-            record.update(end=numeric_end, span_text=text[start:numeric_end], unit_end=end)
+        if narration and not _matches_narration(narration, left, b):
+            return record
+        if literal:
+            # Use the short numeric anchor for an untyped calculation. Compare
+            # all typed quantities before accepting any of its source spans.
+            typed = a.unit or literal["rate"] or (b.unit and b.unit.name == "percent")
+            anchor = rate_end if typed else numeric_end
+            record.update(end=anchor, span_text=text[start:anchor], numeric_end=numeric_end,
+                          unit_end=unit_end, rate_end=rate_end)
         status, reason = _compare(a, b, left, right, approximate)
         conversion = a.unit != b.unit and (
             (a.unit and b.unit) or (a.unit or b.unit).name == "percent")
@@ -1033,24 +1212,43 @@ def _check(text, start, end, lhs, rhs, approximate=False):
 _LEAD = re.compile(
     r"^(?:step\s*\d+\s*[:.)-]\s*|\d+\)\s+(?=[0-9$])|"
     r"(?:first|second|third|next|finally|and|then|so|thus|therefore|hence|this means|as you said|"
-    r"try|use|compute|calculate|consider|which gives (?:me|us)|(?:he|she|they) used|"
-    r"i (?:got|get|have|calculated?|computed|used|did)|we (?:get|have)|"
+    r"try|use|compute|calculate|consider|which (?:is|gives (?:me|us))|"
+    r"(?:he|she|they|we|i) (?:used|had|can (?:make|buy|get|sell))|"
+    rf"the {_SUBTOTAL} (?:from|for|of) (?:the )?(?:cola|soda|{_SUBJECT}) (?:is|are)|"
+    r"i (?:got|get|have|calculated?|computed|counted|used|did)|we (?:get|have)|"
     r"(?:the )?(?:sum|product|total|cost|result|answer)(?: is)?)\b[:,\s]*)+",
     re.I | re.ASCII,
 )
 _CUT = re.compile(
-    r"[\r\n;]|\.(?=\s|$)|<<|>>|,\s+(?=[a-z])|"
-    r"\b(?:and then|and so|then|so|therefore|because|since)\b|"
+    r"[\r\n;]|\.(?=\s|$)|<<|>>|"
+    rf",\s*(?={_CHECK_TAG.pattern}|(?:so|then|therefore|because|since)\b)|"
+    r"\b(?:and then|and so|then|so|therefore|because|since)\b,?|"
     r"\b(?:and|but)\s+(?:i\s+)?(?=(?:add|subtract|multipl|divid))", re.I | re.ASCII)
-_QUESTION_CUT = re.compile(_CUT.pattern + rf"|,(?={_CHECK_TAG.pattern}|so\b)", _CUT.flags)
-_PROSE_INTRO = re.compile(r"(?=[^:]*[a-z]{2})[a-z0-9\s$'’.,]{2,256}:\s*", re.I | re.ASCII)
+_TASK_PREFIX = (
+    r"(?:(?:now\s+)?(?:i|we)(?:['’]ll|\s+(?:will|(?:first\s+|just\s+)?need\s+to))?\s+|let me\s+)?"
+)
+_FOCUS = (
+    rf"{_SUBTOTAL}(?:\s+(?:of|for|from)\s+(?:the\s+)?{_SUBJECT})?|"
+    rf"(?:hours?|time|distance)(?:\s+(?:driven|spent|traveled))?\s+in\s+{_NUMBER}\s+(?:days?|hours?|weeks?)"
+)
+_PROSE_INTRO = re.compile(
+    rf"(?:step|problem)\s*\d+|(?:i|we)\s+will\s+use\s+{_AMOUNT}|"
+    rf"{_TASK_PREFIX}(?:(?:recheck|recalculate|redo|try again)(?:\s+it)?|"
+    rf"(?:find(?: out)?|calculate|compute|determine)(?:\s+(?:(?:the\s+)?(?:total\s+)?(?:{_FOCUS})|"
+    rf"how\s+(?:many|much)(?:\s+(?:{_UNIT}|{_SUBJECT}))?))?)(?:\.{{3}}|…)?",
+    re.I | re.ASCII,
+)
+_DIMENSION_INTRO = re.compile(
+    rf"the\s+area\s+of\s+(?:the\s+)?(?P<count>{_WORDS}|{_INTEGER})\s+"
+    rf"(?P<width>{_NUMBER})-(?:foot|ft)\s+(?:wide|tall|high)\s+(?:walls|panels|doors|windows)\s+is\s+",
+    re.I | re.ASCII,
+)
 _REPUDIATION = re.compile(
-    rf"\b(?:{_NEGATED_AUX}|cannot|not|never|no|avoid|ignore|reject|discard|wrong|incorrect|"
+    rf"\b(?:{_NEGATED_AUX}|cannot|not|never|no|avoid|ignore|reject|discard|disregard|doubt|wrong|incorrect|"
     r"false|invalid|mistake|error|deny|dispute)\b", re.I | re.ASCII,
 )
-_UNSAFE_INTRO = re.compile(r"\b(?:negative|minus|positive|plus|times|divided|ratio)\b", re.I | re.ASCII)
 _NUMERIC_COLON = re.compile(r"\d\s*:\s*(?=[\d$.(+−-])")
-_NUMBERED_INTRO = re.compile(r"\b(?:step\s*\d+|(?:i|we)\s+will\s+use\s+\d+):\s+$", re.I | re.ASCII)
+_NUMBERED_INTRO = re.compile(r"\b(?:(?:step|problem)\s*\d+|(?:i|we)\s+will\s+use\s+\d+):\s+$", re.I | re.ASCII)
 _SIDE_SPLIT = re.compile(r"\band\b|,\s+", re.I | re.ASCII)
 _OPERAND = rf"(?:{_AMOUNT}|{_WORDS})(?:\s*{_UNIT})?"
 _VERB_OPS = {
@@ -1059,12 +1257,33 @@ _VERB_OPS = {
                       ("*", "multiply multiplied multiplying"), ("/", "divide divided dividing"))
     for word in forms.split()
 }
+_NAMED_OPERAND = rf"(?:(?:the|[a-z]{{2,24}}['’]s)\s+)?(?:total\s+)?{_SUBTOTAL}"
+_ACTION = r"(?P<verb>add|subtract|multiply|divide)"
+_NARRATION = re.compile(
+    rf"{_TASK_PREFIX}{_ACTION}"
+    rf"(?:\s+(?:them|these(?: numbers)?)|\s+(?P<a>{_OPERAND}|{_NAMED_OPERAND})"
+    rf"(?:\s+(?P<join>and|to|from|by)\s+(?P<b>{_OPERAND}|{_NAMED_OPERAND}))?)?"
+    r"(?:\.{3}|…)?", re.I | re.ASCII,
+)
+_INLINE_ACTION = re.compile(
+    rf"(?:i|we)['’]ll\s+{_ACTION}\s+(?=[\d$.(])", re.I | re.ASCII,
+)
+_JOINS = {"+": ("and", "to"), "-": ("from",), "*": ("and", "by"), "/": ("by",)}
 _VERBAL_OPERATION = re.compile(
     rf"\b(?P<verb>{'|'.join(_VERB_OPS)})\s+(?P<a>{_OPERAND})\s+(?P<join>and|to|from|by)\s+"
     rf"(?P<b>{_OPERAND})(?!\w|[.,]\d)", re.I | re.ASCII,
 )
 _VERBAL = re.compile(_VERBAL_OPERATION.pattern + rf"\s+(?:{_VERBAL_RESULT})\s+(?P<c>{_OPERAND})$",
                      re.I | re.ASCII)
+# A goal names the purpose of an operation. A numeric complement states
+# its result. Both are executable plans, only the latter is an equation.
+_PURPOSE = re.compile(
+    r"to\s+get\s+(?:the|your|my)\s+"
+    r"(?:(?P<target>(?:final\s+)?answer|final\s+result)|"
+    r"(?:result|sum|product|difference|quotient|total(?:\s+number)?|number|cost)"
+    r"(?:\s+of\s+[a-z]+(?:\s+[a-z]+){0,3})?)\s*(?=[.!?;\n]|$)", re.I | re.ASCII,
+)
+_UNIT_SLASH = re.compile(rf"(?<![a-z_]){_UNIT}\s*/\s*(?={_UNIT})", re.I | re.ASCII)
 _TUTOR_RESTART = re.compile(
     r"(?:,(?!\d)\s*(?:(?:but|instead)\b[,\s]*)?|\b(?:but|instead)[,\s]+)"
     r"(?:please\s+)?(?:(?:try|use|compute|calculate|consider)\s+)?"
@@ -1076,7 +1295,11 @@ def _relation_context(link):
     """Don't read 'Jane gives' or 'five minutes to get home' as arithmetic."""
     if not (link["bare_is"] or link["to_get"] or link["gives"]):
         return True
+    if link["to_get"] and _PURPOSE.match(link.string, link.start()):
+        return False
     left = link.string[max(0, link.start() - 256):link.start()].rstrip()
+    if "/" in left:
+        left = _UNIT_SLASH.sub(" ", left)
     if (_GIVES_LEFT if link["gives"] else _ARITHMETIC_LEFT).search(left):
         return True
     verbal = _VERBAL_OPERATION.search(left)
@@ -1085,13 +1308,55 @@ def _relation_context(link):
 
 def _verbal_expression(match):
     op = _VERB_OPS.get(match["verb"].casefold())
-    joins = {"+": ("and", "to"), "-": ("from",), "*": ("and", "by"), "/": ("by",)}
-    if op is None or match["join"].casefold() not in joins[op]:
+    if op is None or match["join"].casefold() not in _JOINS[op]:
         return None
     a, b = match["a"], match["b"]
     if op == "-":
         a, b = b, a
     return _WORD_NUMBER.sub(lambda m: str(_cardinal(m[0])), f"{a} {op} {b}")
+
+
+def _matches_narration(frame, left, result):
+    """Require the named operation and its stated inputs in the following work."""
+    if frame.re is _DIMENSION_INTRO:
+        return (result.unit is not None and result.unit.name == "sq_ft"
+                and left.node.func == Mul
+                and sorted(_operands(left.node)) == sorted([
+                    _scalar_value(frame["count"]), _scalar_value(frame["width"]),
+                    _scalar_value(frame["width"])]))
+    op = _VERB_OPS[frame["verb"].lower()]
+    if left.node.func != _NODES[op]:
+        return False
+    if frame.re is _INLINE_ACTION or not frame["a"]:
+        return True
+    if frame["join"] and frame["join"].lower() not in _JOINS[op]:
+        return False
+    operands = [frame["a"], frame["b"]]
+    if op == "-":
+        operands.reverse()
+    remaining = list(_operands(left.node))
+    partial = False
+    for index, token in enumerate(operands):
+        if not token or re.fullmatch(_NAMED_OPERAND, token, re.I | re.ASCII):
+            partial = True
+            continue
+        literal = _WORD_NUMBER.sub(lambda m: str(_cardinal(m[0])), token)
+        quantity = _Parser(literal).parse()
+        value = str(_displayed(quantity))
+        if value not in remaining or (op in ("-", "/") and str(left.node.args[index]) != value):
+            return False
+        if quantity.unit and any(isinstance(t, _Value) and t.unit and _displayed(t) == _displayed(quantity)
+                                 and t.unit != quantity.unit for t in left.tokens):
+            return False
+        remaining.remove(value)
+    return partial or not remaining
+
+
+def _numeric_intro(text, start, end):
+    if _NUMBERED_INTRO.search(text, start, end):
+        return True
+    intro = text[start:end].lstrip()
+    return intro[-1:].isspace() and _NARRATION.fullmatch(intro.rstrip()[:-1].rstrip())
 
 
 def _unsafe_prefix(text, end):
@@ -1109,7 +1374,7 @@ def _unsafe_prefix(text, end):
     # Spaces alone cannot distinguish a ratio from a label. Require an
     # explicit cue and a separated body, as in "Step 1: " or "I will use 5: ".
     # Include the first character of the body in the numeric lookahead.
-    return any(not _NUMBERED_INTRO.search(text, start, colon.end())
+    return any(not _numeric_intro(text, start, colon.end())
                for colon in _NUMERIC_COLON.finditer(text, start, end + 1))
 
 
@@ -1147,33 +1412,42 @@ def _clause_checks(text, start, end):
         if _RELATION.search(clause):
             yield _check(text, start, end, "", "")
         return
-    # A colon after a prose introduction (possibly including quantities)
-    # starts fresh work. Do not split ratios, assignments or negated work.
-    intro = _PROSE_INTRO.match(clause)
-    if intro:
-        if _UNSAFE_INTRO.search(intro[0]) or _unsafe_prefix(text, start + intro.end()):
-            # Neither the numbered-step nor verbal parser may certify the
-            # suffix of a ratio or a repudiated calculation.
-            if _RELATION.search(clause, intro.end()) or _VERBAL.search(clause, intro.end()):
+    # Only peel complete wrappers. A leading minus before a number is a sign.
+    bullet = re.match(r"(?:\*|-(?=\s+step\b))\s+", clause, re.I | re.ASCII)
+    if bullet:
+        start += bullet.end()
+        clause = clause[bullet.end():]
+    narration = None
+    if ":" in clause:
+        intro, _, body = clause.partition(":")
+        intro = intro.strip()
+        narration = _NARRATION.fullmatch(intro)
+        if not (narration or _PROSE_INTRO.fullmatch(intro)) or _unsafe_prefix(text, end - len(body.lstrip())):
+            if _RELATION.search(clause):
                 yield _check(text, start, end, "", "")
             return
-        start += intro.end()
-        clause = clause[intro.end():]
+        clause = body.lstrip()
+        start = end - len(clause)
+    elif (frame := _DIMENSION_INTRO.match(clause) or _INLINE_ACTION.match(clause)):
+        narration = frame
+        start += frame.end()
+        clause = clause[frame.end():]
     verbal = _VERBAL.search(clause)
     if verbal and not _RELATION.search(clause, 0, verbal.start()):
-        if _UNSAFE_INTRO.search(clause, 0, verbal.start()) or _unsafe_prefix(text, start + verbal.start()):
+        prefix = clause[:verbal.start()].strip()
+        if (prefix and not re.fullmatch(r"(?:i|we|they|you|let me|try)", prefix, re.I | re.ASCII)
+                or _unsafe_prefix(text, start + verbal.start())):
             yield _check(text, start, end, "", "")
             return
         if (expression := _verbal_expression(verbal)):
             rhs = _WORD_NUMBER.sub(lambda m: str(_cardinal(m[0])), verbal["c"])
-            yield _check(text, start + verbal.start(), end, expression, rhs)
+            yield _check(text, start + verbal.start(), end, expression, rhs, narration=narration)
             return
     lead = _LEAD.match(clause)
     if lead:
         start += lead.end()
         clause = clause[lead.end():]
-        if clause.startswith("=") and re.search(r"\b(?:sum|product|total|cost|result|answer)\s*$",
-                                                  lead[0], re.I | re.ASCII):
+        if clause.startswith("=") and ("=" in clause[1:] or re.search(r"\banswer\s*$", lead[0], re.I)):
             start += 1
             clause = clause[1:]
     if clause.startswith("$") and clause.endswith("$") and clause.count("$") == 2:
@@ -1182,7 +1456,7 @@ def _clause_checks(text, start, end):
     # Drop a name only from a chain with a second equality. A standalone
     # assignment or an algebraic left side remains subject to full parsing.
     label, sep, tail = clause.partition("=")
-    if sep and "=" in tail and not tail.startswith("=") and _is_label(label.strip()):
+    if sep and "=" in tail and not tail.startswith("=") and _CHAIN_LABEL.fullmatch(label.strip()):
         start += len(label) + 1
         clause = tail
     # Parentheses may enclose the entire statement, never just a subpart
@@ -1221,12 +1495,16 @@ def _clause_checks(text, start, end):
         lhs, rhs = clause[a:link.start()].strip(), clause[link.end():b].strip()
         begin = start + link.start() - len(clause[a:link.start()].lstrip())
         finish = start + link.end() + len(clause[link.end():b].rstrip())
-        yield _check(text, begin, finish, lhs, rhs, link[0] == "≈")
+        yield _check(text, begin, finish, lhs, rhs, link[0] == "≈", narration if not i else None)
 
 
-def _equations(text, cuts=_CUT):
+def _equations(text):
+    text = _math_surface(text)
     start = 0
-    for boundary in cuts.finditer(text):
+    for boundary in _CUT.finditer(text):
+        if boundary[0] in "\r\n" and text[start:boundary.start()].rstrip().endswith(":"):
+            # A wrapped calculation still has to agree with the narrated step.
+            continue
         yield from _clause_checks(text, start, boundary.start())
         start = boundary.end()
     yield from _clause_checks(text, start, len(text))
@@ -1237,7 +1515,7 @@ def _question_results(sentence):
     lead = _QUESTION_START.match(sentence)
     start = lead.end() if lead else 0
     # Blank the question word so equation offsets still index the sentence.
-    for eq in _equations(" " * start + sentence[start:], _QUESTION_CUT):
+    for eq in _equations(" " * start + sentence[start:]):
         if eq["rhs_is_literal"] and eq["has_operation"]:
             yield eq
 
@@ -1326,6 +1604,7 @@ def extract_unevaluated_operations(text: str, *, tutor: bool = True) -> list[dic
     """
     if len(text) > 32768:
         return []
+    text = _math_surface(text)
     if tutor:
         text, _ = tutor_operation_context(text)
     operations = []
@@ -1334,10 +1613,11 @@ def extract_unevaluated_operations(text: str, *, tutor: bool = True) -> list[dic
         if not expression or len(expression) > 256:
             return
         before = text[max(0, start - 64):start]
-        after = text[end:end + 64]
+        after = text[end:end + 256]
+        purpose = _PURPOSE.match(after.lstrip())
         if (re.search(r"[\w.]$|\d,$|[=≈→⇒]\s*$", before)
                 or re.match(r"\w|[.,]\d", after)
-                or _RELATION.match(after.lstrip())):
+                or (_RELATION.match(after.lstrip()) and not purpose)):
             return
         try:
             parser = _Parser(expression)
@@ -1349,6 +1629,7 @@ def extract_unevaluated_operations(text: str, *, tutor: bool = True) -> list[dic
                                    operands=list(_operands(parser.node)),
                                    canonical_sig=_signature(parser.node),
                                    evaluated_value=str(_displayed(value)),
+                                   targets_answer=bool(purpose and purpose["target"]),
                                    has_nontrivial_operation=parser.nontrivial))
 
     for match in _VERBAL_OPERATION.finditer(text):

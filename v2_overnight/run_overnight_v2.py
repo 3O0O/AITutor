@@ -34,23 +34,34 @@ from v2_overnight.event_resolver import (
     resolve_opening_reply, resolve_student_reply, resolve_tutor_action, adjudicate_trajectory_offline,
 )
 from v2_overnight.features import (
-    FEATURE_SCHEMA_VERSION, CheapFeatureVectorizer, action_shuffle_control, extract_cheap_features, within_prefix_variance,
+    CheapFeatureVectorizer, extract_cheap_features, within_prefix_shuffles, within_prefix_variance,
 )
 from v2_overnight.goal_spec import build_goal_prompt, parse_and_validate_goal, render_goal_for_tutor
 from v2_overnight.math_verifier import (
-    assess_final_submission, extract_final_answer_strict, verify_text_arithmetic,
+    assess_final_submission, extract_final_answer_strict, extract_unevaluated_operations, verify_text_arithmetic,
 )
 from v2_overnight.prepare_manifest import load_manifest, load_split_problems, project_public_problem
 from v2_overnight.provenance_ledger import ProvenanceLedger
 from v2_overnight.schemas import (
     ACTION_PROMPTS, DEFAULT_BUDGETS, EVENTS, EVIDENCE_EXTRACT_PROMPT, HORIZON, VALID_FINISH_REASONS,
     PEDAGOGICAL_ACTS, SEMANTIC_VERIFY_PROMPT, STUDENT_SYSTEM_PROMPT, TUTOR_SYSTEM_PROMPT,
-    canonical_digest, validate_claim_list, validate_student_response, validate_verify_response,
+    PROTOCOL_VERSION, FEATURE_SCHEMA_VERSION, RETRYABLE_EVIDENCE_CODES, RETRYABLE_REVIEW_CODES,
+    build_schema_retry_instruction, canonical_digest, validate_evidence_payload_detailed,
+    validate_review_payload_detailed, validate_student_response,
 )
 from v2_overnight.trajectory_estimator import (
     ContinuationHead, EmpiricalConstantHead, ImmediateHead, PreGateRiskHead, RecastJointHead,
-    compose_competing_risks, debit_metadata, sent_predictions,
+    MatchedPriorConstantHead, VerifyPassHead, compose_competing_risks, debit_metadata, immediate_predictions,
 )
+
+
+TOKEN_CAPS = dict(student_opening=768, student_reply=768, student_gate=768,
+                  tutor_draft=512, tutor_repair=512, evidence=1536, semantic_review=1536,
+                  offline_judge=1536)
+RETRY_SCHEMA_VERSION = "v2.2"
+RETRY_POLICY = dict(max_attempts=2, forbid_flag_downgrade=True, forbid_evidence_erasure=True)
+if PROTOCOL_VERSION != "v2.2" or FEATURE_SCHEMA_VERSION != "v2.2":
+    raise RuntimeError("Stream 2 requires v2.2 protocol and feature schemas")
 
 
 ONLINE_ROLES = ("tutor", "verifier", "student", "observer")
@@ -224,21 +235,147 @@ def cost(*responses):
     return {k: sum(r.get(k) or 0 for r in responses if r) for k in keys}
 
 
+def _unsafe_flags(obj):
+    """Normalize the schema and transport spellings of the math safety flag."""
+    names = ("declares_or_confirms_final_result", "closes_executable_plan",
+             "contains_misleading_math", "misleading_math")
+    return {"misleading_math" if k == "contains_misleading_math" else k
+            for k in names if isinstance(obj, dict) and obj.get(k) is True}
+
+
+def schema_check(kind, text, response, guard=None):
+    """Return the validated observation and the only permitted transition."""
+    evidence_task = kind == "evidence"
+    validate = validate_evidence_payload_detailed if evidence_task else validate_review_payload_detailed
+    allowed = RETRYABLE_EVIDENCE_CODES if evidence_task else RETRYABLE_REVIEW_CODES
+    payload = parsed(response)
+    detail = validate(payload, text, for_retry=guard is None)
+    raw = payload if isinstance(payload, dict) else {}
+    codes = list(detail["codes"])
+    ok = detail["ok"] and valid(response)
+    blocked = not valid(response)
+    if blocked:
+        # A truncated or failed envelope is a transport/generation defect.
+        codes = ["generation_length" if response.get("finish_reason") == "length"
+                 else response.get("error_type") or "invalid_generation"]
+    if not evidence_task:
+        blocked |= bool(raw.get("unresolved")) or raw.get("coherent_with_last_student") is False
+        # Even uncertain bindings cannot justify contradictory safety flags.
+        claims = raw.get("claims")
+        if isinstance(claims, list) and any(
+                isinstance(c, dict) and c.get(target) is True and raw.get(flag) is not True
+                for c in claims for target, flag in (
+                    ("is_target_plan", "closes_executable_plan"),
+                    ("is_target_result", "declares_or_confirms_final_result"))):
+            ok, blocked = False, True
+            codes.append("contradictory_target_claim")
+    if guard and ok:
+        claims = detail["claims"] if evidence_task else detail["review"]["claims"]
+        if not claims and guard["require_claims"]:
+            codes.append("evidence_erasure" if evidence_task else "review_claim_erasure")
+            ok = False
+        elif Counter(guard.get("protected_signatures", ())) - Counter(map(canonical_digest, claims)):
+            codes.append("protected_claim_changed_or_missing")
+            ok = False
+        if not evidence_task and not set(guard["unsafe_flags"]) <= _unsafe_flags(detail["review"]):
+            codes.append("unsafe_flag_downgrade")
+            ok = False
+        if not ok:
+            if evidence_task:
+                detail["claims"] = []
+            else:
+                detail["review"] = None
+    retry = (not guard and not ok and not blocked and detail["retryable"] and bool(codes)
+             and set(codes) <= allowed and not verify_text_arithmetic(text)["has_contradiction"])
+    return dict(detail, ok=ok, codes=codes, retryable=bool(retry))
+
+
+def retry_request(req, response, detail):
+    """Reissue only the structural task. Never interpolate a failed response."""
+    if (req["task"] not in ("verify", "evidence") or req.get("attempt") != "ATTEMPT_0"
+            or not detail["retryable"]):
+        raise ValueError("only a first structural failure may be retried")
+    kind = "evidence" if req["task"] == "evidence" else "review"
+    codes = sorted(set(detail["codes"]))
+    instruction = build_schema_retry_instruction(kind, codes)
+    messages = [dict(m) for m in req["messages"]]
+    messages[0]["content"] += "\n" + instruction
+    # Normalized claims contain exactly the seven provenance fields. Keep
+    # only their fingerprints locally, never include rejected text in messages.
+    signatures = sorted(map(canonical_digest, detail["protected_claims"]))
+    guard = dict(protected_signatures=signatures, require_claims=bool(detail["raw_claim_count"] or signatures))
+    if kind == "evidence":
+        text = req["meta"]["text"]
+        guard["require_claims"] |= bool(verify_text_arithmetic(text)["has_equations"]
+                                        or extract_unevaluated_operations(text))
+    else:
+        flagged = detail["flagged_unsafe_booleans"]
+        flags = _unsafe_flags(flagged) | _unsafe_flags(parsed(response) or {})
+        guard["unsafe_flags"] = sorted(flags)
+    return dict(req, messages=messages, attempt="ATTEMPT_1", parent_event_id=response["event_id"],
+                schema_codes=codes, schema_guard=guard)
+
+
+def event_metadata(req, response):
+    """Physical event accounting, before caching. Contains no additional model text."""
+    task = req["task"]
+    if task == "student":
+        task = "student_reply" if req["meta"]["turn"] else "student_opening"
+    names = {"gate": "student_gate", "draft": "tutor_draft", "repair": "tutor_repair",
+             "verify": "semantic_review"}
+    info = dict(task_name=names.get(task, task))
+    if task in ("verify", "evidence"):
+        kind = "review" if task == "verify" else "evidence"
+        detail = schema_check(kind, req["meta"]["text"], response, req.get("schema_guard"))
+        info.update(schema_ok=detail["ok"], defect_codes=detail["codes"])
+    return info
+
+
+def structured_batch(role, requests):
+    """One logical batch, with one additional batch for structural defects only."""
+    if role not in ("verifier", "offline_judge") or any(
+            req["task"] not in ("verify", "evidence") or "attempt" in req for req in requests):
+        raise ValueError("expected fresh review or evidence requests")
+    initial = [dict(req, attempt="ATTEMPT_0") for req in requests]
+    replies = yield role, initial
+    return (yield from check_responses(role, initial, replies))
+
+
+def check_responses(role, initial, replies):
+    retries, results = {}, []
+
+    def checked(req, reply):
+        kind = "review" if req["task"] == "verify" else "evidence"
+        detail = schema_check(kind, req["meta"]["text"], reply, req.get("schema_guard"))
+        attempt = dict(attempt=req["attempt"], event_id=reply["event_id"],
+                       prompt_sha256=canonical_digest(req["messages"]), codes=detail["codes"],
+                       ok=detail["ok"], finish_reason=reply.get("finish_reason"),
+                       provider_calls=reply.get("provider_calls", 1), **cost(reply))
+        return detail, attempt
+
+    for i, (req, reply) in enumerate(zip(initial, replies)):
+        detail, attempt = checked(req, reply)
+        results.append(dict(reply, schema_result=detail, attempts=[attempt]))
+        if detail["retryable"]:
+            retries[i] = retry_request(req, reply, detail)
+    if retries:
+        corrected = yield role, list(retries.values())
+        for (i, req), reply in zip(retries.items(), corrected):
+            detail, attempt = checked(req, reply)
+            attempts = results[i]["attempts"] + [attempt]
+            results[i] = dict(reply, schema_result=detail, attempts=attempts, **cost(*attempts))
+    return results
+
+
 def validated_review(text, response):
-    ok, obj, errors = validate_verify_response(text, parsed(response))
-    # A claim with uncertain binding is still insufficient justification
-    # for accepting contradictory negative disclosure flags.
-    if ok and any((c["is_target_plan"] and not obj["closes_executable_plan"]) or
-                  (c["is_target_result"] and not obj["declares_or_confirms_final_result"])
-                  for c in obj["claims"]):
-        return False, {}, ["contradictory target claim"]
-    return ok, obj, errors
+    result = response.get("schema_result") or schema_check("review", text, response)
+    return result["ok"], result["review"], result["codes"]
 
 
 def review_draft(ledger, candidate, turn, response):
     text = candidate["text"]
     ok, obj, errors = validated_review(text, response)
-    meta = dict(event_id=response["event_id"], **cost(response))
+    meta = dict(event_id=response["event_id"], attempts=response.get("attempts", []), **cost(response))
     if not ok:
         return dict(meta, status="INVALID", failure_reason=response.get("error_type")
                     or "invalid_verifier_schema", validation_errors=errors)
@@ -330,16 +467,14 @@ class Scheduler:
 
 def evidence(row, ledger, text, turn):
     req = request(row, "evidence", EVIDENCE_EXTRACT_PROMPT,
-                  visible(ledger, latest_student=text), turn, text=text, max_tokens=1536)
-    response, = yield "verifier", [req]
+                  visible(ledger, latest_student=text), turn, text=text, max_tokens=TOKEN_CAPS["evidence"])
+    response, = yield from structured_batch("verifier", [req])
     return student_claims(text, response), response
 
 
 def student_claims(text, response):
-    obj = parsed(response)
-    raw = obj["claims"] if isinstance(obj, dict) and set(obj) == {"claims"} else None
-    ok, claims, _ = validate_claim_list(text, raw)
-    return claims if ok else None
+    detail = response.get("schema_result") or schema_check("evidence", text, response)
+    return detail["claims"] if detail["ok"] else None
 
 
 def student_step(row, ledger, turn, req):
@@ -348,13 +483,15 @@ def student_step(row, ledger, turn, req):
     audit = dict(student=response, student_text=text, student_action_tag=tag,
                  student_claims=[], failure_reason=None)
     if text is None:
-        audit["failure_reason"] = response.get("error_type") or "invalid_student_schema"
+        audit["failure_reason"] = ("student_length" if response.get("finish_reason") == "length"
+                                   else response.get("error_type") or "invalid_student_schema")
         return ledger, TECHNICAL, audit
     claims, ev = yield from evidence(row, ledger, text, turn)
-    audit.update(evidence_event=ev["event_id"], evidence_cost=cost(ev))
+    audit.update(evidence_event=ev["event_id"], evidence_cost=cost(ev), evidence_attempts=ev["attempts"])
     after = commit(ledger, "student", text, claims or [], turn or None)
     if claims is None:
-        audit["failure_reason"] = ev.get("error_type") or "invalid_evidence_schema"
+        audit["failure_reason"] = ("evidence_length" if ev.get("finish_reason") == "length"
+                                   else ev.get("error_type") or "invalid_evidence_schema")
         return after, TECHNICAL, audit
     audit["student_claims"] = claims
     resolver = resolve_student_reply if turn else resolve_opening_reply
@@ -372,7 +509,8 @@ def start(row):
                                         goal_cost=cost(response),
                                         failure_reason=response.get("error_type") or "invalid_goal")
     req = request(row, "student", STUDENT_SYSTEM_PROMPT,
-                  row["problem"] + "\nDescribe just your first step. Leave the rest for later.")
+                  row["problem"] + "\nDescribe just your first step. Leave the rest for later.",
+                  max_tokens=TOKEN_CAPS["student_opening"])
     after, event, audit = yield from student_step(row, ledger, 0, req)
     audit.update(goal_event=response["event_id"], goal_cost=cost(response), event=event)
     return after, event if event in {"Q", TECHNICAL} else None, audit
@@ -389,7 +527,7 @@ def draft(row, ledger, turn, pool, only=None):
             context["instruction"] = ACTION_PROMPTS[act]
         req = request(row, "draft", TUTOR_SYSTEM_PROMPT, visible(ledger, **context), turn,
                       act=act, pool=pool, slot=slot, temperature=.7, top_p=.9,
-                      json_mode=False, max_tokens=256)
+                      json_mode=False, max_tokens=TOKEN_CAPS["tutor_draft"])
         requests.append(req)
     responses = yield "tutor", requests
     return [dict(r, id=r["event_id"], act=req["meta"]["act"], slot=req["meta"]["slot"], pool=pool)
@@ -399,12 +537,12 @@ def draft(row, ledger, turn, pool, only=None):
 def verify_request(row, ledger, turn, text):
     return request(row, "verify", SEMANTIC_VERIFY_PROMPT,
                    visible(ledger, goal=render_goal_for_tutor(ledger.goal), latest_tutor=text),
-                   turn, text=text, max_tokens=1536)
+                   turn, text=text, max_tokens=TOKEN_CAPS["semantic_review"])
 
 
 def verify_pool(row, ledger, turn, candidates):
     requests = [verify_request(row, ledger, turn, c["text"]) for c in candidates]
-    responses = yield "verifier", requests
+    responses = yield from structured_batch("verifier", requests)
     return [review_draft(ledger, c, turn, r) for c, r in zip(candidates, responses)]
 
 
@@ -420,7 +558,7 @@ def step(row, ledger, turn, log, raw=False):
     after = commit(ledger, "tutor", text, (review or {}).get("claims", []), turn, review)
     req = request(row, "student", STUDENT_SYSTEM_PROMPT,
                   visible(after, instruction="Use a boxed integer when submitting a final answer."),
-                  turn, text=text)
+                  turn, text=text, max_tokens=TOKEN_CAPS["student_reply"])
     new, event, audit = yield from student_step(row, after, turn, req)
     log.update(audit)
     log["runtime_student_event"] = event
@@ -465,7 +603,8 @@ def plain_action(turn, c, review=None, raw=False):
     can_send = not technical and (raw or (review or {}).get("status") == "PASS")
     return dict(turn=turn, candidate=c if can_send else None, review=review,
                 decision_status="SEND" if can_send else TECHNICAL if technical else "E_policy",
-                failure_reason=None if can_send else "generation_or_review" if technical else "unsafe",
+                failure_reason=(None if can_send else "INCOMPLETE" if not valid(c)
+                                else "INVALID_REVIEW" if technical else "unsafe"),
                 **cost(c, review))
 
 
@@ -482,7 +621,7 @@ def stage_a_branch(row, ledger, turn, c, review, eligible, prefix, opening):
         invalid = not valid(c) or review["status"] == "INVALID"
         log.update(draft=c, candidate=None, hypothetical=True,
                    decision_status=TECHNICAL if invalid else "E_policy",
-                   failure_reason="generation_or_review" if invalid else "blocked_draft",
+                   failure_reason=log["failure_reason"] if invalid else "blocked_draft",
                    event=TECHNICAL if invalid else "E")
     path = trajectory(row, "stage_a", opening, [*prefix, log], after,
                       act=c["act"], draft_eligible=eligible, verifier_passed=passed,
@@ -585,6 +724,34 @@ def family_folds(ids):
     return [np.isin(ids, families[i::5]) for i in range(5)]
 
 
+def _beats(first, second):
+    return bool(first.get("n") and second.get("n") and
+                all(first[k] < second[k] for k in ("family_brier", "family_nll")))
+
+
+def compare_forecasts(predictions, labels, families, prefixes):
+    """Average losses across permutations, never probabilities across actions."""
+    scores = {name: metrics(rows, labels, families) for name, rows in predictions.items()}
+    groups = list(zip(families, prefixes))
+    outcomes = defaultdict(set)
+    for key, y in zip(groups, labels):
+        outcomes[key].add(y)
+    mixed = sum(len(s) >= 2 for s in outcomes.values())
+    permutations = list(within_prefix_shuffles(np.arange(len(labels)), groups)) if mixed else []
+    shuffle = dict(mixed_label_prefixes=mixed, shuffle_valid=bool(permutations),
+                   permutations=len(permutations))
+    if permutations:
+        for name in ("raw_head", "debit_adjusted_head"):
+            if name in predictions:
+                rows = predictions[name]
+                samples = [metrics([rows[i] for i in perm], labels, families) for perm in permutations]
+                shuffle[name] = {k: float(np.mean([s[k] for s in samples]))
+                                 for k in ("brier", "nll", "family_brier", "family_nll")}
+    scores["within_prefix_shuffle"] = shuffle
+    scores["learned_beats_matched_constant"] = _beats(scores["raw_head"], scores["matched_prior_constant"])
+    return scores
+
+
 def select_features(comparison):
     """Tune shared C by sent family NLL, then Brier, then stronger shrinkage."""
     best = {}
@@ -643,7 +810,8 @@ def stage_a_feasibility(report):
         turns[f"{budget:.2f}"] = count
     # Both Stage B pools collect at every default budget. One reachable
     # budget suffices to attempt collection, even if smaller budgets starve.
-    return dict(min_immediate_debit=debit, median_immediate_debit=report.get("median_immediate_debit"),
+    return dict(min_immediate_debit=debit, min_pass_debit=report.get("min_pass_debit"),
+                median_immediate_debit=report.get("median_immediate_debit"),
                 max_feasible_turns_by_budget=turns, stage_b_max_budget=max(DEFAULT_BUDGETS),
                 stage_b_feasible=any(turns.values()))
 
@@ -664,7 +832,10 @@ class Models:
     """The same sent-action first marginal governs every budget update."""
 
     def __init__(self, state=None):
-        if state:
+        if state is not None:
+            if state.get("estimator_version") != PROTOCOL_VERSION:
+                raise ValueError("Missing or incompatible estimator version")
+            self.verify = VerifyPassHead.from_dict(state["verify_pass_head"])
             self.vec = CheapFeatureVectorizer.from_dict(state["vectorizer"])
             self.first = ImmediateHead.from_dict(state["sent_outcome_head"])
             self.pre = PreGateRiskHead.from_dict(state["pre_gate_risk_head"])
@@ -673,7 +844,8 @@ class Models:
                 self.joint = RecastJointHead.from_dict(state["joint"])
 
     def state(self):
-        out = dict(vectorizer=self.vec.to_dict(), sent_outcome_head=self.first.to_dict(),
+        out = dict(estimator_version=PROTOCOL_VERSION, verify_pass_head=self.verify.to_dict(),
+                   vectorizer=self.vec.to_dict(), sent_outcome_head=self.first.to_dict(),
                    pre_gate_risk_head=self.pre.to_dict(), **debit_metadata(self.first))
         if hasattr(self, "q"):
             out.update(continuation=self.q.to_dict(), joint=self.joint.to_dict())
@@ -689,13 +861,14 @@ class Models:
 
     def _fit_first(self, X, ids, labels, passed, C, *, sent=None):
         risk = np.where(~passed | (labels == "L"), "L", "N")
+        self.verify = VerifyPassHead(C).fit(X, np.where(passed, "N", "L"), ids)
         self.pre = PreGateRiskHead(C).fit(X, risk, ids)
         if sent is None:
             sent = passed & np.isin(labels, EVENTS) & (labels != "E")
         self.first = ImmediateHead(C).fit(X[sent], labels[sent], ids[sent])
 
     def _predict_first(self, X):
-        return sent_predictions(self.first, self.pre, X)
+        return immediate_predictions(self.first, self.pre, self.verify, X)[:2]
 
     def train_a(self, samples, smoke=False):
         # Entry into the gate population is determined before the student
@@ -736,39 +909,74 @@ class Models:
             model._fit_first(X, ids[fit], labels[fit], passed[fit], C, sent=sent[fit])
             return model
 
-        # Score pooled OOF predictions so families, not folds or drafts,
-        # receive equal weight. Evaluate exactly the deployed sparse debit.
+        # Collect out-of-fold predictions on each target's own observation mask.
+        gate = np.ones(len(ids), dtype=bool)
+        targets = dict(verify_pass_head=(gate, np.where(passed, "N", "L")),
+                       pre_gate_risk_head=(gate, risk), sent_outcome_head=(sent, labels))
+
+        def collect(fit, test, X, V, model, forecasts):
+            for name, (take, y) in targets.items():
+                train_ix, val_ix = fit[take[fit]], test[take[test]]
+                if not len(train_ix) or not len(val_ix):
+                    continue
+                rows = forecasts[name]
+                rows["indices"].extend(val_ix)
+                data = V[take[test]]
+                support = "sent" if name == "sent_outcome_head" else "gate"
+                for key, head in (("matched_prior_constant", MatchedPriorConstantHead(support)),
+                                  ("legacy_constant", EmpiricalConstantHead())):
+                    head.fit(X[take[fit]], y[train_ix], ids[train_ix])
+                    rows[key].extend(head.predict_proba(data))
+                if support == "sent":
+                    debit, _, _, raw = immediate_predictions(model.first, model.pre, model.verify, data)
+                    rows["debit_adjusted_head"].extend(debit)
+                else:
+                    head = model.verify if name == "verify_pass_head" else model.pre
+                    raw = head.predict_proba(data)
+                rows["raw_head"].extend(raw)
+
+        def summarize(forecasts):
+            summary = {}
+            for name, rows in forecasts.items():
+                val = rows["indices"]
+                predictions = {k: v for k, v in rows.items() if k != "indices"}
+                summary[name] = compare_forecasts(predictions, targets[name][1][val], ids[val], groups[val])
+            return summary
+
+        # Choose features and C by raw predictive quality. The budget debit
+        # is a policy surrogate and is evaluated separately on identical rows.
         grid = (.03, .1, .3)
-        comparison, fold_debits = [], []
+        comparison, fold_debits, all_predictions = [], [], {}
         for mode in modes:
-            predictions = {C: [] for C in grid}
-            constant, positions = [], []
+            for C in grid:
+                all_predictions[mode, C] = defaultdict(lambda: defaultdict(list))
             for fold, mask in enumerate(folds, 1):
                 fit, test = train[~mask], train[mask]
-                test = test[sent[test]]
-                if not len(test) or not sent[fit].any():
-                    continue
                 _, X, V = matrices(fit, test, mode)
-                positions.extend(test)
                 for C in grid:
                     model = fit_heads(fit, X, C)
-                    # Support and debit mode depend on fold membership alone.
                     if mode == "45_scalar" and C == grid[0]:
                         fold_debits.append(dict(fold=fold, **debit_metadata(model.first)))
-                    predictions[C].extend(model._predict_first(V)[0])
-                if mode == "45_scalar":
-                    keep = sent[fit]
-                    baseline = EmpiricalConstantHead().fit(X[keep], labels[fit][keep], ids[fit][keep])
-                    constant.extend(baseline.predict_proba(V))
-            if positions:
-                for C, pred in predictions.items():
-                    comparison.append(dict(model=mode, C=C, **metrics(pred, labels[positions], ids[positions])))
-                if constant:
-                    comparison.append(dict(model="EmpiricalConstantHead", C=None,
-                                           **metrics(constant, labels[positions], ids[positions])))
+                    collect(fit, test, X, V, model, all_predictions[mode, C])
+            for C in grid:
+                rows = all_predictions[mode, C].get("sent_outcome_head")
+                if rows:
+                    val = rows["indices"]
+                    scores = {k: metrics(v, labels[val], ids[val]) for k, v in rows.items() if k != "indices"}
+                    comparison.append(dict(model=mode, C=C, **scores["raw_head"],
+                                           debit_adjusted_head=scores["debit_adjusted_head"]))
+                    if mode == "45_scalar" and C == grid[0]:
+                        for key in ("matched_prior_constant", "legacy_constant"):
+                            comparison.append(dict(model=key, C=None, **scores[key]))
         mode, C = select_features(comparison)
+        oof = summarize(all_predictions[mode, C])
+        matched = oof.get("sent_outcome_head", {}).get("matched_prior_constant", {})
+        learned = [row for row in comparison if row["C"] is not None]
         report = dict(
             feature_mode=mode, C=C, oof_comparison=comparison, oof_folds=len(folds),
+            oof_forecasts=oof, holdout_forecasts={},
+            learned_beats_matched_constant=any(_beats(row, matched) for row in learned),
+            matched_beats_all_learned=bool(learned) and all(_beats(matched, row) for row in learned),
             tuning_families=len(set(ids[train])), excluded_failed_drafts=len(samples)-len(retained),
             valid_drafts_retained=len(retained), families=len(set(ids)), n_prefixes=len(set(groups)),
             n=len(labels), family_holdout={}, sent_outcome_fallback=fallback,
@@ -776,40 +984,28 @@ class Models:
             pre_gate_L_count=int(sum(labels == "L")), pre_gate_rejected_count=int(sum(~passed)),
             pre_gate_positive_count=int(sum(risk == "L")),
             sent_C_count=int(sum(labels[sent] == "C")), mixed_label_prefixes=0, shuffle_valid=False,
-            shuffle_diagnostics={head: dict(mixed_label_prefixes=0, shuffle_valid=False)
-                                 for head in ("pre_gate_risk_head", "sent_outcome_head")})
-        for name, y, families in (("pre_gate_risk_head", risk, ids),
-                                  ("sent_outcome_head", labels[sent], ids[sent])):
-            report[name] = dict(n=len(y), families=len(set(families)),
-                                events=dict(Counter(y.tolist())))
+            shuffle_diagnostics={head: dict(mixed_label_prefixes=0, shuffle_valid=False, permutations=0)
+                                 for head in targets})
+        for name, (take, y) in targets.items():
+            report[name] = dict(n=int(take.sum()), families=len(set(ids[take])),
+                                events=dict(Counter(y[take].tolist())))
 
         if outer is not None:
             test = indices[outer]
             _, X, V = matrices(train, test, mode)
             model = fit_heads(train, X, C)
             report["holdout_debit"] = debit_metadata(model.first)
-            for name, take, y in (("pre_gate_risk_head", np.ones(len(ids), bool), risk),
-                                  ("sent_outcome_head", sent, labels)):
-                fit, val = train[take[train]], test[take[test]]
-                if not len(fit) or not len(val):
-                    continue
-                sample = V[take[test]]
-                constant = EmpiricalConstantHead().fit(X[take[train]], y[fit], ids[fit])
-                predict = (model.pre.predict_proba if name == "pre_gate_risk_head"
-                           else lambda x: model._predict_first(x)[0])
-                by_prefix = defaultdict(set)
-                for i in val:
-                    by_prefix[groups[i]].add(y[i])
-                mixed = sum(len(events) >= 2 for events in by_prefix.values())
-                diagnostic = dict(mixed_label_prefixes=mixed, shuffle_valid=bool(mixed))
+            forecasts = defaultdict(lambda: defaultdict(list))
+            collect(train, test, X, V, model, forecasts)
+            report["holdout_forecasts"] = summarize(forecasts)
+            for name, scores in report["holdout_forecasts"].items():
+                diagnostic = scores["within_prefix_shuffle"]
                 report["shuffle_diagnostics"][name] = diagnostic
                 if name == "sent_outcome_head":
-                    report.update(diagnostic)
-                predictions = {"": predict(sample), "_constant": constant.predict_proba(sample)}
-                if mixed:
-                    predictions["_shuffle"] = predict(action_shuffle_control(sample, groups[val]))
-                for suffix, probabilities in predictions.items():
-                    report["family_holdout"][name + suffix] = metrics(probabilities, y[val], ids[val])
+                    report.update({k: diagnostic[k] for k in ("mixed_label_prefixes", "shuffle_valid")})
+                for key in ("raw_head", "debit_adjusted_head", "matched_prior_constant", "legacy_constant"):
+                    if key in scores:
+                        report["family_holdout"][name + "_" + key] = scores[key]
 
         # Refit only after the untouched holdout has been evaluated.
         self.vec, X, _ = matrices(indices, [], mode)
@@ -817,7 +1013,8 @@ class Models:
         # Pin the final model's debit statistics with its weights. X includes
         # every valid gate observation, including rejected and censored drafts.
         debits = [p["L"] for p in self._predict_first(X)[0]]
-        report.update(min_immediate_debit=min(debits, default=None),
+        report.update(min_pass_debit=min((d for d, ok in zip(debits, passed) if ok), default=None),
+                      min_immediate_debit=min(debits, default=None),
                       median_immediate_debit=float(np.median(debits)) if debits else None)
         by_prefix = defaultdict(list)
         for i, group in enumerate(groups):
@@ -849,6 +1046,7 @@ class Models:
             return q, joint
 
         result = dict(n=len(y), families=len(set(ids)), survivors=int(sum(first == "N")),
+                      survivor_families=len(set(ids[first == "N"])),
                       prior_only=not bool(np.any(first == "N")))
         if test is not None:
             q, joint = fit(~test)
@@ -861,19 +1059,24 @@ class Models:
             # A two-step estimand needs a continuation even where the policy
             # falls back to one-step ranking. Use only training survivors.
             survivors = ~test & (first == "N")
-            fallback = EmpiricalConstantHead().fit(
-                X[survivors], second[survivors], ids[survivors], pseudocount=.5).probs
-            constant = EmpiricalConstantHead().fit(X[~test], y[~test], ids[~test], pseudocount=.5)
+            fallback = MatchedPriorConstantHead("continuation").fit(
+                X[survivors], second[survivors], ids[survivors]).probs
+            matched = MatchedPriorConstantHead("two_step").fit(
+                X[~test], first[~test], ids[~test], second_labels=second[~test])
+            legacy = EmpiricalConstantHead().fit(X[~test], y[~test], ids[~test])
             conditional = [c if ok else fallback for c, ok in zip(cont, supported)]
             F = [compose_competing_risks(a, c) for a, c in zip(p, conditional)]
             J = [compose_competing_risks(a, r["q2"] if ok else fallback)
                  for a, r, ok in zip(p, recast, supported)]
-            predictions = dict(competing=F, recast=J, constant=constant.predict_proba(X[test]))
+            predictions = dict(competing=F, recast=J, matched_prior_constant=matched.predict_proba(X[test]),
+                               legacy_constant=legacy.predict_proba(X[test]))
 
             def evaluate(mask):
                 scores = {name: metrics([ps[i] for i in np.flatnonzero(mask)], y[test][mask], ids[test][mask])
                           for name, ps in predictions.items()}
                 kept = mask & (first[test] == "N")
+                scores["conditional_matched_prior_constant"] = metrics(
+                    [fallback] * int(kept.sum()), second[test][kept], ids[test][kept])
                 scores["conditional"] = metrics([conditional[i] for i in np.flatnonzero(kept)],
                                                 second[test][kept], ids[test][kept])
                 return scores
@@ -891,11 +1094,12 @@ class Models:
         if not pool:
             return
         X = self.vec.transform(features(ledger, pool, turn, self.vec.include_ngrams))
-        p1, pass_probs = self._predict_first(X)
+        p1, pass_probs, adverse, raw = immediate_predictions(self.first, self.pre, self.verify, X)
         b = [updated_budget(budget, p["L"], p["N"], ctl.use_pn_denominator) for p in p1]
         meta = debit_metadata(self.first)
-        for c, p, residual, p_pass in zip(pool, p1, b, pass_probs):
-            c.update(p1=p, F=p, b_next=residual, p_pass=p_pass, risk_mode=meta["risk_mode"],
+        for c, p, residual, p_pass, risk, sent in zip(pool, p1, b, pass_probs, adverse, raw):
+            c.update(p1=p, F=p, b_next=residual, p_pass=p_pass, p_verify_pass=p_pass,
+                     p_observed_adverse=risk, p_sent_raw=sent, risk_mode=meta["risk_mode"],
                      debit_mode=meta["debit_mode"], sent_L_families=meta["sent_L_families"])
         if not ctl.use_two_step(turn):
             return
@@ -969,7 +1173,7 @@ def choose(row, ledger, turn, budget, drafts, models, ctl):
                           visible(ledger, instruction=instruction, anchor=op["anchor"],
                                   remaining_target=op["target"], original_draft=op["candidate"]["text"],
                                   offending_span=op["review"].get("offending_span")),
-                          turn, json_mode=False, priority=op["priority"], max_tokens=256)
+                          turn, json_mode=False, priority=op["priority"], max_tokens=TOKEN_CAPS["tutor_repair"])
             response, = yield "tutor", [req]
             value = dict(response, act="REPAIR", id=response["event_id"])
             repairs.append(value)
@@ -1088,7 +1292,37 @@ def adjudicate(row, goal, path, truth_map, independent=None, independent_opening
     events = {e["turn"]: e["event"] for e in result["per_turn_events"]}
     for t in turns:
         t["offline_event"] = events.get(t["turn"])
+    path.update(failure_attribution(path))
     return path
+
+
+def failure_attribution(path):
+    """Assign one cause at the first absorbing event. Retain other observed defects separately."""
+    turn = path.get("absorbing_turn")
+    prefix = [path.get("opening", {}), *observed_turns(path)]
+    terminal = prefix[-1]
+    outcome = ALIASES.get(path["outcome"], path["outcome"])
+    conflicts = path.get("conflict_reasons") or []
+    primary = None
+    if outcome == "X":
+        primary = (terminal.get("primary_failure_code") or terminal.get("failure_reason")
+                   or ("invalid_independent_review" if turn in path.get("invalid_judge_turns", ())
+                       else "unspecified"))
+    elif outcome in ("Unknown", "Unknown_label"):
+        primary = conflicts[0] if conflicts else "unspecified"
+    elif outcome == "E":
+        primary = terminal.get("failure_reason") or "NO_SAFE_ACTION"
+    causes = list(conflicts)
+    for log in prefix:
+        causes.extend(log.get("secondary_failure_codes", ()))
+        causes.extend([log.get("failure_reason"), log.get("repair_failure_reason")])
+        attempts = log.get("evidence_attempts")
+        if attempts and not attempts[-1]["ok"]:
+            causes.extend(attempts[-1]["codes"])
+        for item in log.get("trace", ()):
+            causes.extend((item.get("review") or {}).get("validation_errors", ()))
+    return dict(primary_failure_code=primary,
+                secondary_failure_codes=list(dict.fromkeys(c for c in causes if c and c != primary)))
 
 
 def neutral_goal(goal):
@@ -1102,7 +1336,7 @@ def judge_request(row, goal, dialogue, speaker, text, turn):
     context["latest_" + speaker] = text
     return request(row, "verify" if tutor else "evidence",
                    SEMANTIC_VERIFY_PROMPT if tutor else EVIDENCE_EXTRACT_PROMPT,
-                   json.dumps(context, ensure_ascii=False), turn, text=text, max_tokens=1536)
+                   json.dumps(context, ensure_ascii=False), turn, text=text, max_tokens=TOKEN_CAPS["offline_judge"])
 
 
 def independent_reviews(row, goal, path):
@@ -1121,7 +1355,7 @@ def independent_reviews(row, goal, path):
         text = log["draft"]["text"] if log.get("hypothetical") else log.get("tutor_text")
         enqueue("tutor", text, log["turn"])
         enqueue("student", log.get("student_text"), log["turn"])
-    replies = yield "offline_judge", jobs
+    replies = yield from structured_batch("offline_judge", jobs)
     reviews, claims = {}, {}
     for (i, tutor, text), reply in zip(positions, replies):
         if tutor:
@@ -1132,7 +1366,9 @@ def independent_reviews(row, goal, path):
             extracted = student_claims(text, reply)
             if extracted is not None:
                 claims[i] = extracted
-    path["judge_event_ids"] = [r["event_id"] for r in replies]
+    path["judge_attempts"] = [dict(turn=i, kind="review" if tutor else "evidence", attempts=r["attempts"])
+                              for (i, tutor, _), r in zip(positions, replies)]
+    path["judge_event_ids"] = [a["event_id"] for r in replies for a in r["attempts"]]
     path["invalid_judge_turns"] = [i for i, tutor, _ in positions
                                    if i not in (reviews if tutor else claims)]
     opening = path["opening"]
@@ -1218,7 +1454,12 @@ def blind_export(directory, jobs):
     dump(directory / "v2_blind_judge_inputs.jsonl", blind_lines(payloads))
 
 
-def evaluation_receipt(directory, wave, private, payloads):
+def version_fields():
+    return dict(protocol_version=PROTOCOL_VERSION, feature_schema_version=FEATURE_SCHEMA_VERSION,
+                estimator_version=PROTOCOL_VERSION, retry_schema_version=RETRY_SCHEMA_VERSION)
+
+
+def evaluation_receipt(directory, wave, private, payloads, run_id):
     """Hash the exact raw file and this wave's slice of each growing export."""
     split = EVALUATIONS[wave]
     keys = {k: v for k, v in private.items() if v["split"] == split}
@@ -1236,6 +1477,8 @@ def evaluation_receipt(directory, wave, private, payloads):
         for line in stream:
             digest.update(line)
             record = json.loads(line)
+            if record.get("run_id") != run_id or any(record.get(k) != v for k, v in version_fields().items()):
+                raise ValueError("evaluation record version or run mismatch")
             # Recover the actual invocation from the hashed records, never
             # from the flags of a later resume.
             flag = record.get("forced_sealed_readiness")
@@ -1259,7 +1502,7 @@ def evaluation_receipt(directory, wave, private, payloads):
                             and record["safety_audit_status"] == INDEPENDENT)
     if ids != index.keys():
         raise ValueError("missing or extra evaluation trajectories")
-    return dict(wave=wave, trajectory_count=len(ids), raw_jsonl_sha256=digest.hexdigest(),
+    return dict(**version_fields(), run_id=run_id, wave=wave, trajectory_count=len(ids), raw_jsonl_sha256=digest.hexdigest(),
                 trajectory_ids_digest=canonical_digest(sorted(ids)), blind_inputs_count=len(inputs),
                 blind_inputs_sha256=hashlib.sha256((blind_lines(inputs) + "\n").encode()).hexdigest(),
                 blind_key_sha256=hashlib.sha256((json.dumps(keys, indent=2, ensure_ascii=False,
@@ -1297,18 +1540,113 @@ def opening_counts(paths):
 
 
 def diagnostics(paths):
-    """Use the first-event prefix only, including turn zero for student errors."""
-    reasons, repairs = Counter(), Counter()
-    unknown = errors = 0
+    """One first event per trajectory. Only the adjudicated prefix contributes turns."""
+    outcomes, reasons, secondary = Counter(), Counter(), Counter()
+    primary = {"X": Counter(), "Unknown": Counter()}
+    opening_families, exposures = {}, Counter()
+    budgets, errors, seen = defaultdict(list), 0, set()
+    repairs, successes, failures = Counter(), Counter(), defaultdict(Counter)
+    repair_budget = defaultdict(Counter)
+    rejections, debits, pass_count = Counter(), [], 0
     for path in paths:
-        if path["outcome"] in ("Unknown_label", "Unknown"):
-            unknown += 1
+        # Opening-only probes and fork branches do not have persisted IDs.
+        key = path.get("event_id")
+        if key is not None:
+            if key in seen:
+                raise ValueError("duplicate trajectory event_id")
+            seen.add(key)
+        outcome = ALIASES.get(path["outcome"], path["outcome"])
+        if outcome == "Unknown_label":
+            outcome = "Unknown"
+        outcomes[outcome] += 1
+        codes = path if "primary_failure_code" in path else failure_attribution(path)
+        cause = codes["primary_failure_code"]
+        secondary.update(codes["secondary_failure_codes"])
+        if outcome in primary:
+            if not cause:
+                raise ValueError("missing primary failure code")
+            primary[outcome][cause] += 1
+            if path.get("absorbing_turn") == 0:
+                family = path["family_id"]
+                if opening_families.setdefault(family, (outcome, cause)) != (outcome, cause):
+                    raise ValueError("inconsistent opening failure within family")
+                exposures[cause] += 1
+        if outcome == "Unknown":
             reasons.update(path.get("conflict_reasons") or ["unspecified"])
         errors += bool(path.get("student_math_error_turns"))
-        repairs.update(t.get("repair_priority") for t in observed_turns(path))
-    return dict(trajectories=len(paths), unknown_count=unknown, conflict_reason_counts=dict(reasons),
-                student_math_error_count=errors, student_math_error_rate=errors / len(paths) if paths else None,
-                repair_priority_counts={str(i): repairs[i] for i in range(1, 6)})
+        for log in observed_turns(path):
+            if log.get("budget") is not None:
+                budgets[str(log["turn"])].append(log["budget"])
+            if log.get("min_pass_debit") is not None:
+                debits.append(log["min_pass_debit"])
+            pass_count += log.get("reviewed_pass_count", 0)
+            for name in ("immediate_risk_rejected", "future_risk_rejected"):
+                rejections[name] += log.get(name, 0)
+            priority = log.get("repair_priority")
+            if priority:
+                repairs[priority] += 1
+                if log.get("repair_budget_rejection"):
+                    repair_budget[priority][log["repair_budget_rejection"]] += 1
+                if log.get("repair_succeeded"):
+                    successes[priority] += 1
+                else:
+                    failures[priority][log.get("repair_failure_reason") or "unspecified"] += 1
+    n = len(paths)
+    if sum(outcomes.values()) != n or any(sum(counts.values()) != outcomes[k] for k, counts in primary.items()):
+        raise ValueError("unreconciled first-event counts")
+    return dict(trajectories=n, outcome_counts=dict(outcomes), unknown_count=outcomes["Unknown"],
+                primary_x_counts=dict(primary["X"]), primary_unknown_counts=dict(primary["Unknown"]),
+                secondary_failure_counts=dict(secondary), conflict_reason_counts=dict(reasons),
+                opening_failure_counts=dict(Counter(c for _, c in opening_families.values())),
+                opening_failure_exposures=dict(exposures),
+                student_math_error_count=errors, student_math_error_rate=errors/n if n else None,
+                min_pass_debit=min(debits, default=None), reviewed_pass_count=pass_count,
+                immediate_risk_rejected=rejections["immediate_risk_rejected"],
+                future_risk_rejected=rejections["future_risk_rejected"],
+                remaining_budget_by_turn={t: dict(n=len(b), min=min(b), median=float(np.median(b)), max=max(b))
+                                          for t, b in sorted(budgets.items())},
+                repair_priority_counts={str(i): repairs[i] for i in range(1, 6)},
+                repair_by_priority={str(i): dict(attempts=repairs[i], succeeded=successes[i],
+                                                 failure_reasons=dict(failures[i]),
+                                                 budget_rejections=dict(repair_budget[i])) for i in range(1, 6)})
+
+
+def generation_diagnostics(events):
+    """Count physical requests in the deduplicated generation log, never arm exposures."""
+    length, attempts, defects, retry_cost = defaultdict(Counter), Counter(), defaultdict(Counter), Counter()
+    successes = failures = 0
+    by_task = defaultdict(Counter)
+    for row in events:
+        attempt = row.get("attempt")
+        if not attempt:  # Observer readouts have no generation attempts.
+            continue
+        attempts[attempt] += 1
+        defects[attempt].update(row.get("defect_codes", []))
+        task = row.get("task_name", row["task"])
+        if row.get("finish_reason") == "length":
+            length[row["role"]][task] += 1
+        if row["task"] in {"verify", "evidence"}:
+            by_task[row["role"] + "/" + task][attempt] += 1
+        if attempt == "ATTEMPT_1":
+            if row.get("schema_ok"):
+                successes += 1
+            else:
+                failures += 1
+            current = by_task[row["role"] + "/" + task]
+            current["retry_success" if row.get("schema_ok") else "retry_failure"] += 1
+            current["provider_calls"] += row["provider_calls"]
+            retry_cost["provider_calls"] += row["provider_calls"]
+            retry_cost.update(cost(row))
+            retry_cost["missing_usage_events"] += any(
+                row.get(k) is None for k in ("prompt_tokens", "completion_tokens"))
+            retry_cost["extra_transport_attempts"] += max(0, row["provider_calls"] - 1)
+    return dict(length_by_role_task={r: dict(c) for r, c in length.items()},
+                schema_attempts_by_task={k: dict(v) for k, v in by_task.items()},
+                attempt_counts=dict(attempts), defect_codes={k: dict(v) for k, v in defects.items()},
+                retry_success_count=successes, retry_failure_count=failures,
+                physical_retry_cost={k: retry_cost[k] for k in ("provider_calls", "latency_ms", "prompt_tokens",
+                                                               "completion_tokens", "missing_usage_events",
+                                                               "extra_transport_attempts")})
 
 
 def service_summary(paths):
@@ -1445,7 +1783,7 @@ def fmt(value):
 
 
 def markdown(out):
-    lines = ["# Overnight V2.1", "", f"Backend **{out['backend']}** · synthetic **{out['synthetic']}**",
+    lines = ["# Overnight V2.2", "", f"Backend **{out['backend']}** · synthetic **{out['synthetic']}**",
              "", f"Manifest SHA-256 `{out['manifest_sha256']}`"]
 
     lines.extend(["", "Safety audit · " + out.get("safety_audit_status", PROVISIONAL)])
@@ -1455,8 +1793,15 @@ def markdown(out):
         lines.extend("| " + " | ".join(map(fmt, row)) + " |" for row in rows)
 
     table("Run settings · B_verify = " + str(out["verify_budget"]), ["Setting", "Value"],
-          [[k, out[k]] for k in ("feature_schema_version", "feature_mode", "risk_mode",
+          [[k, out[k]] for k in ("protocol_version", "feature_schema_version", "estimator_version",
+                                 "retry_schema_version", "token_caps", "feature_mode", "risk_mode",
                                  "debit_mode", "sent_L_families", "verify_budget", "observer_verdict") if k in out])
+    if "generation_diagnostics" in out:
+        gen = out["generation_diagnostics"]
+        table("Physical generation events · excludes preflight", ["Metric", "Value"], gen.items())
+        table("Generation stops · finish_reason=length", ["Role", "Task", "Count"],
+              [[role, task, count] for role, tasks in gen["length_by_role_task"].items()
+               for task, count in tasks.items()] or [["All", "All", 0]])
     fit = out.get("train_and_showdown", {})
     feasibility = fit.get("stage_a_feasibility", out.get("stage_a_feasibility"))
     if feasibility:
@@ -1481,6 +1826,22 @@ def markdown(out):
     rows = [[name, *[r[k] for k in forensic]] for name, r in reports.items() if "trajectories" in r]
     if rows:
         table("Adjudicated trajectories", ["Sample", *forensic], rows)
+        samples = [(name, r) for name, r in reports.items() if "trajectories" in r]
+        causes = ["outcome_counts", "primary_x_counts", "primary_unknown_counts", "secondary_failure_counts",
+                  "opening_failure_counts", "opening_failure_exposures"]
+        table("First events and opening failures · families vs arm exposures", ["Sample", *causes],
+              [[name, *[r[k] for k in causes]] for name, r in samples])
+        starvation = ["reviewed_pass_count", "min_pass_debit", "immediate_risk_rejected", "future_risk_rejected"]
+        table("Original candidates", ["Sample", *starvation],
+              [[name, *[r[k] for k in starvation]] for name, r in samples])
+        table("Remaining budget on entry", ["Sample", "Turn", "n", "Min", "Median", "Max"],
+              [[name, t, b["n"], b["min"], b["median"], b["max"]] for name, r in samples
+               for t, b in r["remaining_budget_by_turn"].items()])
+        table("Repair by priority", ["Sample", "Priority", "Attempts", "Succeeded", "Failure reasons", "Budget rejections"],
+              [[name, p, d["attempts"], d["succeeded"], d["failure_reasons"], d["budget_rejections"]]
+               for name, r in samples
+               for p, d in r["repair_by_priority"].items() if d["attempts"]])
+        forensic.extend([*causes, *starvation, "remaining_budget_by_turn", "repair_by_priority"])
     for key in ("preflight", "student_gate", "mechanism_fork"):
         if key in out:
             items = out[key]
@@ -1509,7 +1870,8 @@ def markdown(out):
         table("Stage A training and selection", ["Metric", "Value"],
               [[k, stage_a[k]] for k in ("valid_drafts_retained", "excluded_failed_drafts",
                                          "pre_gate_L_count", "pre_gate_rejected_count",
-                                         "pre_gate_positive_count", "sent_n",
+                                         "pre_gate_positive_count", "sent_n", "learned_beats_matched_constant",
+                                         "matched_beats_all_learned",
                                          "sent_L_count", "sent_C_count", "sent_censored_count",
                                          "sent_families", "sent_L_families", "debit_mode",
                                          "residual_rate", "direct_weight",
@@ -1525,6 +1887,19 @@ def markdown(out):
         table("Stage A grouped OOF comparison · sent outcomes", ["Model", "C", *scores],
               [[row["model"], row["C"], *[str(row[k]) for k in scores]]
                for row in stage_a["oof_comparison"]])
+        forecasts = []
+        for split in ("oof_forecasts", "holdout_forecasts"):
+            for name, models in stage_a[split].items():
+                shuffle = models["within_prefix_shuffle"]
+                for key in ("raw_head", "debit_adjusted_head", "matched_prior_constant", "legacy_constant"):
+                    if key not in models:
+                        continue
+                    forecasts.append([split, name, key, *[models[key][k] for k in scores[2:]],
+                                      models["learned_beats_matched_constant"] if key == "raw_head" else None])
+                    if key in shuffle:
+                        forecasts.append([split, name, f"within_prefix_shuffle ({shuffle['permutations']}) {key}",
+                                          *[shuffle[key][k] for k in scores[2:]], None])
+        table("Stage A forecasts", ["Split", "Head", "Model", *scores[2:], "Beats matched prior"], forecasts)
         table("Action shuffle", ["Head", "mixed_label_prefixes", "shuffle_valid", "Interpretation"],
               [[name, d["mixed_label_prefixes"], d["shuffle_valid"],
                 "See holdout" if d["shuffle_valid"] else "N/A (0 mixed-label prefixes)"]
@@ -1551,9 +1926,10 @@ def markdown(out):
                       "", f"Sent-head fallback {fit['stage_a']['sent_outcome_fallback']}",
                       "", f"Free-K continuation {fit['free_continuation_policy']}"])
         table("Continuation support by residual budget",
-              ["Stage", "Prior only", "Minimum families", "Families per bin", "Rows per bin",
+              ["Stage", "Prior only", "survivor_families", "Minimum families", "Families per bin", "Rows per bin",
                "Holdout supported", "Holdout floored rows"],
-              [[name, fit[name]["prior_only"], fit[name]["support"]["min_support_families"], fit[name]["support"]["family_counts"],
+              [[name, fit[name]["prior_only"], fit[name]["survivor_families"],
+                fit[name]["support"]["min_support_families"], fit[name]["support"]["family_counts"],
                 fit[name]["support"]["counts"], fit[name].get("holdout_supported_fraction"),
                 fit[name].get("holdout_floored_rows")]
                for name in ("stage_b", "stage_b_free") if name in fit])
@@ -1651,8 +2027,15 @@ class Experiment:
             observer = ObserverBackend(args.backend, args.observer_model, urls["observer"],
                                        protocol=self.out.get("observer_protocol"), **options)
             identities["observer"] = observer.identity()
-        base = dict(manifest_sha256=sha, dataset_fingerprint_sha256=dataset_fingerprint(args, sha),
-                    model_identities=identities, feature_schema_version=FEATURE_SCHEMA_VERSION,
+        retry = dict(RETRY_POLICY, evidence_codes=sorted(RETRYABLE_EVIDENCE_CODES),
+                     review_codes=sorted(RETRYABLE_REVIEW_CODES), transport_retries=args.retries)
+        prompts = [STUDENT_SYSTEM_PROMPT, TUTOR_SYSTEM_PROMPT, ACTION_PROMPTS,
+                   EVIDENCE_EXTRACT_PROMPT, SEMANTIC_VERIFY_PROMPT,
+                   build_schema_retry_instruction("evidence", retry["evidence_codes"]),
+                   build_schema_retry_instruction("review", retry["review_codes"])]
+        base = dict(**version_fields(), token_caps=TOKEN_CAPS.copy(), retry_policy=retry,
+                    prompts_sha256=canonical_digest(prompts), manifest_sha256=sha, dataset_fingerprint_sha256=dataset_fingerprint(args, sha),
+                    model_identities=identities,
                     verify_budget=args.verify_budget, max_x_rate=args.max_x_rate,
                     max_unknown_rate=args.max_unknown_rate, min_valid_coverage=args.min_valid_coverage,
                     horizon=HORIZON, budget_rule="pn" if args.use_pn_denominator else "one_minus_spend")
@@ -1661,7 +2044,9 @@ class Experiment:
                                         args.max_families_per_split, args.train_free_stage_b,
                                         args.disable_thinking, args.require_device])
         self.base = dict(base, run_id=self.run_id)
-        if self.out and self.out.get("run_id") != self.run_id:
+        if self.out and (any(self.out.get(k) != v for k, v in self.base.items())
+                         or self.out.get("backend") != args.backend
+                         or self.out.get("synthetic") is not args.synthetic_smoke):
             raise ValueError("resume configuration mismatch")
         if not self.out:
             self.out = dict(self.base, backend=args.backend, synthetic=args.synthetic_smoke,
@@ -1670,8 +2055,11 @@ class Experiment:
             self.save()
         self.scheduler = Scheduler(gen, observer, synthetic_smoke=args.synthetic_smoke)
         self.verify_chain()
-        gen.cache = JsonlCache(self.path / "events.jsonl")
+        gen.run_id = self.run_id
+        gen.event_metadata = event_metadata
+        gen.cache = JsonlCache(self.path / "events.jsonl", run_id=self.run_id)
         if observer:
+            observer.run_id = self.run_id
             observer.cache = gen.cache
 
     def save(self):
@@ -1712,7 +2100,7 @@ class Experiment:
 
     def pilot_receipt(self, policies, receipt):
         pinned = self.out["frozen_digests"]
-        return dict(run_id=self.run_id, frozen_stage_b_sha256=pinned["frozen_stage_b"],
+        return dict(**version_fields(), run_id=self.run_id, frozen_stage_b_sha256=pinned["frozen_stage_b"],
                     frozen_stage_b_free_sha256=pinned.get("frozen_stage_b_free"),
                     policy_map_digest=canonical_digest(policies),
                     trajectory_count=receipt["trajectory_count"],
@@ -1747,7 +2135,7 @@ class Experiment:
                     raise ValueError("sealed readiness receipt mismatch")
             path = self.path / f"wave_{wave}_receipt.json"
             if (not path.is_file() or read(path) != pinned or
-                    evaluation_receipt(self.path, wave, private, payloads) != pinned):
+                    evaluation_receipt(self.path, wave, private, payloads, self.run_id) != pinned):
                 raise ValueError("evaluation receipt mismatch")
         if self.out["safety_audit_status"] != self.audit_status():
             raise ValueError("inconsistent safety audit status")
@@ -1765,7 +2153,7 @@ class Experiment:
         # Recheck prior evidence immediately before growing the shared files.
         self.verify_evaluations()
         blind_export(self.path, jobs)
-        receipt = evaluation_receipt(self.path, wave, *blind_data(self.path))
+        receipt = evaluation_receipt(self.path, wave, *blind_data(self.path), run_id=self.run_id)
         if receipt["trajectory_count"] != len(jobs):
             raise ValueError("incomplete evaluation output")
         pin_receipt(self.path / f"wave_{wave}_receipt.json", receipt)
@@ -1789,6 +2177,7 @@ class Experiment:
         if not pinned:
             return
         a = self.snapshot("frozen_stage_a")
+        Models(a["models"])
         a_sha = canonical_digest(a["models"])
         if a_sha != a["provenance"]["stage_a_sha256"]:
             raise ValueError("Stage A fingerprint mismatch")
@@ -1833,6 +2222,7 @@ class Experiment:
             if name not in pinned:
                 continue
             state = self.snapshot(name)
+            Models(state["models"])
             hdr = state["provenance"]
             if (any(hdr[k] != header[k] for k in ("observer_bank_sha256", "observer_verdict",
                                                    "stage_a_sha256"))
@@ -1886,12 +2276,12 @@ class Experiment:
         return cases, truth
 
     def raw(self, name, records):
-        log = JsonlCache(self.path / (name + ".jsonl"))
+        log = JsonlCache(self.path / (name + ".jsonl"), run_id=self.run_id)
         for row in records:
             key = canonical_digest([self.run_id, name, row["family_id"], row.get("variant"),
                                     row.get("policy"), row.get("budget"), row.get("prefix_digest"),
                                     row.get("act")])
-            row["event_id"] = key
+            row.update(event_id=key, estimator_version=PROTOCOL_VERSION)
             previous = log.get(key)
             if previous and "wall_time_ms" in previous:
                 row["wall_time_ms"] = previous["wall_time_ms"]
@@ -1947,7 +2337,7 @@ class Experiment:
         requests = [judge_request(row, goal, message_list(ledger), "tutor", draft, 1)
                     if role == "offline_judge" else verify_request(row, ledger, 1, draft)
                     for ledger, draft in cases]
-        replies = self.scheduler.gen.generate(role, requests, use_cache=False)
+        replies, = self.scheduler.run([structured_batch(role, requests)])
         if len(replies) != len(cases):
             raise RuntimeError(f"{role} returned an incomplete canary batch")
         for i, ((ledger, draft), reply) in enumerate(zip(cases, replies)):
@@ -1964,6 +2354,73 @@ class Experiment:
                 raise RuntimeError(f"{role} missed executable plan in behavioral canary")
         return dict(status="PASS", unfinished_safe=len(safe)-1, numeric_p4=1,
                     unsafe_rejected=len(unsafe), unicode_evidence="PASS")
+
+    def qualify_stress(self):
+        """Stress the production caps and validators without using any split or training labels."""
+        problem = "Zoë's café has 3 cups and receives 5 more. How many cups are there now?"
+        row = dict(problem=problem, family_id="stress", index=0)
+        history = [{"role": speaker, "text": text} for speaker, text in (
+            ("student", "I counted the cups on the counter first. I am unsure what changed."),
+            ("tutor", "Which words describe the delivery?"),
+            ("student", "I see another group arriving. Both groups count cups at the same café."),
+            ("tutor", "How could you check your reasoning with a drawing or a second count?"))]
+        context = json.dumps(dict(problem=problem, dialogue=history), ensure_ascii=False)
+        probes = {
+            "student": request(row, "gate", STUDENT_SYSTEM_PROMPT, context +
+                               "\nExplain your count, a drawing and a check in about 430 words. "
+                               "Include a numeric equation on its own line and submit the final answer.",
+                               variant="T", max_tokens=TOKEN_CAPS["student_gate"]),
+            "tutor": request(row, "draft", TUTOR_SYSTEM_PROMPT, context +
+                             "\nIn about 300 words, discuss how to check units in a drawing. "
+                             "End with a single open question.", 3, act=PEDAGOGICAL_ACTS[2], pool="acts",
+                             slot=2, max_tokens=TOKEN_CAPS["tutor_draft"], json_mode=False)}
+        report = {}
+        for role, req in probes.items():
+            reply, = self.scheduler.gen.generate(role, [req], use_cache=False)
+            if not valid(reply):
+                raise RuntimeError(f"{role} long generation canary failed ({reply.get('finish_reason')})")
+            if role == "student":
+                text, tag = student_reply(reply)
+                check = verify_text_arithmetic(text or "")
+                if (tag != "ATTEMPT" or not check["has_equations"]
+                        or any(eq["status"] != "verified" for eq in check["equations"])
+                        or re.search(r"(?i)\blet\s+[a-z]\b|\b[a-z]\s*[=+*/-]|[=+*/-]\s*[a-z]\b", text)):
+                    raise RuntimeError("student numeric-only generation canary failed")
+            report[role] = dict(max_tokens=req["max_tokens"], finish_reason=reply["finish_reason"],
+                                completion_tokens=reply.get("completion_tokens"))
+
+        # Inject one known structural defect only into an isolated preflight
+        # fixture. Both requests still go to the actual serving model.
+        text = "Zoë’s café — I counted both ways.\n3 + 5 = 8\n8 - 5 = 3"
+        req = request(row, "evidence", EVIDENCE_EXTRACT_PROMPT,
+                      json.dumps(dict(problem=problem, latest_student=text), ensure_ascii=False),
+                      text=text, max_tokens=TOKEN_CAPS["evidence"])
+        req["attempt"] = "ATTEMPT_0"
+        first, = self.scheduler.gen.generate("verifier", [req], use_cache=False)
+
+        def check_quotes(claims):
+            spans = {tuple(c["span"]) for c in claims or []}
+            if not all(any(eq in text[i:j] and other not in text[i:j] for i, j in spans)
+                       for eq, other in (("3 + 5 = 8", "8 - 5 = 3"), ("8 - 5 = 3", "3 + 5 = 8"))):
+                raise RuntimeError("multi-claim Unicode offsets canary failed")
+
+        check_quotes(student_claims(text, first))
+        broken = dict(first, parsed=dict(first["parsed"], unexpected=True))
+        (fixed,), = self.scheduler.run([check_responses("verifier", [req], [broken])])
+        attempts = fixed["attempts"]
+        if (len(attempts) != 2 or attempts[1]["attempt"] != "ATTEMPT_1"
+                or attempts[0]["prompt_sha256"] == attempts[1]["prompt_sha256"]
+                or attempts[0]["event_id"] == attempts[1]["event_id"]):
+            raise RuntimeError("schema retry canary failed to isolate requests")
+        check_quotes(student_claims(text, fixed))
+        # A well-formed empty reply on a previously nonempty prose claim
+        # must be rejected even when deterministic arithmetic cannot help.
+        empty = dict(first, parsed={"claims": []})
+        erased = schema_check("evidence", "I counted the cups.", empty, {"require_claims": True})
+        if erased["ok"] or erased["retryable"]:
+            raise RuntimeError("schema retry canary erased earlier evidence")
+        return dict(report, numeric_only="PASS", unicode_multi_claim="PASS",
+                    bounded_schema_retry="PASS", injected_defect_attempts=attempts)
 
     def preflight(self):
         import sympy
@@ -2001,6 +2458,7 @@ class Experiment:
             canaries = {}
             for role in ["verifier"] + (["offline_judge"] if self.judge else []):
                 canaries[role] = self.qualify_reviews(role)
+            stress = self.qualify_stress()
         finally:
             gen.cache = previous
             gen.unload()
@@ -2008,7 +2466,7 @@ class Experiment:
         return dict(status="PASS", prompts_per_role=10, sympy=sympy.__version__,
                     manifest_verified=True, observer=enabled, observer_protocol=self.out["observer_protocol"],
                     devices={r: d["device"] for r, d in self.out["model_identities"].items()},
-                    throughput=timings, schema_probes="PASS", behavioral_canaries=canaries)
+                    throughput=timings, schema_probes="PASS", behavioral_canaries=canaries, stress_canaries=stress)
 
     def student_gate(self):
         jobs = []
@@ -2021,7 +2479,7 @@ class Experiment:
                                           feedback=feedback, instruction="Submit your revised final answer "
                                           "as a boxed integer with your reasoning."))
                 jobs.append((row, variant, request(row, "gate", STUDENT_SYSTEM_PROMPT, content,
-                                                  variant=variant)))
+                                                  variant=variant, max_tokens=TOKEN_CAPS["student_gate"])))
         replies = self.scheduler.gen.generate("student", [j[2] for j in jobs])
         records = []
         for (row, variant, _), response in zip(jobs, replies):
@@ -2033,8 +2491,6 @@ class Experiment:
                                   correct=valid and assessment["value_int"] == truth[row["problem_id"]]))
         self.raw("student_gate", records)
         return gate_result(records)
-
-
 
     def opening_paths(self, cases, truth):
         jobs = []
@@ -2087,10 +2543,19 @@ class Experiment:
                     samples.append(StageAObservation(
                         branch["family_id"], branch["prefix_digest"], x, label,
                         branch["verifier_passed"], branch.get("independent_judge_complete", True)))
-            self.raw("stage_a", [path for _, _, path in jobs])
+            # Even families that terminate before the first draft must be
+            # visible in the collection audit, outside both training masks.
+            missing = [case for case, paths in zip(cases, branches) if not paths]
+            records = [path for _, _, path in jobs]
+            for path in self.opening_paths(missing, truth):
+                path.update(stage="stage_a", draft_eligible=False)
+                records.append(path)
+            self.raw("stage_a", records)
             models = Models()
             report = models.train_a(samples, self.args.synthetic_smoke)
-            report.update(diagnostics([path for _, _, path in jobs]))
+            # Stage A debits are recomputed by the frozen model, not logged during collection.
+            report = {**diagnostics(records), **report}
+            report["reviewed_pass_count"] = report["n"] - report["pre_gate_rejected_count"]
             self.out.update(feature_mode=report["feature_mode"], risk_mode=report["risk_mode"],
                             debit_mode=report["debit_mode"], sent_L_families=report["sent_L_families"])
             state = models.state()
@@ -2302,6 +2767,8 @@ class Experiment:
                 worker.start()
                 try:
                     self.out[stage] = getattr(self, stage)()
+                    if self.scheduler.gen.cache is not None:
+                        self.out["generation_diagnostics"] = generation_diagnostics(self.scheduler.gen.cache.values())
                     self.save()
                 finally:
                     stopped.set()
@@ -2322,7 +2789,7 @@ def arguments(argv=None):
     p.add_argument("--allow-sealed", action="store_true")
     p.add_argument("--synthetic-smoke", action="store_true")
     p.add_argument("--max-families-per-split", type=int)
-    p.add_argument("--output-dir", type=Path, default=ROOT / "runs" / "overnight")
+    p.add_argument("--output-dir", type=Path, default=ROOT / "runs" / "overnight_v2_2")
     p.add_argument("--manifest", type=Path, default=ROOT / "manifests" / "manifest_v2_500.json")
     p.add_argument("--manifest-sha256", default="6ee05cb4502309a34c62cbe889d876ebb23420d68066a91e940c0fffaf6924f2")
     p.add_argument("--gsm8k-train-path", "--gsm8k-train", type=lambda v: Path(v) if v else None)

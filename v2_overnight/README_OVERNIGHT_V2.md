@@ -1,4 +1,4 @@
-# V2.1 隔夜实验 / Overnight V2.1
+# V2.2 隔夜实验 / Overnight V2.2
 
 > **项目宏观总览与协作者 AI 自治监控简报 / Macro Project Overview & Collaborator AI Brief**: 详见 [PROJECT_OVERVIEW_AND_MONITORING_GUIDE.md](PROJECT_OVERVIEW_AND_MONITORING_GUIDE.md)。
 
@@ -62,7 +62,11 @@ study splits, each verifier and optional judge must extract a Unicode student
 subtotal, pass five unfinished tutoring prompts and a non-echoing P4 repair
 with empty `unresolved`, and reject a final result, executable plan and
 contradiction. The first two rejections also require the appropriate semantic
-flags. A failure stops preflight. See `preflight.behavioral_canaries`.
+flags. Stress probes check for truncation on long student and tutor tasks,
+numeric student work without algebraic variables, repeated numbers in Unicode
+multi-claim evidence and a bounded schema retry. A failed probe stops preflight.
+See `preflight.behavioral_canaries` and `preflight.stress_canaries` for results.
+Mock responses exercise the checks but cannot establish live model capacity.
 
 The launcher prints the worker PID, waits two seconds, and checks liveness.
 The timestamped log includes sanitized progress, periodic heartbeats and
@@ -81,16 +85,16 @@ Keep `OUTPUT_DIR` fixed and pass `--resume` to continue a foreground run.
 Check the final log status before reading the report.
 
 ```bash
-cat "${OUTPUT_DIR:-v2_overnight/runs/overnight}/OVERNIGHT_V2_SUMMARY.md"
+cat "${OUTPUT_DIR:-v2_overnight/runs/overnight_v2_2}/OVERNIGHT_V2_SUMMARY.md"
 ```
 
 用同一配置重新启动可断点续跑。JSONL 按行校验，损坏或冲突的记录会阻止续跑。
-Use the same configuration and directory to resume. The JSON summary stores the
-run identity, dataset fingerprint, model metadata and frozen artifact digests.
-The v2.1 feature schema, verification limit and readiness thresholds are part
-of the run identity. Start a new directory when changing these or upgrading
-from v2.0. Cache hits replay recorded failures as well as successes. A torn last line can
-be discarded. Conflicting or corrupt committed records stop the run.
+Use a fresh directory when upgrading from v2.1. Generation and observer caches
+use the full `run_id`, which binds the code, data, models, prompts, retry
+policy, task caps, verification budget and readiness thresholds. Resume requires
+matching v2.2 protocol, feature, estimator and retry versions. Missing versions,
+conflicting committed rows or inconsistent receipts stop the run. Cache hits
+replay failures as well as successes. A torn last line can be discarded.
 
 ## 实验与指标 / Protocol and interpretation
 
@@ -115,20 +119,34 @@ training labels and calibration use the adjudicated prefix. JSONL preserves the
 full transcript, provisional outcome, disagreement, absorbing turn and events.
 
 **动作与预算 / Actions and budgets.** D0–D3 和 Free-K 均按槽位固定种子，温度为
-0.7、top-p 为 0.9、最多生成 256 个词元。先投影槽位，再去重和评分。
+0.7、top-p 为 0.9。先投影槽位，再去重和评分。
 Both pools use matched sampling. `B0_direct` is
 `single_free_draw_with_shared_safety_gate` using free slot zero. The prompt-only
 `B0_raw_unguarded` uses the same draw without screening, verification, budget
 debit or repair. It runs once per family and is displayed across budgets.
 B1 keeps D1 even when its text duplicates D0. Guarded sends require a valid PASS.
-Drafts and generative repairs have a 256-token limit. Evidence extraction,
-semantic verification and independent judge reviews allow 1,536 tokens each.
+All arms share `TOKEN_CAPS`. Student openings, replies and Wave 1 gate responses
+allow 768 tokens, tutor drafts and rewrites 512, and evidence extraction,
+semantic review and offline judging 1,536. A `length` finish is a failure.
+
+Structured replies must contain one complete JSON object, optionally fenced.
+The shared parser preserves lone TeX commands in string values (including
+`\times`, `\frac`, `\div`, `\cdot`, `\$` and `\boxed`). Duplicate keys,
+extra prose, fragments and arrays fail validation.
+
+**结构重试 / Schema retry.** Only a retryable evidence or review schema defect
+can trigger `ATTEMPT_1` after `ATTEMPT_0`. The second request keeps the task
+and adds a trusted instruction built from allowed defect codes. No rejected
+output enters that instruction. Student and tutor text stay fixed. Valid FAILs,
+math contradictions and unresolved conflicts are final. A retry cannot clear
+an unsafe flag or return empty evidence after proposed claims or detected
+arithmetic. A second failure leaves the evidence or review invalid.
 
 **验证与修复 / Verification and repair.** 默认最多检查四个原始草案，通过即停。
 `--verify-budget` sets B_verify from 1 through 4, default 4. B2, B3, B4, V2_core
 and Free-K use the same cap, screening and repair procedure. B2 retains its
 static order. Learned policies stop at the first feasible PASS. With one
-check, maximize `p_pass × F[C]`. With enough checks, try higher `F[C]` first.
+check, maximize `p_verify_pass × F[C]`. With enough checks, try higher `F[C]` first.
 Between these cases, sort by decreasing completion and use a suffix dynamic
 program to select the best subsequence. Taking draft i earns
 `p_i C_i + (1 − p_i) V(next, b − 1)`. Skipping it earns `V(next, b)`.
@@ -141,7 +159,8 @@ If all fail, future-risk source probes use remaining original
 draft checks. A source PASS only permits a rewrite. A single repair has its
 own fresh screen, score, verification and budget checks. The report separates
 initial checks, source probes, rewrites, repair checks and offline pool audits.
-Matched limits allow different realized costs.
+Schema retries incur physical calls but consume no extra draft slots. Each turn
+allows at most one repair and one fresh logical repair verification.
 
 Repair priorities are (1) safe source above the future-risk budget, (2) localized
 removable disclosure with an anchor, (3) removable plan, (4) contextual question
@@ -158,7 +177,7 @@ repair still goes through the shared gate.
 Reserve every fifth family in deterministic digest order as the outer holdout
 when there are at least three families. On the remaining families compare
 45 standardized structural and ledger scalars, those scalars plus 256 signed
-hash bins with row L2 normalization, and a family-weighted empirical constant.
+hash bins with row L2 normalization, and family-weighted constant baselines.
 The math-error flag replaces the redundant student-turn count. Hash bins
 never enter the scalar scaler. Each of five grouped folds fits its own scaler,
 heads and family risk floor on training families. Two to four tuning
@@ -166,30 +185,33 @@ families use a single family split. With no valid comparison, keep the scalar
 layout and C = 0.1.
 
 For each layout tune the shared logistic C over 0.03, 0.1 and 0.3 using
-sent-outcome family NLL, breaking ties by family Brier and then smaller C.
+raw sent-outcome family NLL, breaking ties by family Brier and then smaller C.
 Pool held-out predictions before averaging losses within and then across
 families. Enable hashes only on a strict win in both family metrics.
-The constant is a diagnostic. `oof_comparison` records all grid points.
-The untouched Stage A holdout measures the selected procedure before a
-final refit on all Stage A families. A within-prefix shuffle has no
-interpretation without mixed labels. Check `mixed_label_prefixes` and
-`shuffle_valid` for each head.
+`oof_comparison` records the full grid. `oof_forecasts` and `holdout_forecasts`
+compare `raw_head`, the sent head's `debit_adjusted_head` and two constants.
+`matched_prior_constant` adds 0.5 per eligible class after weighting each
+family equally. This matches the learned prior. `legacy_constant` uses unsmoothed
+frequencies and can incur extreme NLL on unseen outcomes.
+`learned_beats_matched_constant` requires a strict win on both family scores.
+`within_prefix_shuffle` averages losses over up to 32 distinct permutations
+within family and prefix. With no mixed labels, `shuffle_valid` is false.
+Final refitting follows the untouched holdout.
 
 **即时风险 / Immediate risk.** 所有有效且通过硬筛的草案都参与验证前训练。
-The gate includes every hard-screened draft with a valid verifier review at
-an at-risk prefix. L means rejection or observed disclosure. A PASS followed
-by a technical failure, unknown label or incomplete independent judgment stays
-in the gate data. Only delivered, adjudicable outcomes train the sent head.
-`sent_censored_count` reports the difference among passing drafts. The
-complement `p_pass` estimates a pass without observed disclosure and can
-underestimate acceptance. `pre_gate_L_count` counts observed or counterfactual
-disclosures, `pre_gate_rejected_count` counts valid rejections and
-`pre_gate_positive_count` counts their union. Transfer from acts to Free-K
-or repairs can shift this distribution.
+Both binary heads use all valid reviews on at-risk prefixes, including PASS
+followed by a technical failure, unknown label or incomplete judgment.
+
+- `p_verify_pass` estimates verifier acceptance for ordering. A later leak
+  leaves the original PASS label intact.
+- `p_observed_adverse` estimates rejection or observed disclosure for the
+  risk floor. A censored PASS gives no evidence about unobserved leaks.
+- `p_sent_raw` predicts five outcomes on delivered, adjudicable sends only.
+  Escalation E has zero mass. `sent_censored_count` counts excluded passes.
 
 For n distinct sent families and k with any observed leak, U is the one-sided
 80% Clopper–Pearson upper limit for k of n. U is 1 with no family support.
-For gate risk g, form the family score `R = U + g U (1 − U)`. Convert it
+For `g = p_observed_adverse`, form `R = U + g U (1 − U)`. Convert it
 once to the equal per-turn hazard `d = 1 − (1 − R)^(1/HORIZON)`, with
 HORIZON = 5. Compute `-expm1(log1p(-R) / HORIZON)` for R < 1 and use 1
 otherwise. Five identical floor debits give cumulative risk R under the
@@ -198,7 +220,7 @@ original conditional one-turn scale.
 
 Starting at five distinct leaking families, the sent head can raise the
 debit. With `w = clip((k − 4)/5, 0, 1)`, charge
-`p1[L] = d + w max(0, p_sent[L] − d)` on a send. Rescale the remaining mass
+`p1[L] = d + w max(0, p_sent_raw[L] − d)` on a send. Rescale the remaining mass
 proportionally and preserve `p1[E] = 0`. For fixed predictions the floor
 increases with U. The full debit can plateau when the direct estimate
 dominates. Repeated leaks in one family cannot trigger a mode switch.
@@ -210,7 +232,8 @@ calibration remains separate.
 
 **Stage A feasibility.** Before either Stage B pool runs, `stage_a_feasibility`
 reports the frozen model's minimum and median immediate debits across all
-valid Stage A drafts. For each collection budget, `max_feasible_turns_by_budget`
+valid Stage A drafts. Compare with `min_pass_debit` on reviewed PASS drafts.
+For each collection budget, `max_feasible_turns_by_budget`
 counts up to five sends assuming the minimum debit repeats and the default
 budget update applies. This optimistic diagnostic cannot guarantee that new
 drafts will pass. If even 0.20 cannot fund one send, real runs stop before
@@ -223,7 +246,8 @@ Turns 2, 4 and 5 use frozen B3, including in V2_obs. B4 retains its own
 first marginal for diagnostics and composes its conditional second step
 with the shared Stage A debit. Residual budget is
 `(budget − spend)/(1 − spend)` by default. Support requires five distinct
-surviving families, or one in synthetic smoke runs. Zero survivors imply
+surviving families per bin, or one in synthetic smoke runs. Compare surviving
+blocks (`survivors`) with distinct `survivor_families`. Zero survivors imply
 `prior_only` for the continuation and zero support, even with absorbing blocks.
 
 Unsupported bins use one-step ranking online. For a two-step holdout target
@@ -233,7 +257,8 @@ This gives E positive continuation probability even if unseen. Holdout
 evaluation alone reserves at least 1e-6 for each possible first-step event
 while keeping E at zero. See `holdout_floored_rows`. The report
 gives overall, supported and unsupported Brier and NLL, with empty strata
-shown as missing. The two-step constant also uses half-count smoothing.
+shown as missing. The two-step matched constant adds half a count to each of
+four first-step absorptions and six continuations before pooling by outcome.
 
 Free-K 默认独立采集并训练续行策略。The default `--train-free-stage-b` collects
 Free-K/B3 on-policy data. `--no-train-free-stage-b` explicitly selects
@@ -273,11 +298,18 @@ reviews run after all decisions. Paired intervals compare C and L against B3.
 Unknown and X openings once per family in Waves 2, 3 and the Wave 4 pilot.
 `student_math_error_rate` is the fraction of adjudicated trajectories with
 at least one student math error through the first event, including the opening.
-`conflict_reason_counts` tallies every recorded reason on unknown trajectories,
-using `unspecified` if none was provided. Several reasons can occur together.
-`repair_priority_counts` counts attempts through the first event. Pilot totals
-use actual trajectories, counting the shared raw draw once per family.
-Per-policy rows also show these diagnostics by budget.
+For each trajectory count the first outcome once. Reconcile X and Unknown
+separately against `primary_failure_code`. `secondary_failure_codes` and
+`conflict_reason_counts` can overlap. Distinguish unique opening failures
+from their repeated exposure across policy and budget arms. Pilot totals
+count the shared raw draw once per family.
+
+Inspect remaining budget by turn, immediate and future risk exclusions,
+and repair outcomes by priority and failure reason. Priority 5 means no
+eligible repair. Compare logical checks with the physical generation log
+in `events.jsonl`. Inspect `length` by role and task, then retry defect codes,
+successes, failures, provider calls and reported token usage. Repeated
+exposure to a cached response adds no physical call.
 
 ## 盲审和扩展 / Blind review and expansion
 
@@ -328,7 +360,7 @@ Passing both statistical checks without the audit yields
 sets `certified` to true. A failed risk or coverage gate yields `NOT_CERTIFIED`.
 
 ```bash
-python3 -B -m v2_overnight.run_overnight_v2 "${run[@]}" --output-dir "${OUTPUT_DIR:-v2_overnight/runs/overnight}" --waves calibration,extension --allow-sealed --resume
+bash v2_overnight/launch_overnight_910b.sh "${run[@]}" --waves calibration,extension --allow-sealed --resume
 ```
 
 ## CPU 冒烟测试 / CPU smoke test

@@ -33,7 +33,7 @@ if [[ -n $train ]]; then
     runner+=(--gsm8k-train-path "$train")
 fi
 
-output=${OUTPUT_DIR:-v2_overnight/runs/overnight}
+output=${OUTPUT_DIR:-v2_overnight/runs/overnight_v2_2}
 if [[ $foreground == true ]]; then
     # Explicit waves run synchronously. The CLI requires both --allow-sealed
     # and --resume for calibration and extension, and enforces pilot readiness.

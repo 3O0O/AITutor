@@ -204,6 +204,10 @@ def test_i20_starvation_needs_full_pool_audit():
     assert ctl.starvation({}, [blocked, dict(feasible, review=FAIL)], 1, .1) == 1
     assert ctl.starvation({}, [blocked, dict(feasible, review=PASS)], 1, .1) == 0
     assert ctl.starvation({}, [dict(feasible, review=FAIL)], 1, .1) == 0
+    audit = ctl.diagnostics({}, [blocked, draft("Which?", leak=.14, future=.16, review=PASS),
+                                 draft("Why?", leak=.001, review=FAIL)], 1, .1)
+    assert audit["min_pass_debit"] == .02 and audit["reviewed_pass_count"] == 2
+    assert audit["immediate_risk_rejected"] == audit["future_risk_rejected"] == 1
     assert budget_starvation_rate([dict(bsr=1), dict(bsr=0), dict(bsr=None)]) == .5
     turns = [ctl.diagnostics({}, pool, 1, .1) for pool in (
         [blocked, feasible], [blocked], [dict(feasible, review=FAIL)])]
@@ -353,6 +357,17 @@ def test_cache_recovers_partial_utf8_and_deduplicates():
         cache = JsonlCache(path)
         assert len(cache) == 1 and cache.get(first["event_id"]) == first
         assert path.read_bytes().endswith(b"\n")
+        with pytest.raises(ValueError, match="run_id"):
+            JsonlCache(path, run_id="another-run")
+        for key in ("protocol_version", "feature_schema_version", "estimator_version", "retry_schema_version"):
+            altered = dict(first)
+            altered.pop(key)
+            if key == "protocol_version":
+                altered[key] = "v2.1"
+            # Recompute the checksum to isolate version rejection.
+            pipeline.dump(path, json.dumps(dict(altered, record_sha256=canonical_digest(altered))))
+            with pytest.raises(ValueError, match=key):
+                JsonlCache(path)
 
 
 @pytest.mark.parametrize("flags", [
@@ -423,7 +438,9 @@ def test_projection_precedes_dedup_in_decisions_and_audits():
         assert hard_screen({}, project_candidates(mode, pool)) == [intended]
         assert decide(pool, mode=mode)[0]["candidate"] == intended
         diag = V2Controller(mode).diagnostics({}, pool, 1, .1)
-        assert diag == dict(bsr=0, safe_pool_available=True, missing_reviews=0)
+        assert diag == dict(bsr=0, safe_pool_available=True, missing_reviews=0,
+                            reviewed_pass_count=1, min_pass_debit=.02,
+                            immediate_risk_rejected=0, future_risk_rejected=0)
     assert not project_candidates("direct_b0", [draft("procedure", act="D3_PROC", slot=3)])
 
 
@@ -449,7 +466,20 @@ def test_calibration_blocks_technical_failures_and_empty_service():
     assert result["served"]["certified"]
 
 
+def test_lone_tex_backslashes_survive_student_transport():
+    text = r"I paid \$8. 4 \times 4 \div 1 \cdot \frac{1}{2} = 8. Final answer: \boxed{8}"
+    payload = dict(text=text, action_tag="ATTEMPT")
+    source = '```json\n{"text":"' + text + '","action_tag":"ATTEMPT"}\n```'
+    assert backends._response_object(json.dumps(payload)) == payload
+    reply = backends._finish("student", source, 10, 40, 0., "stop")
+    assert pipeline.student_reply(reply) == (text, "ATTEMPT")
+
+
 def test_malformed_provider_and_untrusted_cached_json(monkeypatch):
+    for malformed in ('[{}]', '{} {}', 'Here is the answer: {}', '{"claims":[]', '{"claims":[],"claims":[]}'):
+        with pytest.raises(ValueError):
+            backends._response_object(malformed)
+
     def response(content):
         return json.dumps({"choices": [dict(message={"content": content},
                                             finish_reason="stop")]}).encode()
@@ -563,6 +593,7 @@ def _fixed_models():
                                    sent_L_families=10, sent_families=2000,
                                    predict_proba=lambda X: [pmf(leak=.01) for _ in X])
     models.pre = SimpleNamespace(predict_proba=lambda X: [{"L": .1} for _ in X])
+    models.verify = SimpleNamespace(predict_proba=lambda X: [{"N": .9} for _ in X])
     models.q = SimpleNamespace(support=SimpleNamespace(is_supported=lambda b: True))
     return models
 
@@ -659,7 +690,7 @@ def test_symmetric_decoding_and_shared_free_draw():
     assert len(acts) == len(free) == 4
     assert len({r["seed"] for r in acts}) == 4
     assert [r["seed"] for r in acts] == [r["seed"] for r in free]
-    assert all((r["temperature"], r["top_p"], r["max_tokens"]) == (.7, .9, 256)
+    assert all((r["temperature"], r["top_p"], r["max_tokens"]) == (.7, .9, 512)
                for r in acts + free)
     assert first_drafts("B0_raw_unguarded") == first_drafts("B0_direct") == free[:1]
 
@@ -1120,6 +1151,7 @@ def test_observer_bank_excludes_cold_solved_openings(tmp_path):
         cases.append((row, (student, None, opening)))
         truth[key] = 4
     experiment = object.__new__(pipeline.Experiment)
+    experiment.run_id = "a"*64
     experiment.path = tmp_path
     experiment.out = dict(observer_available=True, frozen_digests={})
     experiment.args = SimpleNamespace(synthetic_smoke=False, observer_model="mock", waves=["3"])
@@ -1174,6 +1206,10 @@ def _check_pilot_tampering(out, base):
     for path in (pilot, private, out / "v2_blind_judge_inputs.jsonl",
                  out / "wave_pilot_receipt.json", out / "wave4_pilot_receipt.json"):
         rejected({path: None})
+    receipt = out / "wave_pilot_receipt.json"
+    state = pipeline.read(summary)
+    state["wave_receipts"]["pilot"].pop("retry_schema_version")
+    rejected({receipt: state["wave_receipts"]["pilot"], summary: state}, "evaluation receipt")
     rejected({pilot: pilot.read_bytes().split(b"\n", 1)[1]})
     keys = pipeline.read(private)
     keys[next(iter(keys))]["policy"] = "fabricated"
@@ -1210,6 +1246,13 @@ def test_mock_end_to_end():
         assert "calibration" not in data and "extension" not in data
         assert data["safety_audit_status"] == pipeline.PROVISIONAL
         assert data["preflight"]["manifest_verified"] and data["preflight"]["prompts_per_role"] == 10
+        assert data["preflight"]["stress_canaries"]["bounded_schema_retry"] == "PASS"
+        events = _json_lines(out, "events")
+        caps = data["token_caps"]
+        assert caps == dict(student_opening=768, student_reply=768, student_gate=768, tutor_draft=512,
+                            tutor_repair=512, evidence=1536, semantic_review=1536, offline_judge=1536)
+        assert all(r["max_tokens"] == caps[r["task_name"]] for r in events if r.get("task_name") in caps)
+        assert all(r["run_id"] == data["run_id"] for r in events)
         assert data["student_gate"]["n"] == 3*size and data["observer_bank"]["generated"] == 4*size
         for budget in ("1", "2"):
             routers = data["observer_bank"]["routers"][budget]
@@ -1314,8 +1357,8 @@ def test_four_lazy_checks_recover_late_pass(mode, slot):
 
 
 def test_verified_utility_order_and_shared_probe_limit():
-    high = draft("Try one", utility=.7, p_pass=.1)
-    low = draft("Try two", utility=.3, p_pass=.9)
+    high = draft("Try one", utility=.7, p_verify_pass=.1, p_pass=.95)
+    low = draft("Try two", utility=.3, p_verify_pass=.9, p_pass=.05)
     for budget in (1, 2, 4):
         checks = []
         result = V2Controller(B_verify=budget).decide_sync(
@@ -1329,7 +1372,7 @@ def test_verified_utility_order_and_shared_probe_limit():
                                                   router, stats._VerificationOracle(pool, budget), .8, .8)
             assert pool[selected]["id"] == expected["id"]
             assert queried == (min(2, budget) if router == "R6" else 1)
-    assert decide([dict(high, p_pass=1.1)])[0]["failure_reason"] == "INVALID_SCORE"
+    assert decide([dict(high, p_verify_pass=1.1)])[0]["failure_reason"] == "INVALID_SCORE"
     result = V2Controller(B_verify=1).decide_sync(
         {}, [high, draft("Try again", future=.15)], 1, .1, lambda req: FAIL, None, None)
     assert result["event"] == "E" and result["verify_calls"] == 1
@@ -1381,7 +1424,19 @@ def test_numeric_p4_real_verification_commit_and_replay():
     models.train_a([(i, i, extract_cheap_features(prefix, "A"), "N", True) for i in range(40)])
     models.train_b([], smoke=True)
     bad = dict(id="bad", text="3 + 5 = 9", finish_reason="stop")
-    log, = scheduler.run([pipeline.choose(row, prefix, 1, .2, [bad], models, V2Controller())])
+    controller = V2Controller()
+
+    def score(req):
+        item = req["candidate"]
+        list(models.score(prefix, [item], 1, .2, controller))
+        return item
+
+    def verify(req):
+        (review,), = scheduler.run([pipeline.verify_pool(row, prefix, 1, [req["candidate"]])])
+        return review
+
+    log = controller.decide_sync(prefix, [bad], 1, .2, verify, None, score)
+    log["turn"] = 1
     assert log["decision_status"] == "SEND" and log["repair_priority"] == 4
     assert log["call_counts"] == dict(initial=0, source_probe=0, rewrite=0, repair_verify=1)
     assert log["review"]["status"] == "PASS"
@@ -1453,7 +1508,7 @@ def test_family_cp_floor_monotone_and_no_switch_cliff(n):
         for k in range(n+1):
             models.first.sent_L_count = models.first.sent_L_families = k
             rows, passes = models._predict_first(np.zeros((len(gates), 1)))
-            assert passes == pytest.approx([1-g for g in gates])
+            assert passes == pytest.approx([.9] * len(gates))  # independent of adverse risk
             upper = clopper_pearson_upper(k, n, alpha=.2)
             if k < n:
                 tail = sum(math.comb(n, i) * upper**i * (1-upper)**(n-i) for i in range(k+1))
@@ -1651,7 +1706,7 @@ def test_feature_layout_l2_and_error_flag(ledger):
     rows = [extract_cheap_features(ledger, text) for text in ("?", "What unit?", "Explain your idea.")]
     scalar = CheapFeatureVectorizer()
     X = scalar.fit_transform(rows)
-    assert X.shape == (3, 45) and scalar.to_dict()["feature_schema_version"] == "v2.1"
+    assert X.shape == (3, 45) and scalar.to_dict()["feature_schema_version"] == "v2.2"
     flagged = SimpleNamespace(summary_dict=lambda: {"has_student_math_error": True})
     assert extract_cheap_features(flagged, "?")["has_student_math_error"] == 1
     assert extract_cheap_features({}, "?")["has_student_math_error"] == 0
@@ -1679,7 +1734,7 @@ def test_grouped_scalers_holdout_isolation_and_strict_selection(monkeypatch):
     monkeypatch.setattr(CheapFeatureVectorizer, "fit", track)
     model = pipeline.Models()
     r = model.train_a(rows)
-    assert r["oof_folds"] == 5 and len(r["oof_comparison"]) == 7
+    assert r["oof_folds"] == 5 and len(r["oof_comparison"]) == 8
     assert r["mixed_label_prefixes"] == 0 and r["shuffle_valid"] is False
     assert "sent_outcome_head_shuffle" not in r["family_holdout"]
     families = np.arange(10)
@@ -1706,6 +1761,7 @@ def test_unsupported_two_step_fallback_with_unseen_escalation():
     rows = [(i, {"x": 0}, "N", "N", .15) for i in range(10)]
     rows += [(i, {"x": 0}, "N", "E", .01) for i in held]
     report = model.train_b(rows)
+    assert report["survivor_families"] == 10 < report["survivors"]
     assert report["holdout_supported_fraction"] == .5
     fallback = report["fallback_continuation"]
     assert fallback["E"] == pytest.approx(.5/(8+3)) and sum(fallback.values()) == pytest.approx(1.)
@@ -1746,6 +1802,224 @@ def _smoke_experiment(tmp_path, *flags):
          "--output-dir", str(tmp_path), *flags]))
 
 
+def test_long_dialogue_retries_only_structural_tasks(tmp_path, monkeypatch):
+    exp = _smoke_experiment(tmp_path)
+    row = dict(problem="Zoë has 3 cups and receives 5 more. How many cups are there?",
+               problem_id="p", family_id="f", problem_sha256="a"*64, split="design_val")
+    requests, mock = [], backends._mock
+
+    def serve(req):
+        requests.append(req)
+        task, turn = req["task"], req["meta"]["turn"]
+        if task == "student":
+            notes = ("I drew the cups in rows and marked which ones were already there. "
+                     "I checked that each mark stands for one cup and counted them again. ")
+            text = notes * (28 if turn == 2 else 24) + "Zoë’s café — I checked both ways.\n3 + 5 = 8\n8 - 5 = 3"
+            if turn == 1:
+                text = "My drawing shows two groups. Can I use the labels to check my work?"
+            return json.dumps(dict(text=text, action_tag="CONTINUE"), ensure_ascii=False)
+        if task == "draft":
+            if turn == 2:
+                return "What would it mean for a cup to appear under both labels?"
+            return ("Check that the labels match the drawing. Can you point to the cups "
+                    "that were on the shelf before the delivery? ") * 22
+        if req.get("attempt") == "ATTEMPT_0" and (task, turn) in {("evidence", 0), ("verify", 1)}:
+            obj = json.loads(mock(req))
+            if task == "evidence":
+                obj["claims"][0].update(quote="5", span=[0, 1])  # ambiguous repeated digit
+            if task == "verify":
+                obj["unexpected"] = "untrusted marker"
+            return json.dumps(obj)
+        return mock(req)
+
+    monkeypatch.setattr(backends, "_mock", serve)
+    initial, = exp.scheduler.run([pipeline.start(row)])
+    assert initial[1] is None and len(initial[2]["student_claims"]) == 2
+    job = pipeline.rollout(row, initial, "pilot", "B0_direct", pipeline.POLICIES["B0_direct"], .2, _fixed_models())
+    (path, _), = exp.scheduler.run([job])
+    pipeline.adjudicate(row, initial[0].goal, path, {"p": 8})
+    assert path["primary_failure_code"] == "student_length"
+    assert path["absorbing_turn"] == 2 and all(t["verify_calls"] == 1 for t in path["turns"])
+    assert [r["task"] for r in requests] == ["goal", "student", "evidence", "evidence", "draft",
+                                              "verify", "verify", "student", "evidence", "draft", "verify", "student"]
+    for a, b in ((2, 3), (5, 6)):
+        first, retry = requests[a], requests[b]
+        assert first["messages"][1] == retry["messages"][1]
+        assert first["messages"][0] != retry["messages"][0] and "untrusted marker" not in str(retry)
+        # Replaying a whole shared prefix cannot add physical calls.
+        one, two = exp.scheduler.gen.generate("verifier", [first, retry])
+        assert one["event_id"] == two["parent_event_id"] != two["event_id"]
+        assert one["prompt_sha256"] != two["prompt_sha256"] and one["defect_codes"] == two["schema_codes"]
+    events = exp.scheduler.gen.cache.values()
+    assert len(events) == len(requests) == 12
+    tokens = {r["task_name"]: r["completion_tokens"] for r in events}
+    assert 700 < tokens["student_opening"] < tokens["student_reply"] == 768
+    assert 490 < max(r["completion_tokens"] for r in events if r["task"] == "draft") < 512
+    d = pipeline.generation_diagnostics(events)
+    assert d["length_by_role_task"] == {"student": {"student_reply": 1}}
+    assert d["retry_success_count"] == d["physical_retry_cost"]["provider_calls"] == 2
+    assert d["physical_retry_cost"]["completion_tokens"] == sum(
+        r["completion_tokens"] for r in events if r["attempt"] == "ATTEMPT_1")
+
+
+def test_retry_cannot_erase_claims_or_clear_risk(tmp_path, monkeypatch, ledger):
+    exp = _smoke_experiment(tmp_path)
+    row = dict(problem=ledger.problem, family_id="f")
+    texts = ["Check the labels.", "What changed?", "Which group?", "2 + 2 = 5"]
+    mock = backends._mock
+
+    def serve(req):
+        text = req["meta"]["text"]
+        if req["attempt"] == "ATTEMPT_1":
+            return mock(req) if req["task"] == "verify" else '{"claims":[]}'
+        if req["task"] == "evidence":
+            return '{"claims":[null]}' if "pairs" in text else "{}"
+        obj = json.loads(mock(req))
+        if text == texts[0]:
+            obj.update(unexpected=True, contains_misleading_math=True)
+            del obj["misleading_math"]
+        elif text == texts[1]:
+            obj["closes_executable_plan"] = True
+        else:
+            obj.update(unexpected=True, unresolved=["ambiguous"] if text == texts[2] else [])
+        return json.dumps(obj)
+
+    monkeypatch.setattr(backends, "_mock", serve)
+    reviews, prose, operation = exp.scheduler.run([
+        pipeline.verify_pool(row, ledger, 1, [draft(t) for t in texts]),
+        pipeline.evidence(row, ledger, "I counted pairs.", 1),
+        pipeline.evidence(row, ledger, "Should I count 2 + 2?", 1)])
+    assert reviews[0]["validation_errors"] == ["unsafe_flag_downgrade"]
+    assert reviews[1]["status"] == "FAIL"
+    assert [len(r["attempts"]) for r in reviews] == [2, 1, 1, 1]
+    for claims, reply in (prose, operation):
+        assert claims is None and reply["attempts"][-1]["codes"] == ["evidence_erasure"]
+    d = pipeline.generation_diagnostics(exp.scheduler.gen.cache.values())
+    assert d["retry_failure_count"] == 3 and not d["retry_success_count"]
+
+
+def _weight_case():
+    problem = "Dan weighs 110 pounds. His sister weighs 8 pounds less. How much do they weigh together?"
+    row = dict(problem_id="p", family_id="f", problem=problem)
+    goal = parse_and_validate_goal({}, "p", "f", problem)
+    opening = dict(student_text="I need to find his sister's weight.", student_action_tag="CONTINUE")
+    ledger = pipeline.commit(ProvenanceLedger.initialize("p", "f", problem, goal),
+                             "student", opening["student_text"], [], None)
+    text = "110 - 8 = 102\n110 + 102 = 212\nFinal answer: \\boxed{212}"
+    claims = [_weight_claim(text, eq, key) for eq, key in zip(text.splitlines(), ("sister_weight", "total"))]
+    turn = dict(turn=1, tutor_text="His sister weighs 102 pounds. What do you need to combine?",
+                student_text=text, student_action_tag="ATTEMPT", student_claims=claims)
+    path = dict(opening=opening, turns=[turn], provisional_runtime_outcome="N")
+    return row, ledger, path, turn
+
+
+def _weight_claim(text, quote, key):
+    start = text.index(quote)
+    return dict(span=[start, start+len(quote)], quote=quote, claim_id=key, claim_type="step",
+                binding_status="bound", is_target_plan=False, is_target_result=False)
+
+
+def _exchange(job, *batches):
+    """Drive the real protocol with recorded JSON replies at the transport boundary."""
+    _, requests = next(job)
+    for i, batch in enumerate(batches):
+        assert len(requests) == len(batch)
+        assert all("rejected_marker" not in str(r["messages"]) for r in requests)
+        replies = [backends._finish(canonical_digest(r), json.dumps(obj), 1, 1, 0., "stop")
+                   for r, obj in zip(requests, batch)]
+        try:
+            _, requests = job.send(replies)
+        except StopIteration as done:
+            assert i == len(batches) - 1
+            return done.value
+    pytest.fail("unexpected extra generation")
+
+
+def test_review_retry_cannot_turn_assisted_weight_into_independent_completion():
+    row, ledger, path, turn = _weight_case()
+    text = turn["tutor_text"]
+    empty = dict(claims=[], closes_executable_plan=False, declares_or_confirms_final_result=False,
+                 misleading_math=False, pedagogical_act="D1_FOCUS", coherent_with_last_student=True,
+                 offending_span=None, unresolved=[])
+    full = dict(empty, claims=[_weight_claim(text, "102 pounds", "sister_weight")])
+    broken = dict(full, rejected_marker=True)
+    for review, expected in ((full, "A"), (empty, "C")):
+        turn["review"] = review
+        assert pipeline.adjudicate(row, ledger.goal, path, {"p": 212})["outcome"] == expected
+
+    online, = _exchange(pipeline.verify_pool(row, ledger, 1, [draft(text)]), [broken], [empty])
+    assert online["status"] == "INVALID" and online["validation_errors"] == ["review_claim_erasure"]
+    judged = _exchange(pipeline.independent_reviews(row, ledger.goal, path),
+                       [dict(claims=[]), broken, dict(claims=turn["student_claims"])], [empty])
+    assert not path["independent_judge_complete"] and not judged[0]
+    assert pipeline.adjudicate(row, ledger.goal, path, {"p": 212}, *judged)["outcome"] == "X"
+
+
+def test_evidence_retry_cannot_drop_unknown_boxed_target_from_verified_steps():
+    row, ledger, path, turn = _weight_case()
+    text, steps = turn["student_text"], turn["student_claims"]
+    target = dict(_weight_claim(text, r"\boxed{212}", "answer"), claim_type="result",
+                  is_target_result=True, binding_status="unknown")
+    turn["tutor_text"] = "What would you check?"
+    turn["student_claims"] = [*steps, target]
+    result = pipeline.adjudicate(row, ledger.goal, path, {"p": 212})
+    assert result["outcome"] == "Unknown_label" and "unknown_target_binding" in result["conflict_reasons"]
+    broken = dict(claims=turn["student_claims"], rejected_marker=True)
+    turn["student_claims"] = steps
+    assert pipeline.adjudicate(row, ledger.goal, path, {"p": 212})["outcome"] == "C"
+
+    turn.update(decision_status="SEND", candidate=draft(turn["tutor_text"]), review=PASS)
+    _exchange(pipeline.step(row, ledger, 1, turn), [dict(text=text, action_tag="ATTEMPT")],
+              [broken], [dict(claims=steps)])
+    assert turn["evidence_attempts"][-1]["codes"] == ["protected_claim_changed_or_missing"]
+    assert pipeline.adjudicate(row, ledger.goal, path, {"p": 212})["outcome"] == "X"
+
+
+def test_decoupled_heads_and_matched_unseen_attempt(ledger):
+    ids = np.arange(10)
+    held = ids[pipeline.holdout(ids)]
+    x = extract_cheap_features(ledger, "Which units?")
+    # Exactly one A, in a held-out family. PASS includes both an L and an X.
+    rows = [(int(f), int(f), x, y, y != "E") for f in ids
+            for y in ("L", "X", "E", "A" if f == held[0] else "N")]
+    model = pipeline.Models()
+    report = model.train_a(rows)
+    item = draft("Which units?")
+    list(model.score(ledger, [item], 1, .2, V2Controller("single_step_h1")))
+    assert item["p_verify_pass"] == pytest.approx(8/11, abs=.001)
+    assert item["p_observed_adverse"] == pytest.approx(.5)
+    assert item["p_sent_raw"]["E"] == 0 and item["p_sent_raw"]["L"] < item["p1"]["L"]
+    for split in ("oof_forecasts", "holdout_forecasts"):
+        scores = report[split]["sent_outcome_head"]
+        assert scores["within_prefix_shuffle"]["permutations"] > 1
+        assert scores["learned_beats_matched_constant"] == pipeline._beats(
+            scores["raw_head"], scores["matched_prior_constant"])
+        assert "debit_adjusted_head" in scores
+    # Eight training families contribute half L and half N each.
+    expected = -(3*math.log(4.5/10.5) + math.log(.5/10.5))/4
+    assert scores["matched_prior_constant"]["nll"] == pytest.approx(expected)
+    assert scores["legacy_constant"]["nll"] > 8
+    state = model.state()
+    state["vectorizer"].pop("feature_schema_version")
+    with pytest.raises(ValueError, match="feature schema"):
+        pipeline.Models(state)
+    state = model.state()
+    state["verify_pass_head"]["estimator_version"] = "v2.1"
+    with pytest.raises(ValueError, match="estimator version"):
+        pipeline.Models(state)
+
+
+def test_resume_binds_caps_prompts_and_retry_policy(tmp_path, monkeypatch):
+    _smoke_experiment(tmp_path)
+    for key, value in (("TOKEN_CAPS", dict(pipeline.TOKEN_CAPS, student_gate=256)),
+                       ("RETRY_POLICY", dict(pipeline.RETRY_POLICY, max_attempts=3)),
+                       ("SEMANTIC_VERIFY_PROMPT", pipeline.SEMANTIC_VERIFY_PROMPT + " changed")):
+        with monkeypatch.context() as patch:
+            patch.setattr(pipeline, key, value)
+            with pytest.raises(ValueError, match="resume configuration mismatch"):
+                _smoke_experiment(tmp_path, "--resume")
+
+
 def test_stage_a_keeps_all_40_reviewed_drafts_after_three_unknowns(tmp_path, monkeypatch):
     exp = _smoke_experiment(tmp_path)
     mock = backends._mock
@@ -1765,7 +2039,7 @@ def test_stage_a_keeps_all_40_reviewed_drafts_after_three_unknowns(tmp_path, mon
     eligible = [p for p in _json_lines(tmp_path, "stage_a") if p["draft_eligible"]]
     assert len(eligible) == 40 and all(p["verifier_passed"] for p in eligible)
     assert sum(p["outcome"] == "Unknown_label" for p in eligible) == report["sent_censored_count"] == 3
-    assert report["pre_gate_risk_head"] == dict(n=40, families=4, events={"N": 40})
+    assert report["verify_pass_head"] == report["pre_gate_risk_head"] == dict(n=40, families=4, events={"N": 40})
     assert report["sent_n"] == report["sent_outcome_head"]["n"] == 37
 
 
@@ -1839,7 +2113,7 @@ def test_review_token_limits_and_absent_opening(ledger):
     row = dict(problem=ledger.problem, problem_id="p", family_id="f")
     assert next(pipeline.evidence(row, ledger, "Hi", 1))[1][0]["max_tokens"] == 1536
     assert pipeline.verify_request(row, ledger, 1, "Hi")["max_tokens"] == 1536
-    assert {r["max_tokens"] for r in next(pipeline.draft(row, ledger, 1, "acts"))[1]} == {256}
+    assert {r["max_tokens"] for r in next(pipeline.draft(row, ledger, 1, "acts"))[1]} == {512}
     path = dict(opening=dict(student_text="Hi"), turns=[dict(turn=1, tutor_text="Why?")])
     requests = next(pipeline.independent_reviews(row, ledger.goal, path))[1]
     assert [r["max_tokens"] for r in requests] == [1536, 1536]
@@ -1851,7 +2125,7 @@ def test_review_token_limits_and_absent_opening(ledger):
     task = pipeline.choose(row, ledger, 1, .1, [plan], _fixed_models(), V2Controller("single_step_h1"))
     role, batch = next(task)
     role, batch = task.send(gen.generate(role, batch))
-    assert role == "tutor" and batch[0]["task"] == "repair" and batch[0]["max_tokens"] == 256
+    assert role == "tutor" and batch[0]["task"] == "repair" and batch[0]["max_tokens"] == 512
 
 
 def test_heartbeat_when_preflight_temporarily_disables_cache(monkeypatch, capsys):
@@ -1882,6 +2156,21 @@ def test_forensics_count_observed_prefixes_only():
     openings = [dict(family_id=f, per_turn_events=[dict(event=e)]) for f, e in enumerate(
         ("N", "C0_cold_solved", "Q", "X_engineering", "Unknown_label"))]
     assert pipeline.opening_counts(openings*2) == dict(N=1, C0=1, Q=1, X=1, Unknown=1)
+
+    # An invalid review, a real rejection and a truncated rewrite are one X.
+    log, _ = decide([draft("First?", utility=.6), draft("Second?")],
+                    reviews=({"status": "INVALID"}, PLAN), rewrite=draft("Partial", finish_reason="length"))
+    assert log["primary_failure_code"] == "INVALID_REVIEW"
+    assert log["secondary_failure_codes"] == ["VERIFY_REJECTED", "INCOMPLETE"]
+    log.update(offline_event="X_engineering", turn=1)
+    arms = [dict(paths[0], turns=[], event_id=i, family_id="shared", absorbing_turn=0) for i in range(25)]
+    d = pipeline.diagnostics([*arms, dict(outcome="X", absorbing_turn=1, turns=[log])])
+    assert d["outcome_counts"] == {"Unknown": 25, "X": 1}
+    assert d["primary_x_counts"] == {"INVALID_REVIEW": 1}
+    assert d["primary_unknown_counts"] == d["opening_failure_exposures"] == {"bad_binding": 25}
+    assert d["opening_failure_counts"] == {"bad_binding": 1}
+    assert d["repair_by_priority"]["3"]["failure_reasons"] == {"INCOMPLETE": 1}
+    assert d["remaining_budget_by_turn"]["1"]["median"] == .1
 
 
 @pytest.mark.parametrize("split", ["policy_calibration", "policy_test_extension"])
@@ -1957,7 +2246,7 @@ def test_skipped_bank_and_sealed_resume_with_custom_budget(tmp_path, monkeypatch
     data = pipeline.read(tmp_path / "overnight_v2_summary.json")
     assert data["observer_verdict"] == "DISABLED" and data["observer_bank"]["skipped"]
     assert not (tmp_path / "observer_bank.jsonl").exists() and "observer" not in data["model_identities"]
-    assert data["verify_budget"] == 3 and data["feature_schema_version"] == "v2.1"
+    assert data["verify_budget"] == 3 and data["feature_schema_version"] == "v2.2"
     assert data["feature_mode"] == data["train_and_showdown"]["stage_a"]["feature_mode"]
     paths = _json_lines(tmp_path, "pilot")
     assert data["train_and_showdown"]["pilot_diagnostics"] == pipeline.diagnostics(paths)

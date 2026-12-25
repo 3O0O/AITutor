@@ -10,13 +10,12 @@ from typing import TYPE_CHECKING, Mapping
 import numpy as np
 from sklearn.preprocessing import StandardScaler, normalize
 
-from v2_overnight.schemas import HORIZON
+from v2_overnight.schemas import FEATURE_SCHEMA_VERSION, HORIZON
 
 if TYPE_CHECKING:
     from v2_overnight.provenance_ledger import ProvenanceLedger
 
 
-FEATURE_SCHEMA_VERSION = "v2.1"
 NGRAM_DIM = 256
 OBSERVER_KEYS = (
     "u_pre_hinf", "u_post_hinf", "delta_u_hinf",
@@ -210,6 +209,40 @@ def action_shuffle_control(X, groups, seed=20261223):
     return result
 
 
+def within_prefix_shuffles(X, groups, n_permutations=32, seed=20261223):
+    """Yield distinct, nonidentity row permutations within committed prefixes.
+
+    Unlike a mandatory cycle in each prefix, ordinary permutations allow a
+    mix of swaps and unchanged pairs when most groups have only two rows.
+    Singleton prefixes stay fixed. A small bank can exhaust its permutations.
+    """
+    if type(n_permutations) is not int or n_permutations < 1:
+        raise ValueError("Expected a positive number of permutations")
+    matrix = np.asarray(X)
+    blocks = [idx for idx in _indices(groups, len(matrix)) if len(idx) > 1]
+    identity = np.arange(len(matrix))
+    seen = {identity.tobytes()}
+    rng = np.random.default_rng(seed)
+    # Cap the product once we know there are enough distinct assignments.
+    space = 1
+    for block in blocks:
+        for i in range(2, len(block) + 1):
+            space *= i
+            if space > n_permutations:
+                break
+        if space > n_permutations:
+            break
+    target = min(space - 1, n_permutations)
+    while len(seen) <= target:
+        order = identity.copy()
+        for idx in blocks:
+            order[idx] = rng.permutation(idx)
+        key = order.tobytes()
+        if key not in seen:
+            seen.add(key)
+            yield matrix[order]
+
+
 class CheapFeatureVectorizer:
     """Standardize fold-training scalars. Optional signed hashes get row L2 scaling only."""
 
@@ -282,10 +315,9 @@ class CheapFeatureVectorizer:
 
     @classmethod
     def from_dict(cls, state):
-        if state.get("feature_schema_version", FEATURE_SCHEMA_VERSION) != FEATURE_SCHEMA_VERSION:
+        if state.get("feature_schema_version") != FEATURE_SCHEMA_VERSION:
             raise ValueError("Incompatible feature schema")
-        obj = cls(state.get("include_ngrams", bool(state["ngram_dim"])),
-                  state.get("hash_dim", state["ngram_dim"] or NGRAM_DIM))
+        obj = cls(state["include_ngrams"], state["hash_dim"])
         obj.scalar_names_ = list(state["scalar_names"])
         obj.observer_names_ = OBSERVER_KEYS if state["observer"] else ()
         n = len(obj._scaled_names)
