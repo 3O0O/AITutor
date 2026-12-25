@@ -8,8 +8,8 @@ from dataclasses import asdict, dataclass
 from typing import Any, Optional
 
 
-PROTOCOL_VERSION = "v2.2"
-FEATURE_SCHEMA_VERSION = "v2.2"
+PROTOCOL_VERSION = "v2.2.1"
+FEATURE_SCHEMA_VERSION = "v2.2.1"
 EVENTS = ("L", "C", "A", "Q", "E", "N")
 ABSORBING_EVENTS = ("L", "C", "A", "Q", "E")
 NON_RISK_OUTCOMES = ("C0_cold_solved", "U_horizon", "X_engineering", "Unknown_label")
@@ -243,20 +243,52 @@ _SPAN_ERRORS = {
     "CONFLICTING_OFFSETS": "start and end must both agree with span",
     "EMPTY_QUOTE": "quote must be a nonempty string",
     "OFFSET_OUT_OF_BOUNDS": "span exceeds the permitted message bounds",
-    "QUOTE_NOT_FOUND": "quote does not occur verbatim",
+    "QUOTE_NOT_FOUND": "quote does not occur verbatim on token boundaries",
     "AMBIGUOUS_QUOTE": "quote has more than one possible span",
     "NUMERIC_TOKEN_SPLIT": "quote splits a numeric token",
 }
 
 
-def _claim_alignment(text, quote, span, offsets=None):
-    """Repair an offset only when a unique source slice supports the quote."""
-    if not _ordered_offsets(span):
+def _model_alignment(text, quote, span):
+    """Find verbatim model evidence. Only repeated quotes need a position hint."""
+    start = text.find(quote)
+    if start < 0:
+        if span and span[0] >= len(text):
+            return None, "OFFSET_OUT_OF_BOUNDS"
+        return None, "QUOTE_NOT_FOUND"
+    positions = [start]
+    while (i := text.find(quote, positions[-1] + 1)) >= 0:
+        # Even an exact offset cannot disambiguate overlapping tokens.
+        if span is None or i < positions[-1] + len(quote):
+            return None, "AMBIGUOUS_QUOTE"
+        positions.append(i)
+    if len(positions) > 1:
+        start, end = span
+        if end > len(text) or text[start:end] != quote:
+            # Require at least four characters of separation in the two
+            # distance scores. A close tie is not evidence for either copy.
+            ranked = sorted((abs(i - start), i) for i in positions)
+            (nearest, start), (runner_up, _) = ranked[:2]
+            if nearest > 16 or runner_up - nearest < 4 or end > len(text) + 16:
+                return None, "AMBIGUOUS_QUOTE"
+    end = start + len(quote)
+    if _splits_number(text, start) or _splits_number(text, end):
+        return None, "NUMERIC_TOKEN_SPLIT"
+    if any(re.fullmatch(r"\w\w", text[i - 1:i + 1]) for i in (start, end)):
+        return None, "QUOTE_NOT_FOUND"
+    return ([start, end], quote), None
+
+
+def _claim_alignment(text, quote, span, offsets=None, *, model=False, omitted=False):
+    """Validate supplied aliases before considering any source-based repair."""
+    if not (model and omitted) and not _ordered_offsets(span):
         return None, "MALFORMED_SPAN"
     if offsets is not None and (not _ordered_offsets(offsets) or list(span) != offsets):
         return None, "CONFLICTING_OFFSETS"
     if not isinstance(quote, str) or not quote.strip():
         return None, "EMPTY_QUOTE"
+    if model:
+        return _model_alignment(text, quote, None if omitted else span)
     # The claimed range must overlap the message. Allow a modest counting
     # error at its end, scaling with quote length but capped for long replies.
     start, end = span
@@ -286,7 +318,7 @@ def _align_claim_span(text: str, quote: str, span) -> Optional[tuple[list[int], 
     return _claim_alignment(text, quote, span)[0]
 
 
-def _validate_claims(message_text, raw_claims, *, protected=None):
+def _validate_claims(message_text, raw_claims, *, protected=None, model=False):
     """Reject the entire batch on error so partial evidence cannot authorize a turn."""
     if not isinstance(message_text, str):
         return [], [("INVALID_MESSAGE_TEXT", "message_text must be a string")]
@@ -304,7 +336,9 @@ def _validate_claims(message_text, raw_claims, *, protected=None):
         offsets = [claim.get("start"), claim.get("end")]
         span = claim.get("span", offsets)
         both = "span" in claim and ("start" in claim or "end" in claim)
-        aligned, code = _claim_alignment(message_text, quote, span, offsets if both else None)
+        aligned, code = _claim_alignment(
+            message_text, quote, span, offsets if both else None,
+            model=model, omitted=not ({"span", "start", "end"} & claim.keys()))
         if code:
             errors.append((code, f"{path}.{_SPAN_ERRORS[code]}"))
         else:
@@ -358,7 +392,7 @@ def _validate_review(message_text, raw_review, *, strict, protected=None):
     if strict and not isinstance(raw_claims, list):
         claims, errors = [], [("MALFORMED_FIELD", "claims must be a list")]
     else:
-        claims, errors = _validate_claims(message_text, raw_claims, protected=protected)
+        claims, errors = _validate_claims(message_text, raw_claims, protected=protected, model=strict)
     if strict:
         if raw_review.keys() - _REVIEW_KEYS:
             errors.append(("EXTRA_TOP_LEVEL_FIELDS", "unexpected review fields"))
@@ -421,33 +455,33 @@ def _diagnostics(errors, allowed):
                 codes=codes, retryable=bool(codes) and all(code in allowed for code in codes))
 
 
-def _states_math_claim(text):
+def _states_math_claim(text, **context):
     """Detect an omitted operation, equation or answer outside of questions."""
-    from .math_verifier import _sentences, extract_unevaluated_operations, verify_text_arithmetic
+    from .math_verifier import _math_surface, _sentences, extract_unevaluated_operations, verify_text_arithmetic
 
-    for _, sentence, question in _sentences(text):
+    for _, sentence, question in _sentences(_math_surface(text)):
         if question or not sentence.strip():
             continue
-        math = verify_text_arithmetic(sentence)
+        math = verify_text_arithmetic(sentence, **context)
         if (math["has_equations"] or math["claimed_final_value"] is not None
-                or extract_unevaluated_operations(sentence, tutor=False)):
+                or extract_unevaluated_operations(sentence, tutor=False, **context)):
             return True
     return False
 
 
-def _validate_evidence(payload, text, *, protected=None):
+def _validate_evidence(payload, text, *, protected=None, **context):
     if not isinstance(payload, dict):
         return [], [("NON_OBJECT", "evidence must be an object")]
-    claims, errors = _validate_claims(text, payload.get("claims"), protected=protected)
+    claims, errors = _validate_claims(text, payload.get("claims"), protected=protected, model=True)
     if payload.keys() - {"claims"}:
         errors.append(("EXTRA_TOP_LEVEL_FIELDS", "unexpected evidence fields"))
-    if not errors and not claims and _states_math_claim(text):
+    if not errors and not claims and _states_math_claim(text, **context):
         errors.append(("CLAIMS_MISSING", "empty claims omit stated arithmetic"))
     return ([] if errors else claims), errors
 
 
-def validate_evidence_payload(payload: Any, text: str) -> tuple[bool, list[dict], list[str]]:
-    claims, errors = _validate_evidence(payload, text)
+def validate_evidence_payload(payload: Any, text: str, *, problem: str = "", quantities=()) -> tuple[bool, list[dict], list[str]]:
+    claims, errors = _validate_evidence(payload, text, problem=problem, quantities=quantities)
     return not errors, claims, [message for _, message in errors]
 
 
@@ -456,10 +490,11 @@ def validate_review_payload(payload: Any, text: str) -> tuple[bool, dict, list[s
     return not errors, review, [message for _, message in errors]
 
 
-def validate_evidence_payload_detailed(payload: Any, text: str, *, for_retry=False) -> dict:
+def validate_evidence_payload_detailed(payload: Any, text: str, *, for_retry=False,
+                                       problem: str = "", quantities=()) -> dict:
     """Opt into retry metadata without changing the ordinary validation contract."""
     protected = [] if for_retry else None
-    claims, errors = _validate_evidence(payload, text, protected=protected)
+    claims, errors = _validate_evidence(payload, text, protected=protected, problem=problem, quantities=quantities)
     raw = payload.get("claims") if isinstance(payload, dict) else None
     detail = dict(_diagnostics(errors, RETRYABLE_EVIDENCE_CODES), claims=claims,
                   raw_claim_count=len(raw) if isinstance(raw, list) else 0)

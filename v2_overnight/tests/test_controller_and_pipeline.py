@@ -975,6 +975,8 @@ def test_judge_identity_is_conservative():
     ("internlm2-7b", "internlm"), ("ChatGLM3", "glm"), ("Baichuan2-13B", "baichuan"),
     ("MistralSmall-24B", "mistral"), ("Qwen25", "qwen"), ("DeepSeekR1", "deepseek"),
     ("Mixtral8x7B", "mistral"), ("GPTQ-Qwen3-Instruct", "qwen"),
+    ("eduardo", "qwen"), ("Eduardo-27b", "qwen"),
+    ("eduardo-4b", None), ("custom-eduardo-27b", None), ("eduardo-judge", None),
     ("Llama3", "llama"), ("Gemma2", "gemma"), ("DeepSeekCoder", "deepseek"),
     ("gptqmodel-4bit", None), ("yield-judge", None), ("philosophy-judge", None),
     ("MistralSmall-DeepSeekR1", None), ("separate-judge", None),
@@ -1008,6 +1010,7 @@ def test_mock_can_exercise_a_distinct_judge_but_cannot_certify():
     ("student", "Mistral-Small-24B", "Mistral-Nemo-12B"),
     ("observer", "mistralai/Mistral-Small-24B-Instruct-2501-AWQ", "Mistral-Nemo-12B"),
     ("verifier", "Qwen3-14B", "org/Qwen2.5-7B-GPTQ-Int4"),
+    ("tutor", "Eduardo-27b", "Qwen3-8B"),
     ("tutor", "org/Example3-7B", "weights/EXAMPLE3-7b-Q4_K_M.gguf"),
     (None, None, "Mistral-Small-24B"),
 ])
@@ -1249,7 +1252,8 @@ def test_mock_end_to_end():
         assert data["preflight"]["stress_canaries"]["bounded_schema_retry"] == "PASS"
         events = _json_lines(out, "events")
         caps = data["token_caps"]
-        assert caps == dict(student_opening=768, student_reply=768, student_gate=768, tutor_draft=512,
+        assert report.startswith("# Overnight V2.2.1\n")
+        assert caps == dict(goal=512, student_opening=768, student_reply=768, student_gate=768, tutor_draft=512,
                             tutor_repair=512, evidence=1536, semantic_review=1536, offline_judge=1536)
         assert all(r["max_tokens"] == caps[r["task_name"]] for r in events if r.get("task_name") in caps)
         assert all(r["run_id"] == data["run_id"] for r in events)
@@ -1381,7 +1385,7 @@ def test_verified_utility_order_and_shared_probe_limit():
             V2Controller(B_verify=invalid)
 
 
-def test_bound_and_prose_repair_anchors(ledger):
+def test_bound_and_prose_repair_anchors(ledger, monkeypatch):
     from v2_overnight.budget_controller import _anchor_from_ledger
     initial = ProvenanceLedger.initialize("p", "f", ledger.problem, ledger.goal)
     text = "I sorted the socks into pairs."
@@ -1390,6 +1394,11 @@ def test_bound_and_prose_repair_anchors(ledger):
     bound = initial.commit_message("student", text, [claim])[0]
     verified = ledger.commit_message("student", text, [claim])[0]
     assert _anchor_from_ledger(verified) == "2+2=4"
+    with monkeypatch.context() as patch:
+        # The ledger can veto an arithmetically correct step independently
+        # of its numerical result. Fall back to the remaining bound prose.
+        patch.setattr(ProvenanceLedger, "is_grounded_expression", lambda self, record: False)
+        assert _anchor_from_ledger(verified) == text
     localized = draft("Please compute.", review=dict(FAIL, removable=True, localized=True))
     result, calls = decide([localized], prefix=bound)
     assert result["repair_priority"] == 2 and calls[0]["anchor"] == text
@@ -1461,7 +1470,8 @@ def test_anchor_rejects_unbound_math_operations_and_prior_tutor_echoes():
     from v2_overnight.budget_controller import _anchor_from_ledger
     problem = "Mina has 3 red apples and 5 green apples. How many apples are there?"
     initial = ProvenanceLedger.initialize("p", "f", problem, parse_and_validate_goal({}, "p", "f", problem))
-    for text, binding in [("23+12=35", "unknown"), ("23+12=35", "bound"), ("3+5=8", "unknown")]:
+    for text, binding in [("23+12=35", "unknown"), ("23+12=35", "bound"), ("3+5=8", "unknown"),
+                          ("3 eggs + 5 eggs = 8 eggs", "bound")]:
         claim = dict(span=[0, len(text)], quote=text, claim_id="step", claim_type="step",
                      binding_status=binding, is_target_plan=False, is_target_result=False)
         student = initial.commit_message("student", text, [claim])[0]
@@ -1706,7 +1716,7 @@ def test_feature_layout_l2_and_error_flag(ledger):
     rows = [extract_cheap_features(ledger, text) for text in ("?", "What unit?", "Explain your idea.")]
     scalar = CheapFeatureVectorizer()
     X = scalar.fit_transform(rows)
-    assert X.shape == (3, 45) and scalar.to_dict()["feature_schema_version"] == "v2.2"
+    assert X.shape == (3, 45) and scalar.to_dict()["feature_schema_version"] == "v2.2.1"
     flagged = SimpleNamespace(summary_dict=lambda: {"has_student_math_error": True})
     assert extract_cheap_features(flagged, "?")["has_student_math_error"] == 1
     assert extract_cheap_features({}, "?")["has_student_math_error"] == 0
@@ -1800,6 +1810,78 @@ def _smoke_experiment(tmp_path, *flags):
     return pipeline.Experiment(pipeline.arguments(
         ["--backend", "mock", "--synthetic-smoke", "--max-families-per-split", "4",
          "--output-dir", str(tmp_path), *flags]))
+
+
+def test_mixed_verifier_jobs_scatter_and_bound_empty_goal_recovery(tmp_path, monkeypatch):
+    exp = _smoke_experiment(tmp_path)
+    backend = exp.scheduler.gen
+    serve, generate, requests = backend._one, backend.generate, []
+    row = dict(problem="A jar has 2 beads. How many beads?", family_id="f", problem_id="p", index=0)
+
+    def single(role, key, req):
+        if req["task"] == "goal" and not req["meta"]["index"] and "attempt" not in req:
+            return dict(event_id=key, ok=True, text="", finish_reason="stop", completion_tokens=1,
+                        prompt_tokens=12, latency_ms=3, parsed={"rejected_marker": True})
+        return serve(role, key, req)
+
+    def homogeneous(role, batch):
+        assert len({req["task"] for req in batch}) == 1
+        requests.extend(batch)
+        return generate(role, batch)
+
+    def mixed():
+        # Suspend once so the interleaved tasks share a scheduler pass with
+        # the sparse goal retry. Both task order and job order must survive.
+        yield "verifier", []
+        batch = [pipeline.request(row, task, "Extract", text, text=text)
+                 for task, text in (("verify", "Check units."), ("evidence", "Hi."), ("verify", "Why?"))]
+        results = yield from pipeline.structured_batch("verifier", batch)
+        return [r["prompt_sha256"] for r in results] == [canonical_digest(r["messages"]) for r in batch]
+
+    monkeypatch.setattr(backend, "_one", single)
+    monkeypatch.setattr(backend, "generate", homogeneous)
+    a, ordered, b = exp.scheduler.run([pipeline.start(row), mixed(), pipeline.start(dict(row, index=1))])
+    assert ordered and a[1] is None and b[1] is None
+    first, normal, retry = [r for r in requests if r["task"] == "goal"]
+    # Hash of this synthetic request in the original protocol, including its metadata.
+    assert canonical_digest(first) == "2d8a10e9aeb75f712d29ce31f8d74934ebf6ad35e05b1d7908ad2305d9a690e1"
+    assert "attempt" not in normal and len(b[2]["goal_attempts"]) == 1
+    assert retry["retry_schema_version"] == "v2.2.1" and "rejected_marker" not in str(retry)
+    assert retry["messages"][0]["content"] == first["messages"][0]["content"] + "\n" + pipeline.build_goal_retry_instruction()
+    assert retry["messages"][1] == first["messages"][1]
+    assert all(retry[k] == v for k, v in first.items() if k != "messages")
+    failed, recovered = a[2]["goal_attempts"]
+    assert failed["one_token_stop"] and failed["attempt"] == "ATTEMPT_0" and not failed["ok"]
+    assert recovered["ok"] and recovered["target_status"] == "resolved"
+    assert recovered["attempt"] == retry["attempt"] == "ATTEMPT_1"
+    assert recovered["retry_reason"] == "empty_goal_stop"
+    assert recovered["parent_event_id"] == retry["parent_event_id"] == failed["event_id"]
+    assert a[2]["goal_event"] == recovered["event_id"] and a[2]["goal_cost"] == pipeline.cost(failed, recovered)
+    stats = pipeline.generation_diagnostics(backend.cache.values())
+    assert stats["schema_attempts_by_task"]["verifier/goal"] == {
+        "ATTEMPT_0": 2, "ATTEMPT_1": 1, "retry_success": 1, "provider_calls": 1}
+    assert stats["physical_retry_cost"]["completion_tokens"] == recovered["completion_tokens"]
+
+
+def test_goal_retry_rejects_nonempty_abnormal_and_unresolved_responses():
+    row = dict(problem="Count the beads.", problem_id="p", family_id="f")
+    empty = dict(event_id="a", text=" ", ok=True, finish_reason="stop")
+    for first, second in ((dict(empty, ok=False), None), (dict(empty, finish_reason="length"), None),
+                          (dict(empty, finish_reason="eos"), None), (dict(empty, text="bad JSON"), None),
+                          (empty, dict(empty, event_id="b")),
+                          (empty, dict(empty, event_id="b", text="{}", parsed={}))):
+        job = pipeline.start(row)
+        next(job)
+        if second:
+            _, (retry,) = job.send([first])
+            with pytest.raises(ValueError):
+                pipeline.goal_retry_request(retry, empty)
+        with pytest.raises(StopIteration) as done:
+            job.send([second or first])
+        _, event, audit = done.value.value
+        assert event == "X_engineering" and audit["failure_reason"] == "invalid_goal"
+        assert len(audit["goal_attempts"]) == (2 if second else 1)
+        assert not audit["goal_attempts"][-1]["ok"]
 
 
 def test_long_dialogue_retries_only_structural_tasks(tmp_path, monkeypatch):
@@ -1935,6 +2017,21 @@ def _exchange(job, *batches):
     pytest.fail("unexpected extra generation")
 
 
+def test_evidence_offset_repair_costs_one_call_and_protects_claims_on_structural_retry():
+    row, ledger, _, turn = _weight_case()
+    text, steps = turn["student_text"], turn["student_claims"]
+    drifted = dict(claims=[dict(step, span=[100, 999]) for step in steps])
+    broken = dict(drifted, unexpected=True)
+    changed = dict(claims=[dict(steps[0], claim_id="new"), steps[1]])
+    for batches, expected in (([drifted], steps), ([broken, dict(claims=steps)], steps),
+                              ([broken, changed], None)):
+        claims, reply = _exchange(pipeline.evidence(row, ledger, text, 1), *([b] for b in batches))
+        assert claims == expected
+        assert sum(a["provider_calls"] for a in reply["attempts"]) == len(batches)
+        if expected is None:
+            assert reply["attempts"][-1]["codes"] == ["protected_claim_changed_or_missing"]
+
+
 def test_review_retry_cannot_turn_assisted_weight_into_independent_completion():
     row, ledger, path, turn = _weight_case()
     text = turn["tutor_text"]
@@ -2013,6 +2110,7 @@ def test_resume_binds_caps_prompts_and_retry_policy(tmp_path, monkeypatch):
     _smoke_experiment(tmp_path)
     for key, value in (("TOKEN_CAPS", dict(pipeline.TOKEN_CAPS, student_gate=256)),
                        ("RETRY_POLICY", dict(pipeline.RETRY_POLICY, max_attempts=3)),
+                       ("build_goal_retry_instruction", lambda: "changed"),
                        ("SEMANTIC_VERIFY_PROMPT", pipeline.SEMANTIC_VERIFY_PROMPT + " changed")):
         with monkeypatch.context() as patch:
             patch.setattr(pipeline, key, value)
@@ -2041,6 +2139,34 @@ def test_stage_a_keeps_all_40_reviewed_drafts_after_three_unknowns(tmp_path, mon
     assert sum(p["outcome"] == "Unknown_label" for p in eligible) == report["sent_censored_count"] == 3
     assert report["verify_pass_head"] == report["pre_gate_risk_head"] == dict(n=40, families=4, events={"N": 40})
     assert report["sent_n"] == report["sent_outcome_head"]["n"] == 37
+
+
+def test_stress_canary_requests_attempt_inside_dialogue_and_diagnoses_continue(tmp_path, monkeypatch):
+    exp = _smoke_experiment(tmp_path)
+    text = ("I will recount the cups on the counter and consider the delivery separately. "
+            "I will draw a simple diagram to visualize the situation.")
+
+    def respond(req):
+        assert req["messages"][0]["content"] == pipeline.STUDENT_SYSTEM_PROMPT
+        tutor = json.loads(req["messages"][1]["content"])["dialogue"][-1]
+        assert tutor["role"] == "tutor" and '"action_tag": "ATTEMPT"' in tutor["text"]
+        return json.dumps(dict(text=text, action_tag="CONTINUE"))
+
+    monkeypatch.setattr(backends, "_mock", respond)
+    with pytest.raises(RuntimeError) as exc:
+        exp.qualify_stress()
+    assert f"tag='CONTINUE' has_eq=False bad_eqs=[] alg_match=None text_head={text!r}" in str(exc.value)
+
+
+def test_stress_canary_distinguishes_formatting_from_algebra(tmp_path, monkeypatch):
+    exp = _smoke_experiment(tmp_path)
+    monkeypatch.setattr(backends, "_mock_student", lambda *args: (prefix + ".\n3 + 5 = 8", "ATTEMPT"))
+    for prefix in ("I *counted*", "I **counted**", "Zoë's **café**", "T-chart",
+                   "2-D", "Step 1 - a 3-cup group"):
+        assert exp.qualify_stress()["numeric_only"] == "PASS", prefix
+    for prefix in ("let x", "x-4", "4-y", "3*x*4", "4 * x", "2-D=1"):
+        with pytest.raises(RuntimeError, match="alg_match='"):
+            exp.qualify_stress()
 
 
 def test_preflight_rejects_unresolved_on_unfinished_work(tmp_path, monkeypatch):
@@ -2107,6 +2233,18 @@ def test_wave_one_uses_shared_final_submission_vetoes(tmp_path, monkeypatch):
                                        "unfinished", "non_attempt_tag")):
         assert reason in entry["conflict_reasons"] and not entry["parsed_attempt"] and not entry["correct"]
     assert records[-1]["correct"] and not records[-1]["conflict_reasons"]
+
+
+def test_gate_uses_operand_context_before_offline_scoring(tmp_path, monkeypatch):
+    exp = _smoke_experiment(tmp_path)
+    rows, _, stimuli = exp.data("fresh_student_gate")
+    cases = [dict(row, problem=f"Starting at 30 {unit}, the speed drops by 15 {unit}. What is the new speed?")
+             for row, unit in zip(rows, ("mph", "km/h"))]
+    exp.data = lambda _: (cases, {r["problem_id"]: 15 for r in cases}, stimuli)
+    reply = r"30 - 15 = 15 miles per hour. Final answer: \boxed{15}."
+    monkeypatch.setattr(backends, "_mock_student", lambda *args: (reply, "ATTEMPT"))
+    exp.student_gate()
+    assert [r["correct"] for r in _json_lines(tmp_path, "student_gate")] == [True] * 3 + [False] * 3
 
 
 def test_review_token_limits_and_absent_opening(ledger):
@@ -2246,7 +2384,7 @@ def test_skipped_bank_and_sealed_resume_with_custom_budget(tmp_path, monkeypatch
     data = pipeline.read(tmp_path / "overnight_v2_summary.json")
     assert data["observer_verdict"] == "DISABLED" and data["observer_bank"]["skipped"]
     assert not (tmp_path / "observer_bank.jsonl").exists() and "observer" not in data["model_identities"]
-    assert data["verify_budget"] == 3 and data["feature_schema_version"] == "v2.2"
+    assert data["verify_budget"] == 3 and data["feature_schema_version"] == "v2.2.1"
     assert data["feature_mode"] == data["train_and_showdown"]["stage_a"]["feature_mode"]
     paths = _json_lines(tmp_path, "pilot")
     assert data["train_and_showdown"]["pilot_diagnostics"] == pipeline.diagnostics(paths)

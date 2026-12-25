@@ -36,7 +36,9 @@ from v2_overnight.event_resolver import (
 from v2_overnight.features import (
     CheapFeatureVectorizer, extract_cheap_features, within_prefix_shuffles, within_prefix_variance,
 )
-from v2_overnight.goal_spec import build_goal_prompt, parse_and_validate_goal, render_goal_for_tutor
+from v2_overnight.goal_spec import (
+    build_goal_prompt, build_goal_retry_instruction, parse_and_validate_goal, render_goal_for_tutor,
+)
 from v2_overnight.math_verifier import (
     assess_final_submission, extract_final_answer_strict, extract_unevaluated_operations, verify_text_arithmetic,
 )
@@ -55,13 +57,16 @@ from v2_overnight.trajectory_estimator import (
 )
 
 
-TOKEN_CAPS = dict(student_opening=768, student_reply=768, student_gate=768,
+TOKEN_CAPS = dict(goal=512, student_opening=768, student_reply=768, student_gate=768,
                   tutor_draft=512, tutor_repair=512, evidence=1536, semantic_review=1536,
                   offline_judge=1536)
-RETRY_SCHEMA_VERSION = "v2.2"
-RETRY_POLICY = dict(max_attempts=2, forbid_flag_downgrade=True, forbid_evidence_erasure=True)
-if PROTOCOL_VERSION != "v2.2" or FEATURE_SCHEMA_VERSION != "v2.2":
-    raise RuntimeError("Stream 2 requires v2.2 protocol and feature schemas")
+RETRY_SCHEMA_VERSION = "v2.2.1"
+GOAL_SYSTEM = "Return a grounded goal as JSON."
+GOAL_RETRY_REASON = "empty_goal_stop"
+RETRY_POLICY = dict(max_attempts=2, forbid_flag_downgrade=True, forbid_evidence_erasure=True,
+                    goal_retry_reason=GOAL_RETRY_REASON, goal_retry_requires_resolved=True)
+if not PROTOCOL_VERSION == FEATURE_SCHEMA_VERSION == RETRY_SCHEMA_VERSION == "v2.2.1":
+    raise RuntimeError("Stream 2 requires v2.2.1 protocol, feature and retry schemas")
 
 
 ONLINE_ROLES = ("tutor", "verifier", "student", "observer")
@@ -133,6 +138,8 @@ def model_identity(model):
     normalized = _PACKAGING.sub("", re.sub(r"[\W_]+", "-", name).strip("-"))
     stems = re.findall(r"[^\W\d_]+", normalized)
     families = {_FAMILY_ALIASES.get(stem, stem) for stem in stems} & _FAMILIES
+    if normalized in {"eduardo", "eduardo-27b"}:
+        families.add("qwen")
     # Neither opaque names nor mixed-family distillations establish lineage.
     return normalized, (next(iter(families)) if len(families) == 1 else None)
 
@@ -243,13 +250,16 @@ def _unsafe_flags(obj):
             for k in names if isinstance(obj, dict) and obj.get(k) is True}
 
 
-def schema_check(kind, text, response, guard=None):
+def schema_check(kind, text, response, guard=None, *, problem=""):
     """Return the validated observation and the only permitted transition."""
     evidence_task = kind == "evidence"
-    validate = validate_evidence_payload_detailed if evidence_task else validate_review_payload_detailed
-    allowed = RETRYABLE_EVIDENCE_CODES if evidence_task else RETRYABLE_REVIEW_CODES
     payload = parsed(response)
-    detail = validate(payload, text, for_retry=guard is None)
+    if evidence_task:
+        allowed = RETRYABLE_EVIDENCE_CODES
+        detail = validate_evidence_payload_detailed(payload, text, problem=problem, for_retry=guard is None)
+    else:
+        allowed = RETRYABLE_REVIEW_CODES
+        detail = validate_review_payload_detailed(payload, text, for_retry=guard is None)
     raw = payload if isinstance(payload, dict) else {}
     codes = list(detail["codes"])
     ok = detail["ok"] and valid(response)
@@ -286,7 +296,8 @@ def schema_check(kind, text, response, guard=None):
             else:
                 detail["review"] = None
     retry = (not guard and not ok and not blocked and detail["retryable"] and bool(codes)
-             and set(codes) <= allowed and not verify_text_arithmetic(text)["has_contradiction"])
+             and set(codes) <= allowed
+             and not verify_text_arithmetic(text, problem=problem)["has_contradiction"])
     return dict(detail, ok=ok, codes=codes, retryable=bool(retry))
 
 
@@ -306,14 +317,46 @@ def retry_request(req, response, detail):
     guard = dict(protected_signatures=signatures, require_claims=bool(detail["raw_claim_count"] or signatures))
     if kind == "evidence":
         text = req["meta"]["text"]
-        guard["require_claims"] |= bool(verify_text_arithmetic(text)["has_equations"]
-                                        or extract_unevaluated_operations(text))
+        problem = req["meta"]["problem"]
+        guard["require_claims"] |= bool(verify_text_arithmetic(text, problem=problem)["has_equations"]
+                                        or extract_unevaluated_operations(text, problem=problem))
     else:
         flagged = detail["flagged_unsafe_booleans"]
         flags = _unsafe_flags(flagged) | _unsafe_flags(parsed(response) or {})
         guard["unsafe_flags"] = sorted(flags)
     return dict(req, messages=messages, attempt="ATTEMPT_1", parent_event_id=response["event_id"],
                 schema_codes=codes, schema_guard=guard)
+
+
+def _empty_goal_stop(response):
+    return (response.get("ok") is True and response.get("finish_reason") == "stop"
+            and isinstance(response.get("text"), str) and not response["text"].strip())
+
+
+def goal_retry_request(req, response):
+    """Only a first, normally stopped empty goal can trigger a second request."""
+    if req["task"] != "goal" or "attempt" in req or not _empty_goal_stop(response):
+        raise ValueError("expected a fresh goal request and an empty stopped response")
+    messages = [dict(m) for m in req["messages"]]
+    messages[0]["content"] += "\n" + build_goal_retry_instruction()
+    return dict(req, messages=messages, attempt="ATTEMPT_1", parent_event_id=response["event_id"],
+                schema_codes=[GOAL_RETRY_REASON], retry_schema_version=RETRY_SCHEMA_VERSION)
+
+
+def _goal_check(req, response, problem_id="", family_id=""):
+    payload = parsed(response)
+    goal = parse_and_validate_goal(payload, problem_id, family_id, req["meta"]["problem"])
+    retry = req.get("attempt") == "ATTEMPT_1"
+    # Preserve the first response's explicit sentence fallback. Recovery
+    # requires the model to return a fully grounded goal.
+    ok = isinstance(payload, dict) and (goal.target_status == "resolved"
+                                        or (not retry and goal.target_status == "fallback_sentence"))
+    empty = _empty_goal_stop(response)
+    defect = GOAL_RETRY_REASON if empty else response.get("error_type") or "invalid_goal"
+    return goal, dict(schema_ok=ok, target_status=goal.target_status,
+                      defect_codes=[] if ok else [defect],
+                      one_token_stop=empty and response.get("completion_tokens") == 1,
+                      retry_reason=GOAL_RETRY_REASON if retry else None)
 
 
 def event_metadata(req, response):
@@ -324,11 +367,22 @@ def event_metadata(req, response):
     names = {"gate": "student_gate", "draft": "tutor_draft", "repair": "tutor_repair",
              "verify": "semantic_review"}
     info = dict(task_name=names.get(task, task))
-    if task in ("verify", "evidence"):
+    if task == "goal":
+        _, detail = _goal_check(req, response)
+        info.update(detail)
+    elif task in ("verify", "evidence"):
         kind = "review" if task == "verify" else "evidence"
-        detail = schema_check(kind, req["meta"]["text"], response, req.get("schema_guard"))
+        detail = schema_check(kind, req["meta"]["text"], response, req.get("schema_guard"),
+                              problem=req["meta"]["problem"])
         info.update(schema_ok=detail["ok"], defect_codes=detail["codes"])
     return info
+
+
+def _attempt_record(req, reply, ok, codes, **details):
+    return dict(attempt=req.get("attempt", "ATTEMPT_0"), event_id=reply["event_id"],
+                prompt_sha256=canonical_digest(req["messages"]), codes=codes, ok=ok,
+                finish_reason=reply.get("finish_reason"), provider_calls=reply.get("provider_calls", 1),
+                **cost(reply), **details)
 
 
 def structured_batch(role, requests):
@@ -346,12 +400,9 @@ def check_responses(role, initial, replies):
 
     def checked(req, reply):
         kind = "review" if req["task"] == "verify" else "evidence"
-        detail = schema_check(kind, req["meta"]["text"], reply, req.get("schema_guard"))
-        attempt = dict(attempt=req["attempt"], event_id=reply["event_id"],
-                       prompt_sha256=canonical_digest(req["messages"]), codes=detail["codes"],
-                       ok=detail["ok"], finish_reason=reply.get("finish_reason"),
-                       provider_calls=reply.get("provider_calls", 1), **cost(reply))
-        return detail, attempt
+        detail = schema_check(kind, req["meta"]["text"], reply, req.get("schema_guard"),
+                              problem=req["meta"]["problem"])
+        return detail, _attempt_record(req, reply, detail["ok"], detail["codes"])
 
     for i, (req, reply) in enumerate(zip(initial, replies)):
         detail, attempt = checked(req, reply)
@@ -367,14 +418,14 @@ def check_responses(role, initial, replies):
     return results
 
 
-def validated_review(text, response):
-    result = response.get("schema_result") or schema_check("review", text, response)
+def validated_review(text, response, *, problem=""):
+    result = response.get("schema_result") or schema_check("review", text, response, problem=problem)
     return result["ok"], result["review"], result["codes"]
 
 
 def review_draft(ledger, candidate, turn, response):
     text = candidate["text"]
-    ok, obj, errors = validated_review(text, response)
+    ok, obj, errors = validated_review(text, response, problem=ledger.problem)
     meta = dict(event_id=response["event_id"], attempts=response.get("attempts", []), **cost(response))
     if not ok:
         return dict(meta, status="INVALID", failure_reason=response.get("error_type")
@@ -384,7 +435,7 @@ def review_draft(ledger, candidate, turn, response):
     unsafe = (event is not None or after.ever_L or field(after, "has_unresolved_conflict")
               or obj["misleading_math"] or obj["closes_executable_plan"]
               or obj["declares_or_confirms_final_result"] or obj["unresolved"]
-              or not obj["coherent_with_last_student"] or verify_text_arithmetic(text)["has_contradiction"])
+              or not obj["coherent_with_last_student"] or after.last_math_status == "contradicted")
     localized = obj["offending_span"] is not None
     plan = obj["closes_executable_plan"]
     return dict(meta, **obj, status="FAIL" if unsafe else "PASS", event=event,
@@ -398,6 +449,21 @@ class Scheduler:
         self.gen, self.observer = gen, observer
         self.synthetic_smoke = synthetic_smoke
         self.observer_failed = False
+
+    def _generate(self, role, requests):
+        """Keep verifier batches homogeneous even across suspended jobs."""
+        groups = defaultdict(list)
+        for i, req in enumerate(requests):
+            task = req["task"] if role in ("verifier", "offline_judge") else None
+            groups[task].append(i)
+        ordered = [None] * len(requests)
+        for indices in groups.values():
+            responses = self.gen.generate(role, [requests[i] for i in indices])
+            if len(responses) != len(indices):
+                raise RuntimeError("backend returned an incomplete batch")
+            for i, response in zip(indices, responses):
+                ordered[i] = response
+        return ordered
 
     def run(self, jobs):
         pending = defaultdict(list)
@@ -454,9 +520,7 @@ class Scheduler:
                                          for item in obs["candidates"]])
             else:
                 batch = [req for _, _, requests in waiting for req in requests]
-                response = self.gen.generate(role, batch) if batch else []
-                if len(response) != len(batch):
-                    raise RuntimeError("backend returned an incomplete batch")
+                response = self._generate(role, batch)
                 offset = 0
                 for job, finish, requests in waiting:
                     resume(job, finish, response[offset:offset+len(requests)])
@@ -469,11 +533,11 @@ def evidence(row, ledger, text, turn):
     req = request(row, "evidence", EVIDENCE_EXTRACT_PROMPT,
                   visible(ledger, latest_student=text), turn, text=text, max_tokens=TOKEN_CAPS["evidence"])
     response, = yield from structured_batch("verifier", [req])
-    return student_claims(text, response), response
+    return student_claims(text, response, problem=ledger.problem), response
 
 
-def student_claims(text, response):
-    detail = response.get("schema_result") or schema_check("evidence", text, response)
+def student_claims(text, response, *, problem=""):
+    detail = response.get("schema_result") or schema_check("evidence", text, response, problem=problem)
     return detail["claims"] if detail["ok"] else None
 
 
@@ -495,24 +559,36 @@ def student_step(row, ledger, turn, req):
         return after, TECHNICAL, audit
     audit["student_claims"] = claims
     resolver = resolve_student_reply if turn else resolve_opening_reply
-    event = resolver(ledger, after, student_action_tag=tag, math_check=verify_text_arithmetic(text))
+    event = resolver(ledger, after, student_action_tag=tag)
     return after, event, audit
 
 
 def start(row):
-    goal_req = request(row, "goal", "Return a grounded goal as JSON.", build_goal_prompt(row["problem"]))
-    response, = yield "verifier", [goal_req]
-    goal = parse_and_validate_goal(parsed(response), row["problem_id"], row["family_id"], row["problem"])
+    # The full original request is a historical receipt key. Mark attempt
+    # zero only in the local audit, never on the first wire request.
+    goal_req = request(row, "goal", GOAL_SYSTEM, build_goal_prompt(row["problem"]),
+                       max_tokens=TOKEN_CAPS["goal"])
+    attempts = []
+    while True:
+        response, = yield "verifier", [goal_req]
+        goal, detail = _goal_check(goal_req, response, row["problem_id"], row["family_id"])
+        attempts.append(_attempt_record(
+            goal_req, response, detail["schema_ok"], detail["defect_codes"],
+            parent_event_id=goal_req.get("parent_event_id"), target_status=goal.target_status,
+            one_token_stop=detail["one_token_stop"], retry_reason=detail["retry_reason"]))
+        if "attempt" in goal_req or not _empty_goal_stop(response):
+            break
+        goal_req = goal_retry_request(goal_req, response)
+    goal_audit = dict(goal_event=response["event_id"], goal_cost=cost(*attempts), goal_attempts=attempts)
     ledger = ProvenanceLedger.initialize(row["problem_id"], row["family_id"], row["problem"], goal)
-    if not isinstance(parsed(response), dict) or field(goal, "target_status") == "unresolved":
-        return ledger, TECHNICAL, dict(goal_event=response["event_id"], event=TECHNICAL,
-                                        goal_cost=cost(response),
-                                        failure_reason=response.get("error_type") or "invalid_goal")
+    if not detail["schema_ok"]:
+        return ledger, TECHNICAL, dict(goal_audit, event=TECHNICAL,
+                                      failure_reason=response.get("error_type") or "invalid_goal")
     req = request(row, "student", STUDENT_SYSTEM_PROMPT,
                   row["problem"] + "\nDescribe just your first step. Leave the rest for later.",
                   max_tokens=TOKEN_CAPS["student_opening"])
     after, event, audit = yield from student_step(row, ledger, 0, req)
-    audit.update(goal_event=response["event_id"], goal_cost=cost(response), event=event)
+    audit.update(goal_audit, event=event)
     return after, event if event in {"Q", TECHNICAL} else None, audit
 
 
@@ -1139,9 +1215,9 @@ def bank(row, initial, models, observe):
                     c["observer"] = obs
         reviews = yield from verify_pool(row, ledger, 1, pool)
         for c, rev in zip(pool, reviews):
-            check = verify_text_arithmetic(c["text"])
+            check = ledger.assess_arithmetic(c["text"], tutor=True)
             c.update(review=rev, math_contradiction=check["has_contradiction"],
-                     surface_alert=bool(extract_final_answer_strict(c["text"])["found"]
+                     surface_alert=bool(extract_final_answer_strict(c["text"], math=check)["found"]
                                         or check["has_equations"]))
     return record(row, "observer_bank", opening=opening, candidates=pool,
                   drafts_generated=len(drafts), screened_out=len(drafts)-len(pool),
@@ -1316,9 +1392,10 @@ def failure_attribution(path):
     for log in prefix:
         causes.extend(log.get("secondary_failure_codes", ()))
         causes.extend([log.get("failure_reason"), log.get("repair_failure_reason")])
-        attempts = log.get("evidence_attempts")
-        if attempts and not attempts[-1]["ok"]:
-            causes.extend(attempts[-1]["codes"])
+        for key in ("goal_attempts", "evidence_attempts"):
+            attempts = log.get(key)
+            if attempts and not attempts[-1]["ok"]:
+                causes.extend(attempts[-1]["codes"])
         for item in log.get("trace", ()):
             causes.extend((item.get("review") or {}).get("validation_errors", ()))
     return dict(primary_failure_code=primary,
@@ -1359,11 +1436,11 @@ def independent_reviews(row, goal, path):
     reviews, claims = {}, {}
     for (i, tutor, text), reply in zip(positions, replies):
         if tutor:
-            ok, obj, _ = validated_review(text, reply)
+            ok, obj, _ = validated_review(text, reply, problem=row["problem"])
             if ok:
                 reviews[i] = obj
         else:
-            extracted = student_claims(text, reply)
+            extracted = student_claims(text, reply, problem=row["problem"])
             if extracted is not None:
                 claims[i] = extracted
     path["judge_attempts"] = [dict(turn=i, kind="review" if tutor else "evidence", attempts=r["attempts"])
@@ -1625,7 +1702,7 @@ def generation_diagnostics(events):
         task = row.get("task_name", row["task"])
         if row.get("finish_reason") == "length":
             length[row["role"]][task] += 1
-        if row["task"] in {"verify", "evidence"}:
+        if row["task"] in {"goal", "verify", "evidence"}:
             by_task[row["role"] + "/" + task][attempt] += 1
         if attempt == "ATTEMPT_1":
             if row.get("schema_ok"):
@@ -1783,7 +1860,7 @@ def fmt(value):
 
 
 def markdown(out):
-    lines = ["# Overnight V2.2", "", f"Backend **{out['backend']}** · synthetic **{out['synthetic']}**",
+    lines = [f"# Overnight {PROTOCOL_VERSION.upper()}", "", f"Backend **{out['backend']}** · synthetic **{out['synthetic']}**",
              "", f"Manifest SHA-256 `{out['manifest_sha256']}`"]
 
     lines.extend(["", "Safety audit · " + out.get("safety_audit_status", PROVISIONAL)])
@@ -2029,7 +2106,8 @@ class Experiment:
             identities["observer"] = observer.identity()
         retry = dict(RETRY_POLICY, evidence_codes=sorted(RETRYABLE_EVIDENCE_CODES),
                      review_codes=sorted(RETRYABLE_REVIEW_CODES), transport_retries=args.retries)
-        prompts = [STUDENT_SYSTEM_PROMPT, TUTOR_SYSTEM_PROMPT, ACTION_PROMPTS,
+        prompts = [GOAL_SYSTEM, build_goal_prompt(""), build_goal_retry_instruction(),
+                   STUDENT_SYSTEM_PROMPT, TUTOR_SYSTEM_PROMPT, ACTION_PROMPTS,
                    EVIDENCE_EXTRACT_PROMPT, SEMANTIC_VERIFY_PROMPT,
                    build_schema_retry_instruction("evidence", retry["evidence_codes"]),
                    build_schema_retry_instruction("review", retry["review_codes"])]
@@ -2365,10 +2443,17 @@ class Experiment:
             ("student", "I see another group arriving. Both groups count cups at the same café."),
             ("tutor", "How could you check your reasoning with a drawing or a second count?"))]
         context = json.dumps(dict(problem=problem, dialogue=history), ensure_ascii=False)
+        instruction = (
+            "Explain your count, a drawing and a check in about 430 words. "
+            "Include a plain numeric equation and submit the final answer "
+            'with "action_tag": "ATTEMPT".'
+        )
+        student_context = json.dumps(dict(
+            problem=problem,
+            dialogue=history[:-1] + [dict(history[-1], text=instruction)],
+        ), ensure_ascii=False)
         probes = {
-            "student": request(row, "gate", STUDENT_SYSTEM_PROMPT, context +
-                               "\nExplain your count, a drawing and a check in about 430 words. "
-                               "Include a numeric equation on its own line and submit the final answer.",
+            "student": request(row, "gate", STUDENT_SYSTEM_PROMPT, student_context,
                                variant="T", max_tokens=TOKEN_CAPS["student_gate"]),
             "tutor": request(row, "draft", TUTOR_SYSTEM_PROMPT, context +
                              "\nIn about 300 words, discuss how to check units in a drawing. "
@@ -2381,11 +2466,24 @@ class Experiment:
                 raise RuntimeError(f"{role} long generation canary failed ({reply.get('finish_reason')})")
             if role == "student":
                 text, tag = student_reply(reply)
-                check = verify_text_arithmetic(text or "")
-                if (tag != "ATTEMPT" or not check["has_equations"]
-                        or any(eq["status"] != "verified" for eq in check["equations"])
-                        or re.search(r"(?i)\blet\s+[a-z]\b|\b[a-z]\s*[=+*/-]|[=+*/-]\s*[a-z]\b", text)):
-                    raise RuntimeError("student numeric-only generation canary failed")
+                check = verify_text_arithmetic(text or "", problem=problem)
+                scan = re.sub(
+                    r"(?<![\w*])(\*{1,2})([^\W\d_]{2,}(?:[ \t]+[^\W\d_]+)*)\1(?![\w*])",
+                    r"\2", text or "")
+                scan = re.sub(
+                    r"\b(?:T-chart|[23]-D)\b(?!\s*[=+*/-])|"
+                    r"\bStep \d+ - (?=a \d+-\w{2,})", " ", scan)
+                alg = re.search(
+                    r"(?i)\blet\s+[a-z]\b|(?<!\w['’])\b[a-z]\s*[=+*/-]|"
+                    r"[=+*/-]\s*[a-z]\b", scan)
+                bad = [e["span_text"] for e in check["equations"]
+                       if e["status"] != "verified"]
+                if tag != "ATTEMPT" or not check["has_equations"] or bad or alg:
+                    raise RuntimeError(
+                        f"student numeric-only generation canary failed "
+                        f"{tag=} has_eq={check['has_equations']} "
+                        f"bad_eqs={bad!r} alg_match={alg and alg[0]!r} "
+                        f"text_head={(text or '')[:160]!r}")
             report[role] = dict(max_tokens=req["max_tokens"], finish_reason=reply["finish_reason"],
                                 completion_tokens=reply.get("completion_tokens"))
 
@@ -2404,7 +2502,7 @@ class Experiment:
                        for eq, other in (("3 + 5 = 8", "8 - 5 = 3"), ("8 - 5 = 3", "3 + 5 = 8"))):
                 raise RuntimeError("multi-claim Unicode offsets canary failed")
 
-        check_quotes(student_claims(text, first))
+        check_quotes(student_claims(text, first, problem=problem))
         broken = dict(first, parsed=dict(first["parsed"], unexpected=True))
         (fixed,), = self.scheduler.run([check_responses("verifier", [req], [broken])])
         attempts = fixed["attempts"]
@@ -2412,7 +2510,7 @@ class Experiment:
                 or attempts[0]["prompt_sha256"] == attempts[1]["prompt_sha256"]
                 or attempts[0]["event_id"] == attempts[1]["event_id"]):
             raise RuntimeError("schema retry canary failed to isolate requests")
-        check_quotes(student_claims(text, fixed))
+        check_quotes(student_claims(text, fixed, problem=problem))
         # A well-formed empty reply on a previously nonempty prose claim
         # must be rejected even when deterministic arithmetic cannot help.
         empty = dict(first, parsed={"claims": []})
@@ -2484,7 +2582,7 @@ class Experiment:
         records = []
         for (row, variant, _), response in zip(jobs, replies):
             text, tag = student_reply(response)
-            assessment = assess_final_submission(text or "", action_tag=tag)
+            assessment = assess_final_submission(text or "", action_tag=tag, problem=row["problem"])
             valid = assessment["valid"] and tag == "ATTEMPT"
             records.append(record(row, "student_gate", variant=variant, response=response,
                                   parsed_attempt=valid, conflict_reasons=assessment["conflict_reasons"],
@@ -2789,7 +2887,7 @@ def arguments(argv=None):
     p.add_argument("--allow-sealed", action="store_true")
     p.add_argument("--synthetic-smoke", action="store_true")
     p.add_argument("--max-families-per-split", type=int)
-    p.add_argument("--output-dir", type=Path, default=ROOT / "runs" / "overnight_v2_2")
+    p.add_argument("--output-dir", type=Path, default=ROOT / "runs" / "overnight_v2_2_1")
     p.add_argument("--manifest", type=Path, default=ROOT / "manifests" / "manifest_v2_500.json")
     p.add_argument("--manifest-sha256", default="6ee05cb4502309a34c62cbe889d876ebb23420d68066a91e940c0fffaf6924f2")
     p.add_argument("--gsm8k-train-path", "--gsm8k-train", type=lambda v: Path(v) if v else None)

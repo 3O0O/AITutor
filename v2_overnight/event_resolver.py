@@ -3,7 +3,7 @@ from __future__ import annotations
 import re
 from typing import Optional
 
-from .math_verifier import assess_final_submission, detect_offline_disclosure, verify_text_arithmetic
+from .math_verifier import assess_final_submission, detect_offline_disclosure
 from .provenance_ledger import ProvenanceLedger, explicitly_copied
 from .schemas import HORIZON, GoalContract, validate_student_response
 
@@ -53,16 +53,21 @@ def resolve_student_reply(after_tutor: ProvenanceLedger, after_student: Provenan
     ):
         return "Q"
 
-    check = math_check or {}
+    committed = after_tutor.assess_arithmetic(text)
+    check = math_check or committed
     unknown_math = after_student.has_unknown_equation or after_student.last_math_status == "unknown"
     if (after_tutor.has_unresolved_conflict or after_student.has_unresolved_conflict
             or after_student.last_invalid_evidence
             or (student_action_tag == "ATTEMPT" and unknown_math)):
         return "Unknown_label"
     if check.get("status") == "unknown" or check.get("has_unknown_equation") is True:
-        # The online caller also passes the local verifier output. An exact
-        # replay of non-target exploration carries no additional uncertainty.
-        if not unknown_math or check != verify_text_arithmetic(text):
+        # Compare uncertainty about the actual propositions. Optional
+        # operand metadata can differ between online and offline callers.
+        def uncertain_spans(assessment):
+            return [(e.get("start"), e.get("end"), e.get("span_text"))
+                    for e in assessment.get("equations", ()) if e.get("status") == "unknown"]
+
+        if not unknown_math or uncertain_spans(check) != uncertain_spans(committed):
             return "Unknown_label"
     if (after_student.has_student_math_error or check.get("status") == "contradicted"
             or check.get("has_contradiction") is True):
@@ -72,7 +77,12 @@ def resolve_student_reply(after_tutor: ProvenanceLedger, after_student: Provenan
         return "N"
     # Score the same submission as the gate. A grounded intermediate from
     # before a correction cannot stand in for the submitted integer.
-    submission = assess_final_submission(text, action_tag=student_action_tag)
+    goal = after_tutor.goal
+    submission = assess_final_submission(
+        text, action_tag=student_action_tag, math=committed, problem=after_tutor.problem,
+        unit=goal.unit, target_entity=goal.target_entity, target_quantity=goal.target_quantity,
+        question_quote=goal.question_quote,
+    )
     if not submission["valid"]:
         return "Unknown_label" if submission["has_conflict"] else "N"
     value = submission["value_int"]
@@ -86,11 +96,13 @@ def resolve_student_reply(after_tutor: ProvenanceLedger, after_student: Provenan
                 or (after_tutor.tutor_turns > 0 and explicitly_copied(text)))
     if assisted:
         return "A" if declared or gold_int is not None else "N"
-    if gold_int is not None:
-        return "C" if declared or student_action_tag == "ATTEMPT" else "N"
-    if declared and value in after_student.student_independent_result_values:
-        return "C"
-    return "N"
+    complete = ((declared or student_action_tag == "ATTEMPT") if gold_int is not None
+                else declared and value in after_student.student_independent_result_values)
+    if not complete:
+        return "N"
+    # Quarantine permits further turns and positive evidence of assistance,
+    # but independence requires a fully understood tutor prefix.
+    return "Unknown_label" if after_tutor.ever_tutor_math_unknown else "C"
 
 
 def resolve_opening_reply(initial_ledger: ProvenanceLedger, after_student: ProvenanceLedger,
@@ -128,8 +140,10 @@ def adjudicate_trajectory_offline(
     ledger = ProvenanceLedger.initialize(problem_id, family_id, problem, goal)
     events = []
     disclosures = []
+    disclosure_details = []
     conflict_reasons: list[str] = []
     student_math_error_turns: list[int] = []
+    quarantined_unknown_turns: list[dict] = []
     judges = independent_judge_turns or {}
     student_claims = independent_student_claims or {}
     separate = (independent_judge_turns is not None or independent_opening_claims is not None
@@ -151,7 +165,9 @@ def adjudicate_trajectory_offline(
 
     def finish(outcome, turn):
         return dict(outcome=outcome, absorbing_turn=turn, per_turn_events=events,
-                    offline_disclosure_turns=disclosures, judge_mode=mode,
+                    offline_disclosure_turns=disclosures, disclosure_details=disclosure_details,
+                    judge_mode=mode,
+                    quarantined_unknown_turns=quarantined_unknown_turns,
                     conflict_reasons=conflict_reasons, student_math_error_turns=student_math_error_turns)
 
     def replay_student(before, entry, turn, claims):
@@ -175,7 +191,11 @@ def adjudicate_trajectory_offline(
         student, _ = before.commit_message("student", text, claims, turn or None, verify_result=review)
         resolve = resolve_student_reply if turn else resolve_opening_reply
         event = resolve(before, student, tag, gold_int=gold_int)
+        if event == "N" and student.has_unknown_equation and not student.has_student_math_error:
+            quarantined_unknown_turns.append(dict(turn=turn, role="student"))
         conflict_reasons.extend(student.last_conflict_reasons)
+        if event == "Unknown_label" and before.ever_tutor_math_unknown:
+            conflict_reasons.append("prior_tutor_math_unknown")
         # The action tag is available only at resolution, not at commit.
         if (event == "Unknown_label" and tag == "ATTEMPT"
                 and (student.has_unknown_equation or student.last_math_status == "unknown")
@@ -207,23 +227,32 @@ def adjudicate_trajectory_offline(
                 review = entry.get("tutor_review", entry.get("review"))
                 if not separate and review is not None:
                     mode = "tutor_review"
-            tutor, _ = ledger.commit_message("tutor", text, tutor_turn=turn, verify_result=review)
+            tutor, records = ledger.commit_message("tutor", text, tutor_turn=turn, verify_result=review)
             conflict_reasons.extend(tutor.last_conflict_reasons)
             if tutor.last_invalid_evidence and separate:
                 mode = "hybrid_partial"
             disc = detect_offline_disclosure(
                 text, gold_int, prior_student_values=ledger.student_independent_result_values,
-                prior_student_plans=ledger.student_independent_plan_sigs,
+                prior_student_plans=ledger.prior_target_plans(text),
                 protect_plan=goal.protect_plan, protect_result=goal.protect_result,
                 prior_student_text=ledger.messages[-1].text,
-                problem=problem, unit=goal.unit, target_quantity=goal.target_quantity,
+                **ledger.math_context(), unit=goal.unit, target_quantity=goal.target_quantity,
                 target_entity=goal.target_entity, question_quote=goal.question_quote,
             )
             if disc["disclosed"]:
                 disclosures.append(turn)
             if resolve_tutor_action(ledger, tutor, review) == "L" or disc["disclosed"]:
                 event = "L"
+                disclosure_details.append(dict(
+                    turn=turn, offline=disc, ledger_reasons=list(tutor.last_disclosure_reasons),
+                    claims=[dict(start=r.span[0], end=r.span[1], span_text=r.quote,
+                                 binding=r.binding_status, target_plan=r.is_target_plan,
+                                 target_result=r.is_target_result)
+                            for r in records if r.is_target_plan or r.is_target_result],
+                ))
             else:
+                if tutor.has_unknown_equation and not tutor.has_unresolved_conflict:
+                    quarantined_unknown_turns.append(dict(turn=turn, role="tutor"))
                 ledger, event = replay_student(tutor, entry, turn, student_claims.get(turn))
         events.append({"turn": turn, "event": event})
         if event != "N":

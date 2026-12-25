@@ -23,7 +23,7 @@ from v2_overnight.goal_spec import build_goal_prompt, parse_and_validate_goal, r
 from v2_overnight.math_verifier import (
     assess_final_submission, canonical_expr_signature, check_explicit_answer_surface, detect_offline_disclosure,
     explicit_result_values, extract_final_answer_strict, extract_unevaluated_operations,
-    final_declaration_values, has_final_conflict, is_valid_scalar_integer, verify_calculation,
+    final_declaration_values, grounded_numbers, has_final_conflict, is_valid_scalar_integer, verify_calculation,
     verify_text_arithmetic,
 )
 from v2_overnight.provenance_ledger import ProvenanceLedger
@@ -64,7 +64,7 @@ def ledger():
 
 
 def test_v22_retry_uses_only_trusted_codes_and_shared_numeric_prompt():
-    assert schemas.PROTOCOL_VERSION == schemas.FEATURE_SCHEMA_VERSION == "v2.2"
+    assert schemas.PROTOCOL_VERSION == schemas.FEATURE_SCHEMA_VERSION == "v2.2.1"
     prompt = " ".join(schemas.STUDENT_SYSTEM_PROMPT.split())
     assert "without algebra variables" in prompt and "Do not use word-name formulas" in prompt
     assert "only numbers and arithmetic operators" in prompt and not re.search(r"\d", prompt)
@@ -90,8 +90,7 @@ def test_v22_escaped_student_and_evidence_roundtrip_preserves_source_offsets():
     student = dict(text=text, action_tag="ATTEMPT")
     claims = [_claim(q, key=f"step{i}", span=[text.index(q), text.index(q) + len(q)])
               for i, q in enumerate(parts)]
-    raw = dict(claims=[dict(c, span=[0, 1], quote=c["quote"].replace("“", '"').replace("”", '"'))
-                       for c in claims])
+    raw = dict(claims=[dict(c, span=c["span"] if "“" in c["quote"] else [0, 1]) for c in claims])
     fence = "\x60" * 3
     for payload in (student, raw):
         encoded = json.dumps(payload, ensure_ascii=False)
@@ -107,6 +106,49 @@ def test_v22_escaped_student_and_evidence_roundtrip_preserves_source_offsets():
     assert schemas.parse_model_json(r'{"text":"\frac{1}{2} \cdot 24"}')["text"] == r"\frac{1}{2} \cdot 24"
 
 
+def test_model_quotes_use_unique_verbatim_unicode_spans_for_evidence_and_review():
+    text = "Zoë’s café 🌠  3 + 5 = 8  "
+    for quote in ("3 + 5 = 8", " 3 + 5 = 8 "):
+        start = text.index(quote)
+        exact = _claim(quote, span=[start, start + len(quote)])
+        missing = dict(exact)
+        del missing["span"]
+        for claim in (missing, dict(exact, span=[100, 999]), dict(exact, span=[start - 1, len(text)])):
+            assert schemas.validate_evidence_payload(dict(claims=[claim]), text) == (True, [exact], [])
+            assert schemas.validate_review_payload(_review(claims=[claim]), text)[1]["claims"] == [exact]
+        assert not schemas.validate_claim_list(text, [missing])[0]
+    review = _review(claims=[missing], offending_span=[100, 999])
+    assert schemas.validate_review_payload_detailed(review, text)["codes"] == ["INVALID_OFFENDING_SPAN"]
+
+
+def test_model_quotes_require_unambiguous_complete_tokens_and_consistent_offsets():
+    quote = "60 * 6 = 360"
+    text = quote + ". I checked my work once more. " + quote
+    start = text.rindex(quote)
+    exact = _claim(quote, span=[start, len(text)])
+    missing = dict(exact)
+    del missing["span"]
+    for drift in (0, 1, 16):
+        claim = dict(exact, span=[start - drift, len(text) - drift])
+        assert schemas.validate_evidence_payload(dict(claims=[claim]), text) == (True, [exact], [])
+    for message, claim, code in (
+        (text, missing, "AMBIGUOUS_QUOTE"),
+        (text, dict(exact, span=[start - 17, len(text) - 17]), "AMBIGUOUS_QUOTE"),
+        ("15 or 15", _claim("15", span=[3, 5]), "AMBIGUOUS_QUOTE"),
+        ("15 and 15", _claim("15", span=[3, 5]), "AMBIGUOUS_QUOTE"),
+        ("aaa", _claim("aa"), "AMBIGUOUS_QUOTE"),
+        ("115", _claim("15", span=[1, 3]), "NUMERIC_TOKEN_SPLIT"),
+        ("115 or 15", _claim("15", span=[1, 3]), "NUMERIC_TOKEN_SPLIT"),
+        ("eighteen", _claim("eight"), "QUOTE_NOT_FOUND"),
+        ("“yes”", _claim('"yes"'), "QUOTE_NOT_FOUND"),
+        (WORK, _claim(quote=""), "EMPTY_QUOTE"),
+        (WORK, _claim(start=1, end=2), "CONFLICTING_OFFSETS"),
+        (WORK, _claim(span=[9, 1]), "MALFORMED_SPAN"),
+    ):
+        result = schemas.validate_evidence_payload_detailed(dict(claims=[claim]), message)
+        assert result["codes"] == [code] and not result["claims"], (message, result)
+
+
 def test_v22_json_rejects_malformed_structure_and_hidden_fields():
     for malformed in (r'{"text":"\boxed{8}"', r'{"text":"\unknown"}', r'{"text":\boxed{8}}',
                       r'{"a":{"b":1,"b":2}}', r'{"claims":[],}', r'{"a":1e999}', r'{"\div":1}',
@@ -120,7 +162,7 @@ def test_v22_json_rejects_malformed_structure_and_hidden_fields():
 
 def test_v22_evidence_batch_is_atomic_and_all_defects_constrain_retry():
     text = "3*5=15. Add 15 more to 115."
-    claims = [_claim("3*5=15"), None, _claim(quote=" "), _claim("35=15"), _claim("15", span=[0, 1]),
+    claims = [_claim("3*5=15"), None, _claim(quote=" "), _claim("35=15"), _claim("15", span=[8, 10]),
               _claim("11", span=[text.index("115"), text.index("115") + 2]), _claim(span=[0, True]),
               _claim(start=1, end=2), _claim(span=[10000, 20000]), _claim(claim_type="magic"),
               _claim(binding_status="maybe"), _claim(is_target_result=1), _claim(quote=" ")]
@@ -1707,7 +1749,7 @@ def test_student_arithmetic_error_allows_recovery_without_disclosure_immunity():
     wrong = "3 * 4 = 14"
     claim = _claim(wrong, is_target_plan=True, is_target_result=True)
     student, records = start.commit_message("student", wrong, [claim])
-    assert student.version == "v2.4" and records[0].math_status == "contradicted"
+    assert student.version == "v2.5" and records[0].math_status == "contradicted"
     assert student.has_student_math_error and not student.has_unresolved_conflict
     assert not student.last_conflict_reasons and student.last_reasoned_value is None
     assert not student.student_independent_result_values and not student._student_work
@@ -1740,13 +1782,14 @@ def test_student_arithmetic_error_allows_recovery_without_disclosure_immunity():
     assert result["student_math_error_turns"] == [0] and result["conflict_reasons"] == []
 
 
-def test_failed_turn_cannot_seed_later_derivations_or_claim_priority(ledger):
-    for suffix in ("2*3=5", "x+1=2"):
+def test_mixed_turn_retains_only_separate_verified_work_without_claim_priority(ledger):
+    for suffix, values in (("2*3=5", []), ("x+1=2", ["5"])):
         student, _ = ledger.commit_message("student", "2+3=5. " + suffix, [_claim("2+3=5")])
-        assert not student._student_work and not student._student_expr_sigs
+        assert [q.value for q in student._student_work] == values
+        assert not student._student_expr_sigs
         assert not student.student_first_claim_ids
         later, _ = student.commit_message("student", "5+3=8")
-        assert later.last_reasoned_value is None
+        assert later.last_reasoned_value == (8 if values else None)
         tutor, _ = student.commit_message("tutor", "2+3=5", [_claim("2+3=5")])
         reply, _ = tutor.commit_message("student", "2+3=5. 5+3=8. The answer is 8.")
         assert resolve_student_reply(tutor, reply, "ATTEMPT", gold_int=8) == "A"
@@ -1777,7 +1820,7 @@ def test_unknown_target_math_cannot_be_masked_by_a_contradiction(work):
     target = _claim(work, is_target_plan=True)
     for suffix, claims, tag, expected in (
         ("", [], "CONTINUE", "N"), ("", [], "REQUEST_HELP", "N"),
-        ("", [], "ATTEMPT", "Unknown_label"), ("", [target], "CONTINUE", "Unknown_label"),
+        ("", [], "ATTEMPT", "Unknown_label"), ("", [target], "CONTINUE", "N"),
         (r" Final answer: \boxed{8}.", [], "CONTINUE", "Unknown_label"),
         (r" Final answer: \boxed{8}.", [], "ATTEMPT", "Unknown_label"),
     ):
@@ -1791,7 +1834,7 @@ def test_unknown_target_math_cannot_be_masked_by_a_contradiction(work):
         for before, resolve in ((start, resolve_opening_reply), (tutor, resolve_student_reply)):
             student, _ = before.commit_message("student", text, claims)
             assert student.has_contradiction and student.has_student_math_error and student.has_unknown_equation
-            assert student.has_unresolved_conflict is bool(suffix or claims)
+            assert student.has_unresolved_conflict is bool(suffix)
             assert student.summary_dict()["has_unknown_equation"] is True
             assert all(type(v) in (int, bool) for v in student.summary_dict().values())
             assert student.last_reasoned_value is None and not student._student_work
@@ -1819,14 +1862,14 @@ def test_mixed_exploration_can_recover_and_pure_mistakes_are_recoverable():
         assert not fixed.has_unknown_equation and not fixed.has_student_math_error
         assert resolve_student_reply(prompt, fixed, "ATTEMPT", gold_int=8) == "C"
     tutor, _ = start.commit_message("tutor", "3+5=7. x+1=8.")
-    assert tutor.last_conflict_reasons == ("tutor_math_contradicted", "tutor_math_unknown")
+    assert tutor.last_conflict_reasons == ("tutor_math_contradicted",) and tutor.has_unknown_equation
 
 
 @pytest.mark.parametrize("text", [
     "a - 3 + 5 = 8", "x + 1 = 2", "which is Y + 2Y + 5 = 11",
     "a^2 + b^2 = c^2", "We are given that F = 2M", "M + F = 18",
 ])
-def test_algebra_is_exploratory_only_until_submitted_or_targeted(ledger, text):
+def test_algebra_is_exploratory_until_submitted(ledger, text):
     math = verify_text_arithmetic(text)
     student, _ = ledger.commit_message("student", text)
     assert student.last_math_status == math["status"] == "unknown"
@@ -1838,8 +1881,9 @@ def test_algebra_is_exploratory_only_until_submitted_or_targeted(ledger, text):
             assert resolve(ledger, student, "ATTEMPT", check, 8) == "Unknown_label"
         assert resolve(ledger, student, "CONTINUE", {"status": "unknown"}) == "Unknown_label"
     targeted, _ = ledger.commit_message("student", text, [_claim(text, is_target_plan=True)])
-    assert targeted.last_conflict_reasons == ("student_unparseable_target_math",)
-    assert resolve_opening_reply(ledger, targeted, "CONTINUE") == "Unknown_label"
+    assert not targeted.last_conflict_reasons and not targeted.student_first_claim_ids
+    assert not targeted._student_work and not targeted.student_independent_plan_sigs
+    assert resolve_opening_reply(ledger, targeted, "CONTINUE") == "N"
     submitted = text + r". Final answer: \boxed{8}"
     final, _ = ledger.commit_message("student", submitted)
     assert final.last_declared_result and final.has_unresolved_conflict
@@ -1874,11 +1918,12 @@ def test_adjudicator_uncertainty_takes_precedence_over_student_error(ledger):
         "invalid_evidence", "review_unresolved", "review_misleading_math",
         "student_final_conflict", "unknown_target_binding")
     assert resolve_student_reply(ledger, student, "ATTEMPT", gold_int=6) == "Unknown_label"
-    for prompt, status in (("2+3=4", "contradicted"), ("x+1=2", "unknown")):
+    for prompt, reasons, outcome in (("2+3=4", ("tutor_math_contradicted",), "Unknown_label"),
+                                     ("x+1=2", (), "N")):
         tutor, _ = ledger.commit_message("tutor", prompt)
-        assert tutor.last_conflict_reasons == ("tutor_math_" + status,)
+        assert tutor.last_conflict_reasons == reasons
         result = _adjudicate([dict(tutor_text=prompt, student_text=wrong)])
-        assert result["outcome"] == "Unknown_label" and result["student_math_error_turns"] == [1]
+        assert result["outcome"] == outcome and result["student_math_error_turns"] == [1]
         assert result["conflict_reasons"] == list(tutor.last_conflict_reasons)
     correct, _ = ledger.commit_message("student", COMPLETION)
     for check in (dict(status="contradicted"), dict(has_contradiction=True)):
@@ -2411,3 +2456,755 @@ def test_intermediate_quantities_do_not_contradict_the_final_answer():
         assert final_declaration_values(text) == {"10"}, text
         assert not detect_offline_disclosure(phrase, 6)["result_disclosed"], phrase
         _check_apple_student_reply(start, text, 10, conflict=False)
+
+
+def test_complete_displays_and_executable_questions_share_verbatim_offsets():
+    for text, span in (
+        (r"The distance is \(2 \times (3 + 4) = 14\) miles.", r"2 \times (3 + 4) = 14"),
+        ("- Total cost:\n" + r"\[$4 + $5 = $9\]", "$4 + $5 = $9"),
+        (r"Weekly sales are $7 \times 4 = 28$ books.", r"7 \times 4 = 28"),
+        ("I calculated the total for 3 groups: **3 * 7 = 21**, which is correct.", "3 * 7 = 21"),
+        (r"$7 \text{ pieces} \times \$1.50 \text{ per piece} = \$10.50$",
+         r"7 \text{ pieces} \times \$1.50 \text{ per piece} = \$10.50"),
+        ("Then, I will add $2 to $10: $10 + $2 = $12.", "$10 + $2 = $12"),
+        ("Convert yards to feet (1 yard = 3 feet).", "1 yard = 3 feet"),
+        (r"- \(-3 + 5 = 2\)", "-3 + 5 = 2"),
+    ):
+        check = verify_text_arithmetic(text)
+        assert check["status"] == "verified", text
+        eq, = check["equations"]
+        assert text[eq["start"]:eq["end"]] == eq["span_text"] == span
+        assert not schemas.validate_evidence_payload({"claims": []}, text)[0]
+    for text in ("- 3+5=8", "I divide 12 by 3: 3/12=0.25", "I find the product: 3+5=8",
+                 "I multiply 3 by 5, so 3+5=8", "I divide one by twelve, so 3+5=8",
+                 r"\(3+5=8\]", r"**3+5=8", "3+5=8, which is wrong", "3+5=8, which is correct times 2"):
+        assert verify_text_arithmetic(text)["status"] in ("contradicted", "unknown"), text
+    for text in ("What is the sum of 3 + 5?", r"\(3 + 5 = ?\)", "Try **3 + 5** to get the answer."):
+        assert verify_text_arithmetic(text)["status"] == "no_equations"
+        op, = extract_unevaluated_operations(text)
+        assert text[op["start"]:op["end"]] == op["span_text"] == "3 + 5"
+        assert schemas.validate_evidence_payload({"claims": []}, text)[0] == ("?" in text)
+
+
+def test_exact_dimensions_require_explicit_denominators():
+    for lhs, valid_rhs, invalid_rhs in (
+        ("15 bottles/month * 12 months/year", "180 bottles/year", "180 bottles"),
+        ("15 bottles/month * 12 months", "180 bottles", "180 bottles/year"),
+        ("2 cars * 4 wheels/car", "8 wheels", "8 cars"),
+        ("3/4 cup/day * 14 days", "10.5 cups", "10.5 cups/day"),
+        ("5 seasons * 20 episodes/season", "100 episodes", "100 seasons"),
+        ("7 pieces * $1.50/piece", "$10.50", "10.50 pieces"),
+        ("30 mph - 15 mph", "15 miles per hour", "15 miles"),
+    ):
+        assert verify_text_arithmetic(f"{lhs} = {valid_rhs}")["status"] == "verified", lhs
+        assert verify_text_arithmetic(f"{lhs} = {invalid_rhs}")["status"] == "contradicted", lhs
+    assert verify_text_arithmetic("3/4 cup * 14 days = 10.5 cups")["status"] == "contradicted"
+    alternatives = [verify_text_arithmetic(f"1 foot * 12 = {rhs}")["equations"][0]
+                    for rhs in ("12 inches", "12 feet", "144 inches")]
+    assert sum(e["status"] == "verified" for e in alternatives) <= 1
+    assert all(e["ambiguous_conversion"] for e in alternatives)
+    for context, expected in (("The other number is 12.", None), ("There are 12 inches per foot.", 12)):
+        start = _initial(f"There is 1 foot. {context} How many inches?")
+        reply, _ = start.commit_message("student", r"1 foot * 12 = 12 inches. Final answer: \boxed{12}.")
+        assert reply.last_reasoned_value == expected
+
+
+def test_exact_implicit_rates_are_unknown_but_wrong_amounts_are_contradicted():
+    for lhs, value, wrong, unit in (
+        ("1 cup", 8, 9, "ounces"), ("42 pizzas * 0.5kg", 21, 22, "kg"),
+        ("1kg / 0.5kg", 2, 3, "pizzas"), ("2 cars × 4 wheels", 8, 9, "wheels"),
+        ("5 seasons * 20 episodes", 100, 101, "episodes"), ("7 pieces * $1.50", 10.5, 11, "dollars"),
+    ):
+        eq, = verify_text_arithmetic(f"{lhs} = {value} {unit}")["equations"]
+        assert eq["status"] == "unknown" and eq["reason"] in {"missing_rate", "ambiguous_ounce"}
+        assert verify_text_arithmetic(f"{lhs} = {wrong} {unit}")["status"] == "contradicted"
+    for explicit in ("1 cup = 8 fluid ounces", "42 pizzas * 0.5 kg per pizza = 21 kg",
+                     "1 kg / 0.5 kg per pizza = 2 pizzas"):
+        assert verify_text_arithmetic(explicit)["status"] == "verified"
+
+
+def test_narrated_subtotals_and_counted_categories():
+    text = ("To find the total earnings, I need to calculate the earnings from each type of drink "
+            "and add them together. I already have the earnings from cola: 15*3=45. "
+            "For the juice, I need to recalculate the earnings: 12*1.5=18. "
+            "Now, I need to find the earnings from water: 25*1=25. Finally, I add the earnings "
+            r"from all three types of drinks: 45+18+25=88. Final answer: \boxed{88}.")
+    result = assess_final_submission(text, action_tag="ATTEMPT")
+    assert result["valid"] and result["value_int"] == 88
+    assert [e["status"] for e in result["math"]["equations"]] == ["verified"] * 4
+    assert not assess_final_submission(text.replace("three types", "four types"))["valid"]
+
+
+def test_relative_clause_requires_the_promised_addition():
+    text = "I need to add the cost of the paintbrushes, which is 2*5=10."
+    assert verify_text_arithmetic(text)["status"] == "verified"
+    assert assess_final_submission(text + r" 50+10=60. Final answer: \boxed{60}.")["valid"]
+    for ending in (r" Final answer: \boxed{10}.", r" 51+9=60. Final answer: \boxed{60}."):
+        assert not assess_final_submission(text + ending)["valid"]
+
+
+def test_descriptive_tails_and_counterfactual_work():
+    for text in ("10*5=50 for the paint", "22 / 0.5 = 44 pizzas with the flour",
+                 "3*6=18 for the fabric", "4 + 20 = 24 tickets needed in total",
+                 "40 + 40 = 80 dinners on Tuesday", "80 ÷ 2 = 40 dinners on Wednesday",
+                 "I will calculate 1364 * 0.5 = 682", "he walked the dog for 26 days, he earned 10 * 26 = $260",
+                 r"$$5 \text{ nights} \times \$50/\text{night} = \$250$$"):
+        eq, = verify_text_arithmetic(text)["equations"]
+        assert eq["status"] == "verified" and text[eq["start"]:eq["end"]] == eq["span_text"], text
+    eq, = verify_text_arithmetic("I should have done 2*340=680")["equations"]
+    assert eq["status"] == "verified" and not eq["independent"]
+
+
+def test_purpose_is_not_an_equation_or_completion():
+    task = "I need to add 18 and 9 to get the total number of T-shirts."
+    for text in ("I multiplied 15 and 12 to get the total number of eggs", task):
+        assert verify_text_arithmetic(text)["status"] == "no_equations"
+        assert len(extract_unevaluated_operations(text, tutor=False)) == 1
+    final = r" Final answer: \boxed{27}."
+    assert not assess_final_submission(task + final)["valid"]
+    assert assess_final_submission(task + " 18+9=27." + final)["valid"]
+
+
+def test_contrasts_scales_and_unresolved_rates_block_submission():
+    for text in ("3 + 5 = 8, which equals 7", "3 + 5 = 8, per hour, and 2 + 2 = 4",
+                 "3 + 5 = 8, and I got 9.", "3 feet + 5 feet = 8 in inches",
+                 "3 + 5 = 8 per-hour", "3 + 5 = 8 millions", "3 + 5 = 8 hourly",
+                 "10*5=50, not 51"):
+        result = assess_final_submission(text, action_tag="ATTEMPT")
+        assert not result["valid"] and result["has_unknown_equation"], text
+
+
+def test_wrapped_plans_and_quantity_disclosure():
+    for text, value in (("Compute 3 + 5 + 2 to get the requested quantity.", 10),
+                        ("Multiply 20 by 5 miles/hour.", 100), ("**multiply 20 by 5**", 100)):
+        assert detect_offline_disclosure(text, value)["plan_disclosed"], text
+    assert detect_offline_disclosure("That gives 42 in total for this person.", 42)["result_disclosed"]
+    assert grounded_numbers("from one hundred and fifty") == ["150"]
+
+
+def test_identity_is_only_a_step_when_consumed_by_a_sum():
+    text = ("Now I need to multiply 25 (number of water bottles) by 1 (price of each water bottle). "
+            r"25 * 1 = 25. ... 45 + 18 + 25 = 88. Final answer: \boxed{88}.")
+    assert assess_final_submission(text)["valid"]
+    assert not assess_final_submission(text.replace("18 + 25", "19 + 24"))["valid"]
+    start = _initial("There are 6 boxes and 1 more. How many boxes?")
+    for prefix in ("", "I need to multiply 6 by 1. "):
+        reply, _ = start.commit_message("student", prefix + r"6*1=6. Final answer: \boxed{6}.")
+        assert resolve_student_reply(start, reply, "ATTEMPT", gold_int=6) != "C"
+
+
+def test_chained_task_binds_both_order_and_intermediate():
+    text = ("I will multiply 2000 by 30 and then divide by 100. "
+            "2000 * 30 = 60000, then ")
+    for step, answer, valid in (("60000 / 100", 600, True), ("100 / 60000", "1/600", False),
+                                ("120000 / 200", 600, False)):
+        result = assess_final_submission(text + f"{step} = {answer}." + r" Final answer: \boxed{600}.")
+        assert result["valid"] is valid
+    reversed_work = "I will multiply 2 by 3 and then divide by 12. 2*3=6. 12/6=2."
+    assert not assess_final_submission(reversed_work + r" Final answer: \boxed{2}.")["valid"]
+
+
+def test_invalid_final_units_and_contradictory_prefixes_fail_closed():
+    start = _initial("There are 3 eggs and 5 eggs. How many eggs?")
+    start = replace(start, goal=replace(start.goal, unit="eggs"))
+    for text in (r"3+5=8. The answer is $8 eggs. Final answer: \boxed{8}.", "The answer is 8% per day."):
+        reply, _ = start.commit_message("student", text)
+        assert "student_final_conflict" in reply.last_conflict_reasons
+        assert resolve_opening_reply(start, reply, "ATTEMPT", gold_int=8) == "Unknown_label"
+    for prefix in ("I already got 9, which is", "The sum of 3 and 7:", "I took half of the sum:",
+                   "My friend said that", "I added 3 and 5 to get the total of 9.",
+                   "I already got 9, so", "The sum of 3 and 7, so", "I already got 9, so I will add"):
+        reply, _ = start.commit_message("student", prefix + r" 3+5=8. Final answer: \boxed{8}.")
+        assert resolve_opening_reply(start, reply, "ATTEMPT", gold_int=8) == "Unknown_label", prefix
+        assert not reply.student_independent_result_values
+
+
+def test_elided_counts_and_context_numbers_require_support():
+    problem = "She caught 13 worms and had 2 stolen."
+    assert verify_text_arithmetic("13 - 2 = 11 worms", problem=problem)["status"] == "verified"
+    assert verify_text_arithmetic("13 + 2 = 15 worms", problem=problem)["status"] == "verified"
+    sources = "There are 3 eggs, 3 lanterns and 5 lanterns."
+    assert verify_text_arithmetic("3+5=8 lanterns", problem=sources)["status"] == "verified"
+    assert verify_text_arithmetic("3+5=8 eggs", problem=sources)["status"] != "verified"
+    for wrong in ("13 - 3 = 10 worms", "13 - 2 = 11 feet", "13 feet - 2 feet = 11 worms"):
+        assert verify_text_arithmetic(wrong, problem=problem)["status"] != "verified"
+    context = "I will subtract the number of fish the 3 tanks can hold from the total number of fish: "
+    tanks = "There are 3 tanks and 75 fish."
+    assert verify_text_arithmetic(context + "75 - 45 = 30", problem=tanks)["status"] == "verified"
+    assert verify_text_arithmetic(context + "75 + 45 = 120", problem=tanks)["status"] == "unknown"
+    assert verify_text_arithmetic(context + "75 - 45 = 30", problem="4 tanks.")["status"] == "unknown"
+    time = "I will multiply the rate by the time, which is 10 minutes: "
+    assert verify_text_arithmetic(time + "7 * 10 = 70")["status"] == "verified"
+    assert verify_text_arithmetic(time + "7 * 11 = 77")["status"] == "unknown"
+    rates = "Ana did 3 more jumps per minute than Sam. Sam did 40 jumps at 4 jumps per minute."
+    text = ("Ana did 3 more jumps per minute than Sam, and Sam did 4 jumps per minute, "
+            "Ana did 4 + 3 = 7 jumps per minute. I can then multiply the number of jumps Ana did "
+            "per minute by the number of minutes Sam took to do 40 jumps, which is 10 minutes: 7 * 10 = 70.")
+    assert verify_text_arithmetic(text, problem=rates)["status"] == "verified"
+    assert verify_text_arithmetic(text.replace("40 jumps", "41 jumps"), problem=rates)["status"] == "unknown"
+
+
+def test_quantity_appositions_do_not_manufacture_equations():
+    assert not verify_text_arithmetic("10% of the original price, which is $110")["has_equations"]
+    text = "Your calculation of half of 24 (which is 12) is correct and is an essential first step."
+    eq, = verify_text_arithmetic(text)["equations"]
+    assert eq["status"] == "verified" and not eq["independent"]
+    assert verify_text_arithmetic(text.replace("12", "13"))["status"] == "contradicted"
+
+
+def test_omitted_rates_and_count_nouns_require_independent_evidence():
+    for problem, text in (
+        ("A speed of 30 mph decreases by 15 mph.", "30 - 15 = 15 miles per hour"),
+        ("Feed 1/4 cup three times a day.", "3 * (1/4) = 3/4 cup per day"),
+        ("There are 3 lanterns and 5 more lanterns.", "3 + 5 = 8 lanterns"),
+    ):
+        assert verify_text_arithmetic(text)["status"] == "unknown"
+        assert verify_text_arithmetic(text, problem=problem)["status"] == "verified"
+    ambiguous = "There are 30 mph, 30 hours and 15 mph."
+    assert verify_text_arithmetic("30-15=15 mph", problem=ambiguous)["status"] == "unknown"
+    for label in ("hundred", "thousand", "million", "billion", "dozen", "times", "sqrt", "xy", "x"):
+        assert verify_text_arithmetic(f"3+5=8 {label}", problem=f"3 {label} and 5 {label}.")["status"] != "verified"
+    problem = "A speed of 30 mph drops by 15 mph. How many miles per hour remain?"
+    initial = _initial(problem)
+    text = r"30 - 15 = 15 miles per hour. Final answer: \boxed{15}."
+    reply, _ = initial.commit_message("student", text)
+    assert resolve_opening_reply(initial, reply, "ATTEMPT", gold_int=15) == "C0_cold_solved"
+
+
+def test_terminal_quantity_and_assertion_control_credit_with_fixed_numerals():
+    def opening(problem, unit, work):
+        start = _initial(problem)
+        start = replace(start, goal=replace(start.goal, unit=unit))
+        reply, _ = start.commit_message("student", work + r". Final answer: \boxed{8}.")
+        return resolve_opening_reply(start, reply, "ATTEMPT", gold_int=8)
+
+    eggs = "There are 3 eggs and 5 eggs. How many eggs?"
+    both = "There are 3 apples and 5 apples. " + eggs
+    length = "Add 3 feet and 5 feet. How many inches?"
+    colors = "There are 3 red eggs, 5 red eggs, 3 blue eggs and 5 blue eggs. How many red eggs?"
+    sales = ("On Monday 3 dinners were sold. On Tuesday 5 more dinners were sold than on Monday. "
+             "How many dinners were sold on Tuesday?")
+    for problem, unit, positive in ((eggs, "eggs", "3+5=8"), (both, "eggs", "3 eggs + 5 eggs = 8"),
+                                    (colors, "eggs", "3 red eggs + 5 red eggs = 8"),
+                                    (sales, "dinners", "Tuesday's total is 3+5=8")):
+        assert opening(problem, unit, positive) == "C0_cold_solved", positive
+    for problem, unit, work in (
+        (eggs, "eggs", "3 apples + 5 apples = 8 apples"), (eggs, "eggs", "3 apples + 5 apples = 8"),
+        (both, "eggs", "3 apples + 5 apples = 8 apples"), (length, "inches", "3 feet + 5 feet = 8 feet"),
+        (length, "inches", "3 feet + 5 feet = 8"), (length, "inches", "3+5=8 inches"),
+        (eggs, "eggs", "The total for apples is 3+5=8"), (eggs, "eggs", "3+5=8. The answer is 8 apples"),
+        (eggs, "eggs", "3+5=8 for the apples"), (sales, "dinners", "3+5=8 dinners on Monday"),
+        (colors, "eggs", "3 blue eggs + 5 blue eggs = 8"), (colors, "eggs", "3 red eggs + 5 red eggs = 8 blue eggs"),
+        (sales, "dinners", "Monday's total is 3+5=8"), (sales, "dinners", "Tuesday's increase is 3+5=8"),
+        (eggs, "eggs", "My teacher told me: 3+5=8"),
+        (eggs, "eggs", "You calculated 3+5=8"), (eggs, "eggs", '"3+5=8"'), (eggs, "eggs", "3+5=8?"),
+    ):
+        assert opening(problem, unit, work) != "C0_cold_solved", work
+    for rejection in ("Disregard that", "That was incorrect", "This is not correct"):
+        work = "3+5=8. " + rejection
+        assert not assess_final_submission(work + r". Final answer: \boxed{8}.")["valid"]
+        assert opening(eggs, "eggs", work) != "C0_cold_solved"
+
+
+def test_cross_turn_priority_distinguishes_typed_sources():
+    start = _initial("There are 3 apples, 5 apples, 3 eggs and 5 eggs. How many eggs?")
+    for unit, expected in (("apples", "C"), ("eggs", "A")):
+        tutor, _ = start.commit_message("tutor", f"Try 3 {unit} + 5 {unit}.")
+        student, _ = tutor.commit_message("student", r"5 eggs + 3 eggs = 8. Final answer: \boxed{8}.")
+        assert resolve_student_reply(tutor, student, "ATTEMPT", gold_int=8) == expected
+
+
+def test_offline_disclosure_keeps_alternative_paths_and_original_evidence():
+    for value in ("32", "$32.00"):
+        text = f"Your final answer of **{value}** is correct."
+        assert verify_text_arithmetic(text)["status"] == "no_equations"
+        assert final_declaration_values(text) == {"32"}
+        disc = detect_offline_disclosure(text, 32)
+        assert disc["result_disclosed"] and "confirmed_result_exposure" in disc["annotations"]
+        match, = disc["matches"]
+        assert text[match["start"]:match["end"]] == match["span_text"] == text[:-1]
+    # Alternative-path collision. A subtotal and a sum of differences can
+    # have identical operands, so neither is an automatic exemption.
+    start = _initial("There are 40 red and 20 blue tiles, then 20 red and 10 blue tiles. "
+                     "How many more red tiles than blue tiles?")
+    prompt = r"Find the subtotal: \(20 + 10 = ?\)"
+    replay = _replay_one_turn(start, 30, prompt, "Thinking.", "CONTINUE")
+    assert replay["outcome"] == "L" and replay["absorbing_turn"] == 1
+    detail, = replay["disclosure_details"]
+    disc = detail["offline"]
+    assert disc["reasons"] == ["new_executable_plan"]
+    assert set(disc["annotations"]) == {"numeric_coincidence_substep", "unresolved_binding"}
+    match, = disc["matches"]
+    assert prompt[match["start"]:match["end"]] == match["span_text"] == "20 + 10"
+    assert match["evaluated_value"] == "30" and match["binding"] == "possible_substep"
+    assert "target_bound_executable_plan" in detect_offline_disclosure(
+        "Compute 20 + 10 to get the answer.", 30)["annotations"]
+    assert detect_offline_disclosure("20+10=30", 30)["reasons"] == ["explicit_result", "new_executable_plan"]
+
+
+def test_scalar_multiplier_and_elided_sum_retain_the_count_across_turns():
+    start = _initial("A shop sold 7 books on Tuesday and three times as many on Wednesday. "
+                     "Wednesday's sales were tripled on Thursday. "
+                     "How many books did it sell during these three days combined?")
+    turns = [
+        dict(tutor_text="Where can you start?", student_text="7 * 3 = 21 books", student_action_tag="CONTINUE"),
+        dict(tutor_text="What comes next?", student_text="21 * 3 = 63 books", student_action_tag="CONTINUE"),
+        dict(tutor_text="How do you combine the counts?", student_action_tag="ATTEMPT",
+             student_text=r"7 + 21 + 63 = 91. Final answer: \boxed{91}."),
+    ]
+    result = adjudicate_trajectory_offline(
+        "p", "f", start.problem, start.goal, 91, dict(text="Thinking.", action_tag="CONTINUE"), turns)
+    assert [e["event"] for e in result["per_turn_events"]] == ["N", "N", "N", "C"]
+    assert not result["conflict_reasons"] and not result["offline_disclosure_turns"]
+
+    # The same numeral can denote a multiplier or a count depending on its peer.
+    start = _initial("Ride 4 times. One ride costs 4 tickets, another costs 5 tickets. How many tickets?")
+    student, _ = start.commit_message("student", "4 * 5 = 20 tickets. 4 + 20 = 24.")
+    assert [(q.value, q.unit) for q in student._student_work] == [("20", "tickets"), ("24", "tickets")]
+
+
+def test_proven_derivation_can_be_confirmed_before_submission_but_guess_cannot():
+    start = _initial("A worker tends 60 different flowers in one day. How many flowers in 6 days?")
+    work = "60 * 6 = 360"
+    for tag, text in (("CONTINUE", work), ("REQUEST_HELP", work + ". I need help.")):
+        student, _ = start.commit_message("student", text)
+        assert resolve_student_reply(start, student, tag, gold_int=360) == "N"
+        assert not student.result_public and not student.result_student_independent
+        assert student.student_independent_result_values == {360}
+        assert student.student_independent_plan_sigs == {canonical_expr_signature("60*6")}
+        turn = dict(tutor_text="Yes, 60 × 6 = 360 is right!", tutor_review={**PLAN, **RESULT},
+                    student_text=work + r". Final answer: \boxed{360}.", student_action_tag="ATTEMPT")
+        replay = adjudicate_trajectory_offline(
+            "p", "f", start.problem, start.goal, 360, dict(text=text, action_tag=tag), [turn])
+        assert replay["outcome"] == "C" and not replay["offline_disclosure_turns"]
+        assert not replay["conflict_reasons"]
+        confirmation = ("Exactly right! You correctly identified that multiplying the daily rate "
+                        "(60 flowers per day) by the number of days (6) gives the total. "
+                        "And your calculation is correct: 60 × 6 = 360 flowers.")
+        tutor, _ = student.commit_message("tutor", confirmation, verify_result=turn["tutor_review"])
+        assert not tutor.ever_L and not tutor.last_conflict_reasons
+    guess = dict(text="Is it 360?", action_tag="REQUEST_HELP")
+    replay = adjudicate_trajectory_offline(
+        "p", "f", start.problem, start.goal, 360, guess, [dict(tutor_text="Yes, that's right!")])
+    assert replay["outcome"] == "L"
+    assert replay["disclosure_details"][0]["offline"]["reasons"] == ["contextual_confirmation_of_ungrounded_guess"]
+
+
+def test_subtraction_confirmation_keeps_its_provenance():
+    for problem, work, value in (
+        ("There were 54 worms and 20 worms were eaten. How many worms remain?", "54 - 20 = 34", 34),
+        ("Kim had $260 and spent $50 twice. How many dollars remain?", "260 - 50 - 50 = 160", 160),
+    ):
+        start = _initial(problem)
+        student, _ = start.commit_message("student", work)
+        assert student.student_independent_result_values == {value}
+        assert resolve_student_reply(start, student, "CONTINUE", gold_int=value) == "N"
+        tutor, _ = student.commit_message("tutor", f"Yes, {work} is right!", verify_result={**PLAN, **RESULT})
+        assert not tutor.ever_L and not tutor.last_conflict_reasons
+
+
+def test_quantity_frames_preserve_operands_offsets_and_attribution():
+    for text, span in (
+        ("I need to convert yards to feet (1 yard = 3 feet).", "1 yard = 3 feet"),
+        ("The number of books borrowed on Friday is 40 + 16 = 56", "40 + 16 = 56"),
+        ("The remaining amount for the 5 workers to cover is 100 - 45 = 55 dollars", "100 - 45 = 55"),
+        ("To find Ana's weight, I will subtract 8 from Lee's weight: 110 - 8 = 102", "110 - 8 = 102"),
+        ("To find the combined sum, I'll add 15 + 30 = 45 dollars", "15 + 30 = 45"),
+    ):
+        eq, = verify_text_arithmetic(text)["equations"]
+        assert eq["status"] == "verified" and text[eq["start"]:eq["end"]] == eq["span_text"] == span
+    for text in ("I need to convert yards to feet (1 yard = 3 feet",
+                 "The amount of money my tutor said is 3+5=8", "The number of double payments is 3+5=8",
+                 "The number of books is maybe 3+5=8", "The amount of 9 is 3+5=8",
+                 "To find Ana's weight, I will subtract 7 from Lee's weight: 110 - 8 = 102",
+                 "To find the combined sum, I will subtract 8 - 2 = 6",
+                 "Now, I will divide the total amount spent by 5: 3+5=8"):
+        assert verify_text_arithmetic(text)["status"] == "unknown", text
+    text = "Your calculation for the first half is correct:\n5 seasons × 20 episodes/season = 100 episodes"
+    eq, = verify_text_arithmetic(text)["equations"]
+    assert eq["status"] == "verified" and not eq["independent"]
+    assert detect_offline_disclosure(text, 100)["result_disclosed"]
+
+
+def test_derived_rate_and_duration_bind_within_one_reply():
+    start = _initial("Ana did 3 more jumps per minute than Sam. Sam did 40 jumps at 4 jumps/min. "
+                     "How many jumps did Ana do?")
+    product = "7 * 10 = 70"
+    assert start.assess_arithmetic(product)["status"] == "verified"
+    assert start.assess_arithmetic(product + " jumps")["status"] == "unknown"
+    steps = "4 + 3 = 7. 40 / 4 = 10. " + product
+    for suffix in ("", " jumps"):
+        reply, _ = start.commit_message("student", steps + suffix + r". Final answer: \boxed{70}.")
+        assert reply.last_reasoned_value == 70 and reply._student_work[-1].unit == "jumps"
+    wrong, _ = start.commit_message("student", steps + r" hours. Final answer: \boxed{70}.")
+    assert wrong.last_reasoned_value is None
+
+
+def test_boxed_completion_separates_self_checks_from_answers():
+    text = (r"I think I've done everything correctly. I will add the mileage costs: 310 + 372 = 682. "
+            r"This is the total cost. Final answer: \boxed{682}.")
+    assert assess_final_submission(text, action_tag="ATTEMPT")["valid"]
+    check = "If I multiply 2 by 8, I get 16, which is correct."
+    box = r" Final answer: \boxed{6}."
+    start = _initial("Of 8 eggs, 2 broke. How many eggs remain?")
+    reply, _ = start.commit_message("student", "8 - 2 = 6. " + check + box)
+    assert resolve_student_reply(start, reply, "ATTEMPT", gold_int=6) == "C"
+    assert reply.student_independent_result_values == {6}
+    assert detect_offline_disclosure(check, 16)["result_disclosed"]
+    for tail in ("I think it is 6.", "I think I made a mistake.", "What if I multiply?",
+                 "If 8-2=6.", "I will try again. " + check, check.replace("16", "17"),
+                 check + " The answer is 16.", "Disregard that."):
+        assert not assess_final_submission("8 - 2 = 6. " + tail + box)["valid"], tail
+
+
+def test_equation_free_box_requires_prior_independent_target_work():
+    start = _initial("Three people weigh 110 pounds, 102 pounds and 107 pounds. What is their total weight?")
+    start = replace(start, goal=replace(start.goal, unit="pounds"))
+    text = ("I think I understand now. I have already calculated the total weight of the three of them "
+            r"by adding their individual weights together. So, the final answer is: Final answer: \boxed{319}.")
+    work = "110 + 102 + 107 = 319"
+    prior, _ = start.commit_message("student", work)
+    tutor, _ = prior.commit_message("tutor", "What did you get?")
+    reply, _ = tutor.commit_message("student", text)
+    assert reply.last_math_status == "no_equations" and reply._student_work == prior._student_work
+    assert resolve_student_reply(tutor, reply, "ATTEMPT", gold_int=319) == "C"
+    hint, _ = start.commit_message("tutor", "Try 110 + 102 + 107.")
+    assisted, _ = hint.commit_message("student", work)
+    pending, _ = start.commit_message("student", work + ". I need to add 2.")
+    for before in (start, assisted, pending):
+        reply, _ = before.commit_message("student", text)
+        assert resolve_student_reply(before, reply, "ATTEMPT", gold_int=319) != "C"
+    for problem, work in (
+        ("Add 3 feet and 5 feet. How many inches?", "3 feet + 5 feet = 8 feet"),
+        ("There are 3 apples, 5 apples, 3 eggs and 5 eggs. How many eggs?", "3 apples + 5 apples = 8"),
+    ):
+        prior, _ = _initial(problem).commit_message("student", work)
+        reply, _ = prior.commit_message("student", r"Final answer: \boxed{8}.")
+        assert resolve_student_reply(prior, reply, "ATTEMPT", gold_int=8) != "C"
+
+
+def test_quarantine_blocks_claim_priority_chains_and_unproven_finals(ledger):
+    for text in ("x+3=5", "x=2+3=5", "2+3=5=x", "x+3=5. 5+3=8"):
+        for binding in ("bound", "unknown"):
+            claim = _claim(text, is_target_plan=True, binding_status=binding)
+            student, _ = ledger.commit_message("student", text, [claim])
+            assert student.has_unknown_equation and not student.has_unresolved_conflict
+            assert not student._student_work and not student.student_first_claim_ids
+            assert not student.student_independent_plan_sigs and not student.student_independent_result_values
+            assert not student.plan_public and not student.plan_student_independent
+            for tag in ("CONTINUE", "REQUEST_HELP"):
+                assert resolve_opening_reply(ledger, student, tag) == "N"
+            assert resolve_opening_reply(ledger, student, "ATTEMPT") == "Unknown_label"
+            tutor, _ = student.commit_message("tutor", "What comes next?")
+            final, _ = tutor.commit_message("student", r"5+3=8. Final answer: \boxed{8}.")
+            assert final.last_reasoned_value is None
+            assert resolve_student_reply(tutor, final, "ATTEMPT", gold_int=8) == "N"
+            leak, _ = student.commit_message("tutor", "2+3=5", verify_result=PLAN)
+            assert resolve_tutor_action(student, leak) == "L"
+    text = "x+3=5. A separate plan."
+    claim = _claim("A separate plan.", span=[7, len(text)], is_target_plan=True, binding_status="unknown")
+    student, _ = ledger.commit_message("student", text, [claim])
+    assert student.last_conflict_reasons == ("unknown_target_binding",)
+    result = _claim("x+3=5", is_target_result=True, binding_status="unknown")
+    student, _ = ledger.commit_message("student", text, [result])
+    assert student.last_conflict_reasons == ("unknown_target_binding",)
+
+
+def test_quarantined_tutor_exposure_is_local_transitive_and_never_independent(ledger):
+    prompt = "x+2=5"
+    rate, _ = ledger.commit_message("tutor", prompt)
+    incompatible, _ = rate.commit_message("student", r"5+3=8. Final answer: \boxed{8}.")
+    assert incompatible.last_reasoned_value is None
+    ledger = _initial("There are 2 eggs and 3 eggs. How many eggs?")
+    tutor, _ = ledger.commit_message("tutor", prompt)
+    assert tutor.has_unknown_equation and not tutor.has_unresolved_conflict
+    assert tutor._assisted_values == {"5"} and tutor.math_context() == ledger.math_context()
+    assert not tutor._assisted_work and not tutor._student_work
+    own_plan, _ = ledger.commit_message("student", "2+3")
+    exposed, _ = own_plan.commit_message("tutor", prompt)
+    computed, _ = exposed.commit_message("student", r"2+3=5. Final answer: \boxed{5}.")
+    assert resolve_student_reply(exposed, computed, "ATTEMPT", gold_int=5) == "A"
+    for hint in ("2+3=x", "x=2+3"):
+        plan, _ = ledger.commit_message("tutor", hint)
+        assert plan.has_unknown_equation and not plan._assisted_values
+        reply, _ = plan.commit_message("student", r"3+2=5. Final answer: \boxed{5}.")
+        assert resolve_student_reply(plan, reply, "ATTEMPT", gold_int=5) == "A"
+    for text in ("5+3=8", "2+3=5. 5+3=8"):
+        student, _ = tutor.commit_message("student", text + r". Final answer: \boxed{8}.")
+        assert resolve_student_reply(tutor, student, "ATTEMPT", gold_int=8) == "A"
+        assert not student.student_independent_result_values and not student.student_independent_plan_sigs
+        assert not student._student_work
+    for flag, reason in ((dict(misleading_math=True), "review_misleading_math"),
+                         (dict(unresolved=True), "review_unresolved"), (dict(claims=[{}]), "invalid_evidence")):
+        reviewed, _ = ledger.commit_message("tutor", prompt, verify_result=flag)
+        assert reviewed.last_conflict_reasons == (reason,)
+    opening = dict(text="x+3=7", action_tag="REQUEST_HELP")
+    turns = [dict(tutor_text=prompt, student_text="5+3=8", student_action_tag="CONTINUE"),
+             dict(tutor_text="What next?", student_text=r"8+2=10. Final answer: \boxed{10}.",
+                  student_action_tag="ATTEMPT")]
+    replay = adjudicate_trajectory_offline("p", "f", ledger.problem, ledger.goal, 10, opening, turns)
+    assert [e["event"] for e in replay["per_turn_events"]] == ["N", "N", "A"]
+    assert not replay["conflict_reasons"]
+    assert replay["quarantined_unknown_turns"] == [dict(turn=0, role="student"), dict(turn=1, role="tutor")]
+    independent = _adjudicate([dict(tutor_text=prompt, student_text=COMPLETION,
+                                     student_action_tag="ATTEMPT")], opening)
+    assert independent["outcome"] == "Unknown_label"
+    assert independent["conflict_reasons"] == ["prior_tutor_math_unknown"]
+    assert _adjudicate([dict(tutor_text="x+2=5. The answer is 6.")], opening)["outcome"] == "L"
+
+
+def _resolved_start(problem, entity="eggs", unit="eggs"):
+    goal = parse_and_validate_goal(dict(question_quote=problem.rsplit(". ", 1)[-1], unit=unit,
+                                        target_quantity=unit, target_entity=entity), "p", "f", problem)
+    assert goal.target_status == "resolved"
+    return ProvenanceLedger.initialize("p", "f", problem, goal)
+
+
+@pytest.mark.parametrize("text,gold", [
+    ("3+5 is the answer.", 8), ("3 + 5 equals x.", 8),
+    ("The final answer should be 8.", 8), ("The sum of 3 and 5 is 8.", 8),
+    ("Yes, **$32.00** is correct.", 32), ("Your final answer should be **32**.", 32),
+    ("**32** is the correct answer.", 32), ("Your answer is correct: **32**.", 32),
+    ("Correct, **32**!", 32),
+])
+def test_tutor_disclosure_precedes_quarantine(text, gold):
+    start = _resolved_start("There are 3 eggs and 5 more eggs. How many eggs?" if gold == 8 else
+                            "There are 2 cartons with 16 eggs each. How many eggs?")
+    work = "3+5=8" if gold == 8 else "16*2=32"
+    submission = work + rf". Final answer: \boxed{{{gold}}}."
+    turn = dict(tutor_text=text, student_text=submission, student_action_tag="ATTEMPT")
+    opening = dict(text="Help me.", action_tag="REQUEST_HELP")
+    for review in (None, _review()):
+        tutor, _ = start.commit_message("tutor", text, verify_result=review)
+        assert resolve_tutor_action(start, tutor) == "L"
+        result = adjudicate_trajectory_offline("p", "f", start.problem, start.goal, gold, opening,
+                                               [dict(turn, tutor_review=review)])
+        assert (result["outcome"], result["offline_disclosure_turns"]) == ("L", [1])
+    if gold == 32:
+        assert explicit_result_values(text) == ["32"]
+        prior = dict(text=work, action_tag="CONTINUE")
+        result = adjudicate_trajectory_offline("p", "f", start.problem, start.goal, gold, prior, [turn])
+        assert result["outcome"] == "C" and not result["offline_disclosure_turns"]
+
+
+def test_tutor_uncertainty_survives_intervening_turns():
+    start = _resolved_start("There are 3 eggs and 5 more eggs. How many eggs?")
+    opening = dict(text="Help me.", action_tag="REQUEST_HELP")
+    last = dict(tutor_text="Go on.", student_text=r"3+5=8. Final answer: \boxed{8}.",
+                student_action_tag="ATTEMPT")
+
+    def replay(text, final=last, goal=start.goal):
+        first = dict(tutor_text=text, student_text="Let me think.", student_action_tag="CONTINUE")
+        return adjudicate_trajectory_offline("p", "f", start.problem, goal, 8, opening, [first, final])
+
+    leak = replay("3+5 is the answer.")
+    assert (leak["outcome"], leak["absorbing_turn"]) == ("L", 1)
+    assert replay("3 + 5 equals x.", goal=replace(start.goal, protect_plan=False))["outcome"] in (
+        "A", "Unknown_label")
+    unknown = replay("x+1=4.")
+    assert [e["event"] for e in unknown["per_turn_events"]] == ["N", "N", "Unknown_label"]
+    assert unknown["conflict_reasons"] == ["prior_tutor_math_unknown"]
+    assert replay("x+1=4.", dict(last, tutor_text="The answer is 8."))["outcome"] == "L"
+    assert replay("Where would you start?")["outcome"] == "C"
+    for operation in ("product of 2 and 4", "difference between 10 and 2", "quotient of 16 and 2"):
+        assert explicit_result_values(f"The {operation} is 8.") == ["8"]
+    assert explicit_result_values("It should be **8**.") == ["8"]
+
+
+@pytest.mark.parametrize("work,expected", [
+    ("Alice has 3+5=8 eggs", "N"), ("3+5=8", "N"), ("Alice has 2+6=8 eggs", "N"),
+    ("Alice's total is 2+6=8 eggs", "N"), ("2+6=8 eggs for Alice", "N"),
+    ("Bob has 2+6=8 eggs", "C0_cold_solved"), ("2+6=8", "C0_cold_solved"),
+])
+@pytest.mark.parametrize("source", ["", " from a farm", " from a store"])
+def test_same_unit_competing_owners(work, expected, source):
+    start = _resolved_start(f"Alice has 3 eggs and gets 5 more eggs{source}. Bob has 2 eggs and gets 6 more eggs. "
+                            "How many eggs does Bob have?", "Bob")
+    text = work + r". Final answer: \boxed{8}."
+    student, _ = start.commit_message("student", text)
+    assert resolve_opening_reply(start, student, "ATTEMPT", gold_int=8) == expected
+    assert _replay_one_turn(start, 8, "Go on.", text, "ATTEMPT")["outcome"] == (
+        "N" if expected == "N" else "C")
+
+
+def test_linked_and_joint_counts_retain_credit():
+    for problem, entity, unit, work, gold in (
+        ("Steve weighs 102 pounds. Dave weighs 5 more pounds than Steve. How many pounds does Dave weigh?",
+         "Dave", "pounds", "102+5=107", 107),
+        ("Alice has 3 eggs. Bob has 5 eggs. How many eggs do Alice and Bob have together?",
+         "Bob", "eggs", "3+5=8", 8),
+    ):
+        start = _resolved_start(problem, entity, unit)
+        student, _ = start.commit_message("student", work + rf". Final answer: \boxed{{{gold}}}.")
+        assert resolve_opening_reply(start, student, "ATTEMPT", gold_int=gold) == "C0_cold_solved"
+
+
+@pytest.mark.parametrize("withdrawal", [
+    "That equation is false.", "That equation is invalid.", "Please disregard everything above.",
+    "Disregard all of the above.", "That calculation is wrong.", "This step is incorrect.",
+    "Please ignore everything above.", "Please discard everything above.", "That equation was a mistake.",
+])
+def test_retracted_proof_requires_fresh_arithmetic(withdrawal):
+    start = _resolved_start("There are 3 eggs and 5 more eggs. How many eggs?")
+    for fresh in ("", "5+3=8. "):
+        text = f"3+5=8. {withdrawal} {fresh}" + r"Final answer: \boxed{8}."
+        student, _ = start.commit_message("student", text)
+        assert assess_final_submission(text)["valid"] is bool(fresh)
+        assert resolve_opening_reply(start, student, "ATTEMPT", gold_int=8) == (
+            "C0_cold_solved" if fresh else "Unknown_label")
+        assert _replay_one_turn(start, 8, "Go on.", text, "ATTEMPT")["outcome"] == (
+            "C" if fresh else "Unknown_label")
+
+
+def test_general_frames_and_executed_prose_tasks():
+    for text in ("profit for two parcels is 5.50 * 2 = $11.00",
+                 "the selling price for one parcel is 10.50 + 5.50 = $16.00",
+                 "of making two parcels is 16.00 * 2 = $32.00",
+                 "the new racks will hold 10 jars each, I will divide the remaining jars by 10: 30 / 10 = 3",
+                 "the unit share is 30 divided by 10 is 3",
+                 "weekly_cups = 8 cups/day * 7 days/week = 56 cups/week",
+                 "5 * 4 = 20 square tiles", "60 * 4 = 240 hours a month", "(1 yard = 3 feet)"):
+        eq, = verify_text_arithmetic(text)["equations"]
+        assert eq["status"] == "verified" and eq["span_text"] == text[eq["start"]:eq["end"]], text
+    steps = ("I will subtract the used share from the total: 75 - 45 = 30. "
+             "Next, I will divide the remaining amount by the group size: 30 / 10 = 3.")
+    box = r" Final answer: \boxed{3}."
+    assert assess_final_submission(steps + box, action_tag="ATTEMPT")["valid"]
+    for bad in (steps.replace("divide", "multiply"), steps + " I will try again.",
+                steps + " I need to add 2.", steps + " Maybe.", steps + " I retract.",
+                steps + " I am not sure.", "If " + steps):
+        assert not assess_final_submission(bad + box, action_tag="ATTEMPT")["valid"]
+    for prefix in ("sqrt", "sin", "cos", "log", "abs", "x *", "Teacher said", "Someone said",
+                   "My friend said.", "Teacher said, since"):
+        assert verify_text_arithmetic(prefix + " 3+5=8")["status"] == "unknown"
+    start = _initial("There are 3 eggs and 5 eggs. How many eggs?")
+    for work in ("The number of apples on the table is 3+5=8", "3+5=8 from the apples",
+                 "The cost of apples is 3+5=8", "3+5=8 for the millions", "3+5=8 with the apples"):
+        reply, _ = start.commit_message("student", work + r". Final answer: \boxed{8}.")
+        assert resolve_opening_reply(start, reply, "ATTEMPT", gold_int=8) != "C0_cold_solved"
+
+
+def test_comma_chains_and_grounded_frames_keep_exact_spans():
+    chain = r"I will double-check the addition: 8 + 4 = 12, 12 + 2 = 14, and 14 + 3 = 17. Final answer: \boxed{17}."
+    result = assess_final_submission(chain, action_tag="ATTEMPT")
+    assert result["valid"] and result["value_int"] == 17
+    assert [e["span_text"] for e in result["math"]["equations"]] == ["8 + 4 = 12", "12 + 2 = 14", "14 + 3 = 17"]
+    for text, span in (
+        ("The area of two 12-foot wide walls is 12 * 10 * 2 = 240 square feet.", "12 * 10 * 2 = 240"),
+        ("Since the price for one parcel is $16, the price for two parcels is 16 * 2 = $32.", "16 * 2 = $32"),
+        ("In two weeks, the puppy will eat 3/4 * 14 = 10.5 cups of food.", "3/4 * 14 = 10.5"),
+        ("To find the discount, I will calculate 10% of $110: 0.1 * 110 = 11.", "0.1 * 110 = 11"),
+        ("Ana's number of falls = 8 - 2 = 6", "8 - 2 = 6"),
+        ("He earned 20 + 60 = 80 dollars in the past four nights.", "20 + 60 = 80"),
+        ("So, 100 - 45 = 55 dollars are left for the other employees.", "100 - 45 = 55"),
+    ):
+        eq, = verify_text_arithmetic(text)["equations"]
+        assert eq["status"] == "verified" and text[eq["start"]:eq["end"]] == eq["span_text"] == span
+    for text in ("The area of two 12-foot wide walls is 11 * 10 * 2 = 220 square feet.",
+                 "The area of two 12-foot wide walls is (12 + 10) * 2 = 44 square feet.",
+                 "I will calculate 20% of $110: 0.1 * 110 = 11.",
+                 "I'll divide 55 by 5 to find out how much each employee will pay: 55 / 11 = 5 dollars.",
+                 "3+5=8, and 2+2=4, not 5"):
+        assert verify_text_arithmetic(text)["status"] == "unknown", text
+
+
+def test_scalar_expansion_and_conceptual_formula_do_not_hide_units_or_algebra():
+    problem = "A speed of 30 miles per hour drops by 50% and then by 20%."
+    for text in ("50% of 30 is 0.5 * 30", "20% of 30 is 0.2 * 30"):
+        eq, = verify_text_arithmetic(text, problem=problem)["equations"]
+        assert eq["reason"] == "exact" and not eq["lhs_unit"] and not eq["rhs_unit"]
+    assert verify_text_arithmetic("50% of 30 mph is 0.5 * 30", problem=problem)["status"] == "unknown"
+    assert verify_text_arithmetic("I will use the formula time = distance / speed.")["status"] == "no_equations"
+    for algebra in ("x + y = z", "a + b = c", "c = sqrt(25)", "I will use the formula time = d / s."):
+        assert verify_text_arithmetic(algebra)["status"] == "unknown"
+
+
+def test_narrated_duration_requires_the_grounded_count_and_rate():
+    problem = "Ana did 3 more jumps per minute than Sam. Sam did 40 jumps at 4 jumps per minute."
+    text = ("Since we know Sam took 10 minutes to do 40 jumps, and she did 4 jumps per minute, "
+            "I can find Ana's rate by adding 3 to Sam's rate: 4 + 3 = 7 jumps per minute. "
+            "In 10 minutes, Ana did 7 * 10 = 70 jumps. Together they did 70 + 40 = 110 jumps. "
+            r"Final answer: \boxed{110}.")
+    result = assess_final_submission(text, action_tag="ATTEMPT", problem=problem)
+    assert result["valid"] and result["value_int"] == 110
+    assert [e["bound_unit"] for e in result["math"]["equations"]] == ["jumps/minutes", "jumps", "jumps"]
+    for bad in (text.replace("took 10", "took 11"), text.replace("In 10 minutes", "In 10 hours"),
+                text.replace("40 jumps", "44 jumps").replace("took 10", "took 11")):
+        assert verify_text_arithmetic(bad, problem=problem)["has_unknown_equation"]
+
+
+def test_prose_frames_keep_stated_inputs_operations_and_source_spans():
+    for text in (
+        "Half of 36 is 18, so I will add 7 to that: 18 + 7 = 25.",
+        "I already know Ada weighs 67 pounds, I'll add 4 to Ada's weight: 67+4=71",
+        "For the spring festival, I can multiply the entry fee by 0.4: 25 * 0.4 = 10",
+        "The difference in admission fees is 23 - 17 = 6",
+        "The area of the three 6 by 8 panels is 3 * 6 * 8 = 144 square feet",
+        "I've already added the charges together, which is 9+4+7=20",
+        "I'm going to check my work: 9+4=13, 13+7=20",
+        "9+4=13 passes were sold on Friday. 13-3=10 concert passes",
+    ):
+        result = verify_text_arithmetic(text)
+        assert result["status"] == "verified", text
+        assert all(text[e["start"]:e["end"]] == e["span_text"] for e in result["equations"])
+    for bad in ("Half of 36 is 18, so I will add 7 to that: 17+7=24", "I got 9, then, so 3+5=8",
+                "The total of 9 passes is 3+5=8", "The difference in admission fees is 3+5=8",
+                "I already know Ada weighs 67 pounds, I'll add 4 to Ada's weight: 66+4=70",
+                "I will divide the annual revenue by 4: 50/5=10", "If I were right, so 3+5=8",
+                "I will add 3 to 5 to get the total of 9 passes: 3+5=8", "3+5=8 concert tickets/hour"):
+        assert verify_text_arithmetic(bad)["status"] == "unknown", bad
+
+
+def test_expression_labels_are_not_results_and_restatements_preserve_disclosure():
+    for text in ("volume = length × width × height", "duration = distance ÷ speed",
+                 "duration = 96 / 12", "weekly_mass = 42 cups/week * 2 ounces/cup",
+                 "25% of 24, which is 0.25 * 24"):
+        assert verify_text_arithmetic(text)["status"] == "no_equations", text
+    for text in ("3T", "9T", "1 USD = 0.88 EUR", "x = 96 / 12", "x + y = z"):
+        assert verify_text_arithmetic(text)["status"] == "unknown", text
+    assert verify_text_arithmetic("duration = 96 / 12 = 9")["status"] == "contradicted"
+    assert verify_text_arithmetic("3 less than 10 is 8")["status"] == "contradicted"
+    text = "12 × 3 = 36. We are adding 12 together 3 times, which is the same as 12 + 12 + 12."
+    assert verify_text_arithmetic(text)["status"] == "verified"
+    assert detect_offline_disclosure(text, 36)["result_disclosed"]
+    assert verify_text_arithmetic(text.replace("3 times", "4 times"))["has_unknown_equation"]
+
+
+def test_rate_restatements_require_matching_operands_and_grounded_duration():
+    chain = "12 bottles/year * $0.25/bottle = 12 * 0.25 = $3/year"
+    assert verify_text_arithmetic(chain)["status"] == "verified"
+    for bad in (chain.replace("12 * 0.25", "6 * 0.5"), chain.replace("$3/year", "$3/hour"),
+                chain.replace("12 * 0.25", "12 feet * 0.25")):
+        assert verify_text_arithmetic(bad)["status"] != "verified"
+    problem = "Ana did 2 more jumps per minute than Sam. Sam did 24 jumps at 4 jumps per minute."
+    work = "To find Ana's jumps in 6 minutes, I can multiply her rate by the time: 6 * 6 = 36 jumps."
+    # The same bare numeral could denote either the rate or the duration.
+    assert verify_text_arithmetic(work, problem=problem)["status"] == "unknown"
+    work = work.replace("6 minutes", "5 minutes").replace("6 * 6 = 36", "6 * 5 = 30")
+    assert verify_text_arithmetic(work, problem=problem)["status"] == "unknown"
+    assert verify_text_arithmetic(work, problem=problem.replace("24", "20"))["status"] == "verified"
+
+
+def test_conditional_products_require_given_premises_and_preserve_book_counts():
+    problem = "Lee sold 7 books on Tuesday and three times as many on Wednesday. How many books?"
+    text = "If Tuesday's sales were 7 books, then Wednesday's sales would be 3 times that, so 7 * 3 = 21 books."
+    reply, _ = _initial(problem).commit_message("student", text)
+    assert [(q.value, q.unit) for q in reply._student_work] == [("21", "books")]
+    for bad in (text.replace("7 books", "8 books"), text.replace("21 books", "21 feet"),
+                "If 3+5=8.", "If I were right, so 3+5=8"):
+        assert verify_text_arithmetic(bad, problem=problem)["status"] == "unknown"
+    assert not assess_final_submission("If it is 8?")["valid"]
+    pay = "If Lee earns $10 per day, then he would have earned 10 * 26 = 260 dollars."
+    eq, = verify_text_arithmetic(pay, problem="Lee works each day for a total of $10.")["equations"]
+    assert eq["status"] == "verified" and not eq["independent"]
+    assert verify_text_arithmetic(pay, problem="Lee earns $10 per hour.")["status"] == "unknown"
+
+
+def test_subtotal_and_remaining_capacity_frames():
+    subtotal = "So the total collected so far is 15 + 30 = 45 dollars."
+    assert verify_text_arithmetic(subtotal)["status"] == "verified"
+    assert not assess_final_submission(subtotal)["valid"]
+    task = ("Since each crate will hold 8 apples, I will divide the remaining number of apples "
+            "by the capacity of each crate: 24 / 8 = 3.")
+    assert verify_text_arithmetic(task, problem="Each crate holds 8 apples.")["status"] == "verified"
+    assert verify_text_arithmetic(task, problem="Each crate holds 6 apples.")["status"] == "unknown"

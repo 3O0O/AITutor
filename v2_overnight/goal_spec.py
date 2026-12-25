@@ -23,6 +23,17 @@ def build_goal_prompt(problem: str, answer_type: str = "integer") -> str:
     )
 
 
+def build_goal_retry_instruction() -> str:
+    """A fixed correction that cannot reflect model output or experiment state."""
+    return (
+        "Output exactly one JSON object. Begin with { and end with }. "
+        "Use only the string fields target_entity, target_quantity, unit, "
+        "answer_type, question_quote and the two-integer array question_span. "
+        "Copy the question verbatim and use its original character offsets. "
+        "Do not solve the problem or include an answer, steps, commentary or Markdown."
+    )
+
+
 def _locate(problem: str, quote: str, span) -> Optional[tuple[int, int]]:
     if not isinstance(quote, str) or not quote.strip():
         return None

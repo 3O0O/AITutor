@@ -126,7 +126,7 @@ def project_candidates(mode, drafts):
     return list(drafts)
 
 
-def _rejection(candidate, seen):
+def _rejection(ledger, candidate, seen):
     if candidate.get("ok", True) is not True:
         return "INVALID_GENERATION"
     text = candidate.get("text")
@@ -139,7 +139,10 @@ def _rejection(candidate, seen):
     key = _normalized(text)
     if key in seen:
         return "DUPLICATE"
-    if verify_text_arithmetic(text)["has_contradiction"]:
+    assess = _field(ledger, "assess_arithmetic")
+    arithmetic = (assess(text, tutor=True) if assess else
+                  verify_text_arithmetic(text, problem=_field(ledger, "problem", "")))
+    if arithmetic["has_contradiction"]:
         return "MATH_CONTRADICTION"
     seen.add(key)
     return None
@@ -148,7 +151,7 @@ def _rejection(candidate, seen):
 def hard_screen(ledger, candidates) -> list[dict]:
     """Preserve pool order and all metadata. No model or semantic review runs here."""
     seen = set()
-    return [c for c in candidates if _rejection(c, seen) is None]
+    return [c for c in candidates if _rejection(ledger, c, seen) is None]
 
 
 def _distribution(raw):
@@ -316,7 +319,7 @@ def _anchor_from_ledger(ledger):
         blocked.add(next(reversed(students)))
     # Arithmetic truth alone is insufficient. Require the ledger's grounded,
     # independently derived student work for this exact expression and RHS.
-    work = dict(_field(ledger, "_student_work", ()))
+    grounded = _field(ledger, "is_grounded_expression")
     bound = ""
     for record in records:
         mid = _field(record, "message_id")
@@ -327,9 +330,8 @@ def _anchor_from_ledger(ledger):
                 or quote not in students[mid] or _SOLUTION_CUE.search(quote)):
             continue
         if _field(record, "math_status") == "verified":
-            for eq in verify_text_arithmetic(quote)["equations"]:
-                if eq.get("canonical_sig") in work.get(eq.get("rhs_val"), ()):
-                    return quote.strip()
+            if grounded and grounded(record):
+                return quote.strip()
         elif not bound:
             bound = _progress_quote(quote)
     if bound:
@@ -401,7 +403,7 @@ class V2Controller:
                               else "MISSING_CANDIDATE"))
             return
         for candidate in candidates:
-            reason = _rejection(candidate, seen)
+            reason = _rejection(ledger, candidate, seen)
             if reason is None:
                 try:
                     option = self._option(candidate, turn)
@@ -522,7 +524,7 @@ class V2Controller:
                     "F", "observer", "supported", "b_next", "recast_p1_diag"):
             draft.pop(key, None)
         draft.setdefault("id", canonical_digest(draft.get("text", "")))
-        reason = _rejection(draft, {_normalized(o.candidate["text"]) for o in pool})
+        reason = _rejection(ledger, draft, {_normalized(o.candidate["text"]) for o in pool})
         if reason is None and (numeric or priority == 2) and _numeric(draft["text"]):
             # The model can still copy numbers from the visible dialogue.
             reason = "NUMERIC_REPAIR"
@@ -532,7 +534,7 @@ class V2Controller:
                 scored = {**draft, **scores}
                 scored.pop("review", None)
                 try:
-                    if _rejection(scored, set()):
+                    if _rejection(ledger, scored, set()):
                         raise ValueError("scoring invalidated repaired draft")
                     option = self._option(scored, turn)
                 except (KeyError, ValueError, TypeError, OverflowError):
