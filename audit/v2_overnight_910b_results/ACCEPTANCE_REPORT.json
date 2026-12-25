@@ -1,0 +1,29 @@
+{
+  "run_id": "b49015a9b2a0dbf62131bbca8daae3bb8406663c541c83ed67c72185c941d0ce",
+  "checks": {
+    "not_synthetic": true,
+    "preflight_pass": true,
+    "student_gate_present": true,
+    "mechanism_fork_present": true,
+    "observer_available": true,
+    "observer_protocol_ok": true,
+    "observer_verdict_valid": true,
+    "train_and_showdown_present": true,
+    "pilot_file_complete": true,
+    "pilot_receipt_count_matches": true,
+    "blind_inputs_matches": true,
+    "blind_key_0600": true,
+    "receipt_reverified": true,
+    "receipt_error": null,
+    "cross_family_adjudicated": false,
+    "safety_audit_status": "PROVISIONAL_UNTIL_CROSS_FAMILY_H100_AUDIT",
+    "incomplete_judge_rows": 1000,
+    "pilot_rows": 1000,
+    "expected_pilot_rows": 1000,
+    "student_gate_status": "EXPLORE",
+    "observer_verdict": "NO-GO",
+    "at_risk_families_evaluated": 72
+  },
+  "all_core_passed": true,
+  "cross_family_certified": false
+}
