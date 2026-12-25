@@ -2457,7 +2457,7 @@ class Experiment:
             "student": request(row, "gate", STUDENT_SYSTEM_PROMPT, student_context,
                                variant="T", max_tokens=TOKEN_CAPS["student_gate"]),
             "tutor": request(row, "draft", TUTOR_SYSTEM_PROMPT, context +
-                             "\nIn about 300 words, discuss how to check units in a drawing. "
+                             "\nIn about 220 words of concise prose (no bullet lists), discuss how to check units in a drawing. "
                              "End with a single open question.", 3, act=PEDAGOGICAL_ACTS[2], pool="acts",
                              slot=2, max_tokens=TOKEN_CAPS["tutor_draft"], json_mode=False)}
         report = {}
