@@ -2121,3 +2121,89 @@ def test_intermediate_quantities_do_not_contradict_the_final_answer():
         assert final_declaration_values(text) == {"10"}, text
         assert not detect_offline_disclosure(phrase, 6)["result_disclosed"], phrase
         _check_apple_student_reply(start, text, 10, conflict=False)
+
+
+def test_prose_framed_numeric_equations_and_adversarial_boundaries():
+    # Real student prose-framed equations keep verbatim offsets and exact arithmetic.
+    for text, expected_span in (
+        ("So, 12 * 1.5 = 18.", "12 * 1.5 = 18"),
+        ("which is 2*5=10", "2*5=10"),
+        ("I had 20*5=100 for the model cars", "20*5=100"),
+        ("20*.4=8 red apples from the first tree", "20*.4=8"),
+        ("he can make 7 * 6 = 42 pizzas", "7 * 6 = 42"),
+        ("The earnings from cola is 15 * 3 = 45", "15 * 3 = 45"),
+        ("3 * 6 = 18 for the white T-shirts", "3 * 6 = 18"),
+        ("62 * 4 = 248 (the revenue from children)", "62 * 4 = 248"),
+        ("10*5 is actually 50", "10*5 is actually 50"),
+        ("I divide the cost by 5: 50 / 5 = 10", "50 / 5 = 10"),
+        ("I will subtract $16 from $56: $56 - $16 = $40", "$56 - $16 = $40"),
+        ("1 pound = 16 ounces", "1 pound = 16 ounces"),
+    ):
+        math = verify_text_arithmetic(text)
+        assert math["status"] == "verified", (text, math)
+        eq, = math["equations"]
+        assert text[eq["start"]:eq["end"]] == eq["span_text"] == expected_span
+
+    # Verbal purpose clauses ("to get the total") are not broken equations.
+    purpose = "I multiplied 15 and 12 to get the total number of eggs. 15 * 12 = 180."
+    math = verify_text_arithmetic(purpose)
+    assert math["status"] == "verified" and not math["has_unknown_equation"], math
+
+    # Contradictions inside prose-framed equations and imperial mass units are caught.
+    for bad in (
+        "20*5=101 for the model cars",
+        "20*.4=9 red apples",
+        "I divide the cost by 5: 50 / 5 = 11",
+        "10*5 is actually 51",
+        "1 pound = 1 ounce",
+        "3 apples = 3 oranges",
+    ):
+        assert verify_text_arithmetic(bad)["status"] == "contradicted", bad
+
+    # Adversarial boundaries: never salvage algebra, leading numbers, ratios, or repudiations.
+    for adversarial in (
+        "5 is 2 + 2 = 4",
+        "5 is 2 + 3 = 5",
+        "I lost -3 + 5 = 2",
+        "3 * 5 = 15 x",
+        "3 * 5 = 15 a",
+        "3 * 5 = 15 minus x",
+        "3 + 2 = 5 (wrong)",
+        "3 + 2 = 5 not 6",
+        "I calculated 12: 3 + 5 = 8.",
+        "I multiplied 3 by 5 to get x",
+        "1 pound = 453.59 grams",
+        "3 apples = 3 red oranges",
+        "$2 = 2 extra cents",
+    ):
+        math = verify_text_arithmetic(adversarial)
+        assert math["status"] != "verified", (adversarial, math)
+
+
+def test_completed_step_narration_vs_true_noncompletion_before_terminal_box():
+    # Completed multi-step narration ending with a standalone terminal box is valid.
+    for completed, value in (
+        (r"I see what I did wrong. I made a mistake in my multiplication. 10*5 is actually 50. "
+         r"Now I just need to add all of these together: 100+50+10=160. Final answer: \boxed{160}.", 160),
+        (r"But I think I made another mistake. 10*5 = 50. 100 + 50 + 10 = 160. Final answer: \boxed{160}.", 160),
+        (r"Now I need to add the cost: 100+50+10=160. So, I'll add 100+50+10=160. Final answer: \boxed{160}.", 160),
+        (r"I see what I did wrong. So, I will try again. 2*400 = 800. Final answer: \boxed{800}.", 800),
+    ):
+        sub = assess_final_submission(completed, action_tag="ATTEMPT")
+        assert sub["valid"] and sub["value_int"] == value, (completed, sub)
+
+    # True non-completion, uncertainty, or unexecuted future steps MUST remain unfinished.
+    for unfinished in (
+        r"3+5=8. I still need to add 2. Final answer: \boxed{8}.",
+        r"3+5=8. I need help. Final answer: \boxed{8}.",
+        r"3+5=8. I need more time. Final answer: \boxed{8}.",
+        r"3+5=8. I need to check if this is right. Final answer: \boxed{8}.",
+        r"3+5=8. I will try 10 next. Final answer: \boxed{8}.",
+        r"3+5=8. I'll try something else. Final answer: \boxed{8}.",
+        r"I need to add 5.",
+        r"I'll add 3 and 5.",
+        r"If x = 2, then \boxed{2}.",
+    ):
+        res = extract_final_answer_strict(unfinished)
+        assert res["unfinished"] and not res["found"], (unfinished, res)
+

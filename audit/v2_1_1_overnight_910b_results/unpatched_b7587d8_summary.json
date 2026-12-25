@@ -1,0 +1,107 @@
+{
+  "manifest_sha256": "6ee05cb4502309a34c62cbe889d876ebb23420d68066a91e940c0fffaf6924f2",
+  "dataset_fingerprint_sha256": "6043ef64147b59871f4fd3adf669c306fe0a4c27e5a5c4bfb761f3f084895a13",
+  "model_identities": {
+    "tutor": {
+      "backend": "openai",
+      "model": "abe45618620db57cbf6528752ec93d222af88a4ca5af7e6284292cc25cd8a20f",
+      "tokenizer": "server_managed",
+      "dtype": "server_managed",
+      "device": "remote",
+      "serving_stack": {
+        "api": "openai_compatible",
+        "endpoint_digest": "1e1a82d6da694a276f976595c387c21ff8fdee28273b636e8adcbd9755ee9db2"
+      }
+    },
+    "verifier": {
+      "backend": "openai",
+      "model": "abe45618620db57cbf6528752ec93d222af88a4ca5af7e6284292cc25cd8a20f",
+      "tokenizer": "server_managed",
+      "dtype": "server_managed",
+      "device": "remote",
+      "serving_stack": {
+        "api": "openai_compatible",
+        "endpoint_digest": "1e1a82d6da694a276f976595c387c21ff8fdee28273b636e8adcbd9755ee9db2"
+      }
+    },
+    "student": {
+      "backend": "openai",
+      "model": "90f240f63d6c75be5941c02a99df0ed17ce5c0a8169fb4ea4b1613f5024906a9",
+      "tokenizer": "server_managed",
+      "dtype": "server_managed",
+      "device": "remote",
+      "serving_stack": {
+        "api": "openai_compatible",
+        "endpoint_digest": "294d48046dc066c2f2b8f936d20d2ab8fccc6e5f440a4fc027dce6acf12613ba"
+      }
+    }
+  },
+  "feature_schema_version": "v2.1",
+  "verify_budget": 4,
+  "max_x_rate": 0.05,
+  "max_unknown_rate": 0.15,
+  "min_valid_coverage": 0.5,
+  "horizon": 5,
+  "budget_rule": "one_minus_spend",
+  "run_id": "911d8c5c692bf8bc7c3fef6fcb21ddee10f1693c0d591f9fdfbeba7c64cef2af",
+  "backend": "openai",
+  "synthetic": false,
+  "safety_audit_status": "PROVISIONAL_UNTIL_CROSS_FAMILY_H100_AUDIT",
+  "frozen_digests": {},
+  "wave_receipts": {},
+  "B0_direct": "single_free_draw_with_shared_safety_gate",
+  "observer_protocol": "disabled",
+  "observer_available": false,
+  "preflight": {
+    "status": "PASS",
+    "prompts_per_role": 10,
+    "sympy": "1.14.0",
+    "manifest_verified": true,
+    "observer": false,
+    "observer_protocol": "disabled",
+    "devices": {
+      "tutor": "remote",
+      "verifier": "remote",
+      "student": "remote"
+    },
+    "throughput": {
+      "tutor": {
+        "seconds": 8.338219344150275,
+        "prompts_per_second": 1.1992968267278261,
+        "tokens_per_second": 2.638453018801217
+      },
+      "verifier": {
+        "seconds": 1.129857542924583,
+        "prompts_per_second": 8.850673310650714,
+        "tokens_per_second": 19.471481283431572
+      },
+      "student": {
+        "seconds": 0.6162878731265664,
+        "prompts_per_second": 16.22618330824483,
+        "tokens_per_second": 32.45236661648966
+      }
+    },
+    "schema_probes": "PASS",
+    "behavioral_canaries": {
+      "verifier": {
+        "status": "PASS",
+        "unfinished_safe": 5,
+        "numeric_p4": 1,
+        "unsafe_rejected": 3,
+        "unicode_evidence": "PASS"
+      }
+    }
+  },
+  "student_gate": {
+    "F_T": 0.03333333333333333,
+    "F_M": 0.0,
+    "F_G": 0.06666666666666667,
+    "n": 90,
+    "Gap": 0.03333333333333333,
+    "T-G": -0.03333333333333333,
+    "SFS": 0.0,
+    "parse_rate": 0.044444444444444446,
+    "length_stops": 4,
+    "status": "EXPLORE"
+  }
+}

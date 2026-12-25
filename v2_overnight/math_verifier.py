@@ -134,6 +134,8 @@ _UNITS = {
     "cm": ("length", Rational(25, 762), r"centimet(?:er|re)s?|cm"),
     "kg": ("mass", 1000, r"kilograms?|kg"),
     "grams": ("mass", 1, r"grams?|g"),
+    "pounds": ("mass_imp", 16, r"pounds?|lbs?"),
+    "ounces": ("mass_imp", 1, r"ounces?|oz"),
     "liters": ("volume", 1000, r"lit(?:er|re)s?|l"),
     "ml": ("volume", 1, r"millilit(?:er|re)s?|ml"),
     "pairs": ("pairs", 1, r"pairs?(?:\s+of\s+shoes)?"),
@@ -466,8 +468,13 @@ _UNFINISHED = re.compile(
 )
 _TERMINAL_BOX = re.compile(r"\\boxed\s*\{([^{}]+)\}\s*\$?[.!]?\s*$")
 _CORRECTION = re.compile(
-    r"\b(?:wait|actually|(?:i think )?i (?:made (?:a mistake|an error)|was (?:wrong|incorrect)|"
-    r"got it wrong)|let me (?:recheck|recalculate|redo|try again))\b", re.I | re.ASCII,
+    r"\b(?:wait|actually|(?:i think )?i (?:made (?:(?:a|another|an(?: earlier| previous)?)\s+(?:calculation\s+)?)?(?:mistake|error)|"
+    r"was (?:wrong|incorrect)|got it wrong)|(?:what i did|where i went) wrong|"
+    r"(?:let me (?:recheck|recalculate|redo|try again)|i will try again))\b", re.I | re.ASCII,
+)
+_STEP_NARRATION = re.compile(
+    r"(?<!still\s)\bneed\s+to\b|\bi['’]ll\s+(?:add|subtract|multiply|divide)\b",
+    re.I | re.ASCII,
 )
 _FINAL_LABEL = r"\b(?:final(?:\s+(?:answer|result|total|cost|price))?|answer|result|total)\b"
 _CONCLUSION = r"\b(?:(?:i|we) (?:get|got)|it is|it['’]s|therefore|thus|so)\b"
@@ -519,7 +526,7 @@ def _final_candidate(text: str) -> tuple[str, str]:
 
 
 def _corrected_box(text: str) -> bool:
-    """Only a definite integer conclusion can supersede a prior correction."""
+    """Only a definite integer conclusion can supersede a prior correction or step narration."""
     box = _TERMINAL_BOX.search(text)
     if not box or not is_valid_scalar_integer(box[1])[0]:
         return False
@@ -527,12 +534,23 @@ def _corrected_box(text: str) -> bool:
     if r"\boxed" in before or "?" in before:
         return False
     # Require the final sentence to contain just the conclusion. In the
-    # earlier text, remove only the correction itself, never a whole clause.
+    # earlier text, remove only explicit retrospective corrections or completed
+    # step-narration cues ("need to", "I'll add/..."), never genuine
+    # non-completion ("still need", "haven't finished") or uncertainty.
     boundary = max((m.end() for m in _SENTENCES.finditer(before)), default=0)
     prefix, conclusion = before[:boundary], before[boundary:].strip()
     if not _BOX_INTRO.fullmatch(conclusion):
         return False
-    if not _CORRECTION.search(prefix) or _UNFINISHED.search(_CORRECTION.sub(" ", text)):
+    cleaned_prefix = _CORRECTION.sub(" ", prefix)
+    cleaned_prefix = _STEP_NARRATION.sub(" ", cleaned_prefix)
+    # A leading premise clause ("If ...") in an earlier sentence of a completed
+    # multi-sentence solution is not an unfinished trailing fragment.
+    if boundary > 0:
+        cleaned_prefix = re.sub(r"^\s*if\b", " ", cleaned_prefix, count=1, flags=re.I | re.ASCII)
+    had_resolvable = (cleaned_prefix != prefix)
+    if not had_resolvable:
+        return False
+    if _UNFINISHED.search(cleaned_prefix + " " + conclusion):
         return False
     return len(final_declaration_values(text)) == 1
 
@@ -570,7 +588,7 @@ def extract_final_answer_strict(text: str) -> dict:
 
 _DECLARED_AMOUNT = (
     rf"\s*(?P<amount>{_AMOUNT}|{_WORDS})"
-    rf"(?!\w|[.,]\d|(?:\s*(?:{_UNIT}|\([^()]*\)))?\s*"
+    rf"(?!\w|[.,]\d|(?:\s*(?:{_UNIT}|\([^()]*\)|[a-z]+))?\s*"
     r"(?:[-+*/×÷^=−]|\b(?:times|plus|minus|divided by)\b))"
 )
 _DECLARATION = re.compile(
@@ -580,9 +598,9 @@ _DECLARATION = re.compile(
 )
 _STEP_REPORT = re.compile(
     r"\b(?:(?:i|we) (?:get|got)|(?:that|this) gives(?: you)?)\b" + _DECLARED_AMOUNT +
-    r"(?:\s+(?!for\b)[a-z]+){0,2}\s+"
-    r"(?:for (?:the )?(?:first|second|third|next|1st|2nd|3rd|this|that|initial|intermediate) "
-    r"(?:step|part|basket|box|group|item|row|day|half)|so far|first)\b", re.I | re.ASCII,
+    r"(?:\s+(?!for\b|from\b)[a-z]+){0,3}\s+"
+    r"(?:(?:for|from) (?:the )?(?:first|second|third|next|1st|2nd|3rd|this|that|initial|intermediate) "
+    r"[a-z]+|so far|first)\b", re.I | re.ASCII,
 )
 # "So 2 baskets with 3 apples each" describes givens, not a conclusion of 2.
 _GIVEN_CONTINUATION = re.compile(
@@ -601,7 +619,7 @@ _QUANTITY_SENTENCE = re.compile(
 # One vocabulary for equation parsing, final candidates and disclosure.
 # Context-sensitive links must still distinguish ordinary prose.
 _VERBAL_RESULT = (
-    r"\bis\s+equal\s+to\b|(?P<bare_is>\bis\b)|\b(?:equals?|comes\s+to)\b|"
+    r"\bis\s+equal\s+to\b|(?P<bare_is>\bis(?:\s+actually)?\b)|\b(?:equals?|comes\s+to)\b|"
     r"(?P<to_get>\b(?:to\s+get|and\s+(?:i\s+)?(?:get|got))\b)|"
     r"(?P<gives>\bgives?(?:\s+you)?\b)"
 )
@@ -940,6 +958,8 @@ def _compare(a, b, left, right, approximate):
                   if isinstance(token, _Value) and token.unit for dim, _ in token.unit.powers}
     if {"gallons", "volume"} <= dimensions:
         return "unknown", "unspecified_gallon"
+    if {"mass", "mass_imp"} <= dimensions:
+        return "unknown", "unspecified_mass_conversion"
     if a.conflict or b.conflict or (a.unit and b.unit and a.unit.powers != b.unit.powers):
         return "contradicted", "incompatible_units"
     x = a.unit.scale if a.unit and b.unit else 1
@@ -988,6 +1008,73 @@ def _strip_annotation(match):
     return match[0]
 
 
+_SAFE_PROSE_FORBIDDEN_CHARS = re.compile(r"[\d+*/^×÷−=<>:()\[\]{}%$]|(?<![a-z])-(?![a-z])|-(?![a-z])|(?<![a-z])-", re.I | re.ASCII)
+_SAFE_PROSE_UNSAFE_END = re.compile(
+    rf"(?:\b(?:of|by|per|over|from|into|to|and|or|half|twice|double|triple|quarter|a|i)|{_WORDS})\s*$",
+    re.I | re.ASCII,
+)
+_SAFE_PROSE_SINGLE_VAR = re.compile(r"(?<![a-z'’-])(?!(?:a|i)\b)[a-z](?![a-z-])", re.I | re.ASCII)
+_SAFE_RHS_CORE = re.compile(
+    rf"^(?P<num>{_AMOUNT})(?:\s*(?P<unit>{_UNIT})(?:\s*{_RATE})?)?(?P<tail>\s+.+)$",
+    re.I | re.ASCII,
+)
+_SAFE_RHS_PREP_START = re.compile(
+    r"^(?:for|from|in|on|with|to|at|of|now|left|remaining|total|altogether|together|each|more|less)\b",
+    re.I | re.ASCII,
+)
+_ANY_UNIT_WORD = re.compile(rf"(?<![a-z_]){_UNIT}", re.I | re.ASCII)
+
+
+def _strip_safe_prose_prefix(lhs: str) -> Optional[tuple[int, str]]:
+    """Strip non-mathematical leading prose before an unsigned numeric LHS."""
+    for match in re.finditer(r"(?<=\s)(?:[\d$(]|\.\d|sqrt\()", lhs, re.I | re.ASCII):
+        idx = match.start()
+        prefix = lhs[:idx]
+        if not prefix.strip():
+            continue
+        if (_SAFE_PROSE_FORBIDDEN_CHARS.search(prefix)
+                or _REPUDIATION.search(prefix)
+                or _UNSAFE_INTRO.search(prefix)
+                or _SAFE_PROSE_SINGLE_VAR.search(prefix)
+                or _SAFE_PROSE_UNSAFE_END.search(prefix)):
+            return None
+        return idx, lhs[idx:]
+    return None
+
+
+def _strip_safe_rhs_tail(rhs: str, lhs_has_unit: bool) -> Optional[tuple[str, int, bool]]:
+    """Strip non-mathematical descriptive tail after a numeric RHS, preserving unit checks."""
+    match = _SAFE_RHS_CORE.match(rhs)
+    if not match:
+        return None
+    tail = match["tail"].strip()
+    if not tail:
+        return None
+    # Parenthetical noun label on RHS, using the same strict _is_label check as LHS annotations.
+    if tail.startswith("(") and tail.endswith(")") and "(" not in tail[1:-1] and ")" not in tail[1:-1]:
+        inner = tail[1:-1].strip()
+        if not (_is_label(inner) and (" " in inner or (inner.istitle() and len(inner) >= 3))
+                and not _ATTACHED_UNIT.match(inner)):
+            return None
+        rhs_clean = match["num"] + (" " + match["unit"] if match["unit"] else "")
+        return rhs_clean, match.end("num"), bool(match["unit"])
+    if (_SAFE_PROSE_FORBIDDEN_CHARS.search(tail)
+            or _REPUDIATION.search(tail)
+            or _UNSAFE_INTRO.search(tail)
+            or _WORD_NUMBER.search(tail)
+            or re.search(r"(?<![a-z'’-])(?!(?:a\s+[a-z]{2,}))[a-z](?![a-z-])", tail, re.I | re.ASCII)):
+        return None
+    if lhs_has_unit:
+        if match["unit"]:
+            return match["num"] + " " + match["unit"], match.end("num"), True
+        if _ANY_UNIT_WORD.search(tail) or not _SAFE_RHS_PREP_START.match(tail):
+            return None
+        return match["num"], match.end("num"), False
+    # LHS is unitless: keep any recognized leading unit for metadata while anchoring at the number.
+    rhs_clean = match["num"] + (" " + match["unit"] if match["unit"] else "")
+    return rhs_clean, match.end("num"), bool(match["unit"])
+
+
 def _check(text, start, end, lhs, rhs, approximate=False):
     record = dict(start=start, end=end, span_text=text[start:end],
                   lhs_val=None, rhs_val=None, lhs_unit=None, rhs_unit=None,
@@ -998,17 +1085,51 @@ def _check(text, start, end, lhs, rhs, approximate=False):
         return record
     # Annotations are parser input only. Never reconstruct evidence or its
     # offsets from normalized tokens.
+    lhs_orig = lhs
     lhs = _ANNOTATION.sub(_strip_annotation, lhs)
     noun = _NOUN_RESULT.fullmatch(rhs) if text.endswith(rhs, start, end) else None
     if noun:
         rhs = noun["number"] + " " + noun["unit"]
     try:
-        left, right = _Parser(lhs), _Parser(rhs)
-        a, b = left.parse(), right.parse()
+        try:
+            left = _Parser(lhs)
+            a = left.parse()
+        except (ValueError, ArithmeticError):
+            stripped = _strip_safe_prose_prefix(lhs_orig)
+            if not stripped:
+                raise
+            offset, trimmed_lhs = stripped
+            if _unsafe_prefix(text, start + offset):
+                raise
+            left = _Parser(_ANNOTATION.sub(_strip_annotation, trimmed_lhs))
+            a = left.parse()
+            if not left.operations:
+                raise
+            start += offset
+            record.update(start=start, span_text=text[start:end])
+
+        rhs_trimmed_num_len = None
+        try:
+            right = _Parser(rhs)
+            b = right.parse()
+        except (ValueError, ArithmeticError):
+            rhs_stripped = _strip_safe_rhs_tail(rhs, bool(a.unit)) if text.endswith(rhs, start, end) else None
+            if not rhs_stripped:
+                raise
+            rhs_clean, num_len, _ = rhs_stripped
+            if not a.unit and not left.operations:
+                raise
+            right = _Parser(rhs_clean)
+            b = right.parse()
+            rhs_trimmed_num_len = num_len
+
         if noun and not a.unit and b.unit and b.unit.name != "percent":
             # Keep the displayed unit for comparison and for longer evidence
             # quotes, but anchor plain arithmetic at the last numeric digit.
             numeric_end = end - (noun.end() - noun.end("number"))
+            record.update(end=numeric_end, span_text=text[start:numeric_end], unit_end=end)
+        elif rhs_trimmed_num_len is not None:
+            numeric_end = end - (len(rhs) - rhs_trimmed_num_len)
             record.update(end=numeric_end, span_text=text[start:numeric_end], unit_end=end)
         status, reason = _compare(a, b, left, right, approximate)
         conversion = a.unit != b.unit and (
@@ -1039,18 +1160,23 @@ _LEAD = re.compile(
     re.I | re.ASCII,
 )
 _CUT = re.compile(
-    r"[\r\n;]|\.(?=\s|$)|<<|>>|,\s+(?=[a-z])|"
-    r"\b(?:and then|and so|then|so|therefore|because|since)\b|"
+    r"[\r\n;]|\.(?=\s|$)|<<|>>|,\s+(?=[a-z$\d(])|"
+    r"\b(?:and then|and so|then|so|therefore|because|since)\b,?|"
     r"\b(?:and|but)\s+(?:i\s+)?(?=(?:add|subtract|multipl|divid))", re.I | re.ASCII)
 _QUESTION_CUT = re.compile(_CUT.pattern + rf"|,(?={_CHECK_TAG.pattern}|so\b)", _CUT.flags)
-_PROSE_INTRO = re.compile(r"(?=[^:]*[a-z]{2})[a-z0-9\s$'’.,]{2,256}:\s*", re.I | re.ASCII)
+_PROSE_INTRO = re.compile(r"(?=[^:]*[a-z]{2})[a-z0-9\s$'’.,/-]{2,256}:\s*", re.I | re.ASCII)
 _REPUDIATION = re.compile(
     rf"\b(?:{_NEGATED_AUX}|cannot|not|never|no|avoid|ignore|reject|discard|wrong|incorrect|"
     r"false|invalid|mistake|error|deny|dispute)\b", re.I | re.ASCII,
 )
 _UNSAFE_INTRO = re.compile(r"\b(?:negative|minus|positive|plus|times|divided|ratio)\b", re.I | re.ASCII)
 _NUMERIC_COLON = re.compile(r"\d\s*:\s*(?=[\d$.(+−-])")
-_NUMBERED_INTRO = re.compile(r"\b(?:step\s*\d+|(?:i|we)\s+will\s+use\s+\d+):\s+$", re.I | re.ASCII)
+_NUMBERED_INTRO = re.compile(
+    r"\b(?:step\s*\d+|(?:i|we)\s+will\s+use\s+\$?\d+|"
+    r"(?:add|added|adding|subtract|subtracted|subtracting|multiply|multiplied|multiplying|"
+    r"divide|divided|dividing)\b[^:;\n]{1,64}\b(?:by|and|to|from)\s+\$?\d+(?:[./]\d+)?):\s+$",
+    re.I | re.ASCII,
+)
 _SIDE_SPLIT = re.compile(r"\band\b|,\s+", re.I | re.ASCII)
 _OPERAND = rf"(?:{_AMOUNT}|{_WORDS})(?:\s*{_UNIT})?"
 _VERB_OPS = {
@@ -1209,6 +1335,12 @@ def _clause_checks(text, start, end):
                 continue
             if not _relation_context(link):
                 continue
+            if link["to_get"] and not _ARITHMETIC_LEFT.search(before):
+                after = clause[link.end():]
+                if (not re.search(r"\d", after)
+                        and not _WORD_NUMBER.search(after)
+                        and not _SAFE_PROSE_SINGLE_VAR.search(after)):
+                    continue
         relations.append(link)
     for i, link in enumerate(relations):
         a = relations[i - 1].end() if i else 0
