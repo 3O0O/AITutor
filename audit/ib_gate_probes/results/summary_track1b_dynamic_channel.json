@@ -1,0 +1,50 @@
+{
+  "total_instances": 253,
+  "by_source": {
+    "ALL": {
+      "n_instances": 253,
+      "n_with_ge2_safe1_tests": 34,
+      "mean_1turn_zero_leak_hit_pct": 80.68,
+      "mean_1turn_informed_hit_pct": 95.19,
+      "phase_trap_pct_instances_max_pair_mi_gt_005": 11.76,
+      "phase_trap_mean_max_pair_mi_bits": 0.0364,
+      "phase_trap_mean_pair_mi_bits": 0.0301,
+      "phase_trap_pct_all_safe_pairs_leaking_gt_005": 9.8,
+      "informed_selection_mi_on_safe1_mean_bits": 0.0004,
+      "informed_selection_mi_gt_005_pct": 0.0,
+      "lookahead_2t_mean_gain_pp": 4.709,
+      "lookahead_2t_max_gain_pp": 50.0,
+      "lookahead_2t_pct_gain_ge_5pp": 14.71
+    },
+    "ProgFeed": {
+      "n_instances": 113,
+      "n_with_ge2_safe1_tests": 14,
+      "mean_1turn_zero_leak_hit_pct": 80.23,
+      "mean_1turn_informed_hit_pct": 95.17,
+      "phase_trap_pct_instances_max_pair_mi_gt_005": 28.57,
+      "phase_trap_mean_max_pair_mi_bits": 0.087,
+      "phase_trap_mean_pair_mi_bits": 0.0717,
+      "phase_trap_pct_all_safe_pairs_leaking_gt_005": 23.81,
+      "informed_selection_mi_on_safe1_mean_bits": 0.001,
+      "informed_selection_mi_gt_005_pct": 0.0,
+      "lookahead_2t_mean_gain_pp": 0.0,
+      "lookahead_2t_max_gain_pp": 0.0,
+      "lookahead_2t_pct_gain_ge_5pp": 0.0
+    },
+    "PyMETA": {
+      "n_instances": 140,
+      "n_with_ge2_safe1_tests": 20,
+      "mean_1turn_zero_leak_hit_pct": 81.04,
+      "mean_1turn_informed_hit_pct": 95.21,
+      "phase_trap_pct_instances_max_pair_mi_gt_005": 0.0,
+      "phase_trap_mean_max_pair_mi_bits": 0.001,
+      "phase_trap_mean_pair_mi_bits": 0.001,
+      "phase_trap_pct_all_safe_pairs_leaking_gt_005": 0.0,
+      "informed_selection_mi_on_safe1_mean_bits": -0.0,
+      "informed_selection_mi_gt_005_pct": 0.0,
+      "lookahead_2t_mean_gain_pp": 8.006,
+      "lookahead_2t_max_gain_pp": 50.0,
+      "lookahead_2t_pct_gain_ge_5pp": 25.0
+    }
+  }
+}
