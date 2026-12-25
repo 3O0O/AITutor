@@ -1,0 +1,9 @@
+{
+  "run_id": "c9e77cfaffbc71e2651454694bc28811e1c4ee3ce7206bcf94cf53d77d7191b2",
+  "frozen_stage_b_sha256": "e485114b4880ecb0fe66643df25efa4ff48fd21a94d97b4fa184e461ee49b6de",
+  "frozen_stage_b_free_sha256": "27392ed82bd9dcd1fb1381e965a16b1ff9e12be29e855f24f5d9d0a34ebdc34d",
+  "policy_map_digest": "06256cca0e2b3031abde133fdff924c4f8ca608ecaa44126d7987309726f2dce",
+  "trajectory_count": 1000,
+  "blind_inputs_count": 1000,
+  "pilot_receipt_sha256": "4f78e586f8d9dc69d6dd2fcbfc4b7070c0576b2fe133b22c13f30c5e2931d728"
+}

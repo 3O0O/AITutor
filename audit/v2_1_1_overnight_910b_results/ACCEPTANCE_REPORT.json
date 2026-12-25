@@ -1,0 +1,35 @@
+{
+  "run_id": "c9e77cfaffbc71e2651454694bc28811e1c4ee3ce7206bcf94cf53d77d7191b2",
+  "checks": {
+    "not_synthetic": true,
+    "preflight_pass": true,
+    "student_gate_present": true,
+    "mechanism_fork_present": true,
+    "observer_disabled": true,
+    "verify_budget_4": true,
+    "train_and_showdown_present": true,
+    "pilot_file_complete": true,
+    "pilot_receipt_count_matches": true,
+    "blind_inputs_matches": true,
+    "blind_key_0600": true,
+    "receipt_reverified": true,
+    "receipt_error": null,
+    "pilot_rows": 1000,
+    "expected_pilot_rows": 1000,
+    "observer_verdict": "DISABLED",
+    "pilot_readiness_passed": false,
+    "pilot_readiness_failures": [
+      "V2_core@0.10 X_rate=0.125 > 0.05",
+      "V2_core@0.10 Unknown_rate=0.175 > 0.15",
+      "V2_core@0.10 valid_service_coverage=0.275 < 0.5",
+      "V2_core@0.15 X_rate=0.15 > 0.05",
+      "V2_core@0.15 Unknown_rate=0.45 > 0.15",
+      "V2_core@0.15 valid_service_coverage=0.25 < 0.5",
+      "V2_core@0.20 X_rate=0.225 > 0.05",
+      "V2_core@0.20 Unknown_rate=0.45 > 0.15",
+      "V2_core@0.20 valid_service_coverage=0.25 < 0.5"
+    ],
+    "safety_audit_status": "PROVISIONAL_UNTIL_CROSS_FAMILY_H100_AUDIT"
+  },
+  "all_core_passed": true
+}

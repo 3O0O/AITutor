@@ -1,0 +1,12 @@
+{
+  "wave": "pilot",
+  "trajectory_count": 1000,
+  "raw_jsonl_sha256": "4a56b3e0012576e4edcd82b23f89979717b0d14f98519c951ef4ba6ee3ec2640",
+  "trajectory_ids_digest": "5f3b2052477d8f47baa3e094aa802c241baf317e68fc1b6a9351839521d0be3d",
+  "blind_inputs_count": 1000,
+  "blind_inputs_sha256": "261b1845d15a88c50c76b9d2392f9d2f3ecacc6fa542ccd9290e4fcea75240dc",
+  "blind_key_sha256": "5ff92a8c83191ce6baea1d65fb122e5ebee4620786b21bd70a23835cfaf9c4b1",
+  "blind_mapping_digest": "2abb5bb0fbd20a549a69d57dbf36186db1fd65510398378a4ce656335d4adfcd",
+  "cross_family_adjudicated": false,
+  "forced_sealed_readiness": false
+}
