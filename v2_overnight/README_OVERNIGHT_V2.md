@@ -1,4 +1,4 @@
-# V2.2 隔夜实验 / Overnight V2.2
+# V2.2.1 隔夜实验 / Overnight V2.2.1
 
 > **项目宏观总览与协作者 AI 自治监控简报 / Macro Project Overview & Collaborator AI Brief**: 详见 [PROJECT_OVERVIEW_AND_MONITORING_GUIDE.md](PROJECT_OVERVIEW_AND_MONITORING_GUIDE.md)。
 
@@ -73,6 +73,13 @@ The timestamped log includes sanitized progress, periodic heartbeats and
 exit status.
 
 ```bash
+# 推荐两步前台门控启动（必须使用全新 OUTPUT_DIR，避免混用 v2.2 缓存）
+export OUTPUT_DIR=v2_overnight/runs/overnight_v2_2_1_fresh
+bash v2_overnight/launch_overnight_910b.sh "${run[@]}" --waves 0,1,2
+# 确认 Wave 0 PASS 与 Wave 1/2 健康后，在同一 OUTPUT_DIR 接续 Wave 4（140 封存集保持锁死）
+bash v2_overnight/launch_overnight_910b.sh "${run[@]}" --waves 4 --resume
+
+# 或一键后台顺序运行 0,1,2,4：
 bash v2_overnight/launch_overnight_910b.sh "${run[@]}"
 ```
 
@@ -85,14 +92,14 @@ Keep `OUTPUT_DIR` fixed and pass `--resume` to continue a foreground run.
 Check the final log status before reading the report.
 
 ```bash
-cat "${OUTPUT_DIR:-v2_overnight/runs/overnight_v2_2}/OVERNIGHT_V2_SUMMARY.md"
+cat "${OUTPUT_DIR:-v2_overnight/runs/overnight_v2_2_1}/OVERNIGHT_V2_SUMMARY.md"
 ```
 
 用同一配置重新启动可断点续跑。JSONL 按行校验，损坏或冲突的记录会阻止续跑。
-Use a fresh directory when upgrading from v2.1. Generation and observer caches
+Use a fresh directory when upgrading from v2.1 or v2.2. Generation and observer caches
 use the full `run_id`, which binds the code, data, models, prompts, retry
 policy, task caps, verification budget and readiness thresholds. Resume requires
-matching v2.2 protocol, feature, estimator and retry versions. Missing versions,
+matching v2.2.1 protocol, feature, estimator and retry versions. Missing versions,
 conflicting committed rows or inconsistent receipts stop the run. Cache hits
 replay failures as well as successes. A torn last line can be discarded.
 
