@@ -2120,7 +2120,7 @@ def _matches_narration(frame, left, result):
 
 _ACTION_WORD = re.compile(rf"\b(?:{'|'.join(_VERB_OPS)})\b", re.I | re.ASCII)
 _MEASURE_NAME = (rf"(?:{_SUBTOTAL}|area|height|length|width|distance|speed|time|rate|"
-                 r"sales|wage|demand|supply|discount|growth|production|calculation|answer|result)")
+                 r"sales|wage|demand|supply|discount|growth|production|calculation|equation|answer|result)")
 # Context numbers have explicit grammatical roles. Never cut at an
 # arbitrary comma or search backwards for the last plausible subject.
 _PERSON = rf"(?:s?he|they|{_HEAD})"

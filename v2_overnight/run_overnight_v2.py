@@ -2444,8 +2444,9 @@ class Experiment:
             ("tutor", "How could you check your reasoning with a drawing or a second count?"))]
         context = json.dumps(dict(problem=problem, dialogue=history), ensure_ascii=False)
         instruction = (
-            "Explain your count, a drawing and a check in about 430 words. "
-            "Include a plain numeric equation and submit the final answer "
+            "You are ready to submit your final solution now. "
+            "Explain your count, a drawing and a check in about 430 words, "
+            "include a plain numeric equation, and submit your final answer "
             'with "action_tag": "ATTEMPT".'
         )
         student_context = json.dumps(dict(

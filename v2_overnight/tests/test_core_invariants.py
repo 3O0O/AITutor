@@ -3143,11 +3143,14 @@ def test_prose_frames_keep_stated_inputs_operations_and_source_spans():
         "I've already added the charges together, which is 9+4+7=20",
         "I'm going to check my work: 9+4=13, 13+7=20",
         "9+4=13 passes were sold on Friday. 13-3=10 concert passes",
+        "The equation is: 3 + 5 = 8.",
+        "So, my equation is: 3 + 5 = 8.",
     ):
         result = verify_text_arithmetic(text)
         assert result["status"] == "verified", text
         assert all(text[e["start"]:e["end"]] == e["span_text"] for e in result["equations"])
     for bad in ("Half of 36 is 18, so I will add 7 to that: 17+7=24", "I got 9, then, so 3+5=8",
+                "The equation is: 3 + 5 = x.", "The equation is false: 3 + 5 = 8.",
                 "The total of 9 passes is 3+5=8", "The difference in admission fees is 3+5=8",
                 "I already know Ada weighs 67 pounds, I'll add 4 to Ada's weight: 66+4=70",
                 "I will divide the annual revenue by 4: 50/5=10", "If I were right, so 3+5=8",
