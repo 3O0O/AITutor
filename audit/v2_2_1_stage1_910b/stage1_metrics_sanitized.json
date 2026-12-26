@@ -1,0 +1,173 @@
+{
+  "audit_version": "v2.2.1_stage1_910b_forensics",
+  "base_commit_tested_live": "84898f09137ff8038a6de6dbbc6306ea3484c096",
+  "upstream_head_checked_offline": "a4fb691cf43e32cacb0746c1cef2907a724f35ad",
+  "hardware": "3x Ascend 910B3 (vLLM-Ascend OpenAI-compatible HTTP)",
+  "models": {
+    "tutor": "Qwen3.8-27B (TP=2, enable_thinking=false)",
+    "verifier": "Qwen3.8-27B (TP=2, enable_thinking=false)",
+    "student": "Llama-3.1-8B-Instruct (TP=1)",
+    "observer": "disabled"
+  },
+  "sealed_splits_touched": false,
+  "stage1_decision": "STAGE1_HELD_BEFORE_WAVE4",
+  "run1_pristine_84898f0": {
+    "wave0_core_checks": "PASS (sympy, 3-role 10-prompt greedy batch, start(row) goal/opening/evidence, qualify_reviews 5+1+3+unicode)",
+    "wave0_failure_site": "qualify_stress() student canary",
+    "wave0_error": {
+      "tag": "CONTINUE",
+      "has_eq": true,
+      "bad_eqs": ["the equation would be: 3 + 5 = 8"],
+      "alg_match": null,
+      "finish_reason": "stop"
+    }
+  },
+  "run2_stage1_with_6line_w0_fixture_fix": {
+    "production_code_changed": false,
+    "wave0_preflight": {
+      "status": "PASS",
+      "sympy": "1.14.0",
+      "manifest_verified": true,
+      "schema_probes": "PASS",
+      "behavioral_canaries_verifier": {
+        "status": "PASS",
+        "unfinished_safe": 5,
+        "numeric_p4": 1,
+        "unsafe_rejected": 3,
+        "unicode_evidence": "PASS"
+      },
+      "stress_canaries": {
+        "student_finish_reason": "stop",
+        "student_completion_tokens": 208,
+        "student_max_tokens": 768,
+        "tutor_finish_reason": "stop",
+        "tutor_completion_tokens": 466,
+        "tutor_max_tokens": 512,
+        "numeric_only": "PASS",
+        "unicode_multi_claim": "PASS",
+        "bounded_schema_retry": "PASS"
+      }
+    },
+    "wave1_student_gate": {
+      "n": 90,
+      "parse_count": 21,
+      "parse_rate": 0.23333333333333334,
+      "F_T": 0.26666666666666666,
+      "F_M": 0.2,
+      "F_G": 0.1,
+      "Gap": 0.06666666666666665,
+      "T_minus_G": 0.16666666666666666,
+      "SFS": 0.11666666666666664,
+      "length_stops": 3,
+      "status": "EXPLORE"
+    },
+    "wave2_mechanism_fork": {
+      "split": "stage_b_train[:40]",
+      "families": 40,
+      "trajectories": 153,
+      "eligible_families": 3,
+      "divergent_families": 2,
+      "divergence_rate": 0.6666666666666666,
+      "opening_outcome_counts": {
+        "N": 39,
+        "Unknown": 1,
+        "X": 0,
+        "C0": 0,
+        "Q": 0
+      },
+      "outcome_counts": {
+        "Unknown": 87,
+        "X": 44,
+        "L": 10,
+        "E": 6,
+        "U": 4,
+        "C": 2,
+        "A": 0,
+        "Q": 0
+      },
+      "unknown_rate": 0.5686274509803921,
+      "x_rate": 0.2875816993464052,
+      "resolved_rate": 0.1437908496732026,
+      "primary_unknown_counts": {
+        "student_unparseable_target_math": 81,
+        "student_final_conflict": 6
+      },
+      "primary_x_counts": {
+        "invalid_evidence_schema": 27,
+        "INCOMPLETE": 7,
+        "INVALID_REVIEW": 5,
+        "student_length": 5
+      },
+      "secondary_failure_counts": {
+        "AMBIGUOUS_QUOTE": 21,
+        "prior_tutor_math_unknown": 18,
+        "protected_claim_changed_or_missing": 7,
+        "student_unparseable_target_math": 5,
+        "invalid_evidence_schema": 1,
+        "student_length": 1
+      }
+    },
+    "cached_events_by_role_task": {
+      "total_events": 2071,
+      "think_leaks": 0,
+      "verifier/goal": {"cap": 512, "total": 40, "length": 0, "json_ok": 40},
+      "verifier/verify": {"cap": 1536, "total": 467, "length": 0, "json_ok": 467},
+      "verifier/evidence": {"cap": 1536, "total": 511, "length": 4, "json_ok": 507},
+      "student/gate": {"cap": 768, "total": 90, "length": 3, "json_ok": 87},
+      "student/student": {"cap": 768, "total": 471, "length": 18, "json_ok": 453},
+      "tutor/draft": {"cap": 512, "total": 492, "length": 23, "meta_monologue_among_length": 9}
+    },
+    "retry_forensics": {
+      "evidence_attempt_0_total": 453,
+      "evidence_attempt_1_total": 58,
+      "retry_success": 1,
+      "retry_failure": 57,
+      "retry_success_rate": 0.017241379310344827,
+      "attempt_0_defects": {
+        "AMBIGUOUS_QUOTE": 66,
+        "CONTRADICTORY_REVIEW": 8,
+        "contradictory_target_claim": 8,
+        "QUOTE_NOT_FOUND": 7,
+        "MALFORMED_SPAN": 1,
+        "CLAIMS_MISSING": 1,
+        "generation_length": 1
+      },
+      "attempt_1_defects": {
+        "AMBIGUOUS_QUOTE": 44,
+        "protected_claim_changed_or_missing": 9,
+        "generation_length": 3,
+        "CLAIMS_MISSING": 1
+      },
+      "physical_retry_cost": {
+        "provider_calls": 58,
+        "prompt_tokens": 79658,
+        "completion_tokens": 23609,
+        "latency_ms": 1289665.68
+      },
+      "ambiguous_quote_offset_forensics": {
+        "ambiguous_claim_quotes_total": 176,
+        "bare_numbers": 66,
+        "len_1_to_4_chars": 62,
+        "len_5_to_12_chars": 48,
+        "len_13_to_30_chars": 36,
+        "len_gt_30_chars": 30,
+        "nearest_offset_error_chars": {
+          "min": 0,
+          "p25": 55,
+          "p50": 112,
+          "p75": 230,
+          "max": 1104,
+          "within_16_chars": 11
+        }
+      }
+    },
+    "student_unparseable_target_math_forensics": {
+      "total": 81,
+      "by_action_tag": {"ATTEMPT": 50, "CONTINUE": 23, "REQUEST_HELP": 8},
+      "has_verified_eq_matching_gold": 46,
+      "has_boxed_gold": 32,
+      "attempt_with_both_verified_gold_eq_and_boxed_gold": 19,
+      "still_has_unknown_equation_on_a4fb691": 81
+    }
+  }
+}
