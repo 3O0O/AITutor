@@ -142,6 +142,7 @@ def _anchors(part, offset):
             a, b = run[0].start(), run[-1].end()
             yield Region(offset + a, offset + b, part[a:b])
 
+    descriptor_end = -1
     for i, m in enumerate(tokens):
         prev, s, nxt = symbols[i-1], symbols[i], symbols[i+1]
         if s in ("=", ")") and not run:  # no mathematical left operand
@@ -157,6 +158,11 @@ def _anchors(part, offset):
             or (prev in _BINARY and nxt in _REL and run))
         # Keep unit-bearing operands connected across operators. Without
         # this, an equality could be cropped at e.g. "2 USD + 3 USD = 3".
+        # Retain "packs of tuna" before an operator. Also retain nested
+        # counts so "3 packs of 4 cookies * ..." cannot restart at 4.
+        if (_TOKEN_NUMBER.fullmatch(prev) and s.isalpha() and nxt.lower() == "of"
+                and (symbols[i+3] in _BINARY or symbols[i+3] in _REL or _TOKEN_NUMBER.fullmatch(symbols[i+2]))):
+            descriptor_end = i+2
         bridge = nxt == "per" and symbols[i+3] and symbols[i+3] in _OP
         each = s.lower() == "each" and any(t[0] in _BINARY for t in run)
         # Keep trailing abbreviations on both sides, including in 2h = 120min.
@@ -166,7 +172,7 @@ def _anchors(part, offset):
                 and ((prev[-1].isdigit() and (suffix or bridge or nxt and nxt in _OP or nxt.lower() == "each"))
                      or prev in ("/", "*", "per") and len(run) >= 2
                      or s == "per" and nxt.isalpha() or each))
-        if (unit or s in _OP + "$%()" or s in _EXTRA or variable or named or s[0].isdigit()
+        if (i <= descriptor_end or unit or s in _OP + "$%()" or s in _EXTRA or variable or named or s[0].isdigit()
                 or s.startswith(".") and len(s) > 1):
             run.append(m)
         else:

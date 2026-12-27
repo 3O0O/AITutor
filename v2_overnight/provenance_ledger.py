@@ -214,10 +214,38 @@ def _names_result(scalar, result, peers):
         and all(p.entity != scalar.entity for p in peers if p is not scalar))
 
 
+_VOLUME_UNITS = frozenset("gallon gal liter ml milliliter quart pint cup fluid_ounce fl_oz cubic_meter cubic_foot".split())
+_CAPACITY = {"capacity", "volume", "amount"}
+_FILL_CUE = re.compile(r"(?:\s+|-)(?:full|filled)\b", re.I)
+
+
+def _fill_fraction(scalar, problem):
+    # Anchors stop at the fraction. A legacy quote may include the adjective.
+    cue = _FILL_CUE.match(problem, scalar.span[1])
+    if not cue:
+        cue = _FILL_CUE.search(scalar.quote)
+        if not cue or len(scalar.quote[:cue.start()].split()) != 1:
+            return False
+    return 0 < parse_number(scalar.value) < 1
+
+
+def _scoped_factor(q, problem):
+    return (isinstance(q, ProblemFact) and q.unit == "1" and
+            (q.kind == "LINGUISTIC" or q.kind == "EXPLICIT" and
+             (q.attribute == "fill_level" or _fill_fraction(q, problem)
+              or proportional_fraction(problem, *q.span, q.value))))
+
+
 def _lexical_scope(scalar, peers, dims, result, problem):
     """A multiplier may name the subject being scaled or the resulting quantity."""
     if not dims or (scalar.attribute == "count" and any(u in {"USD", "cent"} for u, _ in dims)):
         return False
+    fill = _fill_fraction(scalar, problem)
+    if fill or scalar.attribute == "fill_level":
+        # A printed fill fraction scales one container's volume, never its price or a rate.
+        return bool(fill and result and len(peers) == 1 and scalar.attribute in _CAPACITY | {"fill_level"}
+                    and peers[0].entity == scalar.entity == result[0]
+                    and peers[0].attribute in _CAPACITY and peers[0].unit in _VOLUME_UNITS)
     if result and len(peers) == 1 and scalar.attribute in {"multiplier", "ratio", "fraction"}:
         peer, = peers
         # A generic label needs a printed basis in addition to matching
@@ -243,6 +271,13 @@ def _bind(tree, parents, units, definitions, meaning, witnesses, problem, aliase
     index = position = 0
     output = tuple(meaning[k] for k in ("entity", "attribute", "state"))
     symbols, bindings = dict(witnesses), {}
+
+    # The parser reads x*p/q left-to-right. Group only the exact printed
+    # numerator and denominator of a single cited scalar, preserving leaf order.
+    if len(parents) == 2 and tree[0] == "/" and tree[1][0] == "*" and _scoped_factor(parents[1], problem):
+        ratio = parse_number(parents[1].value)
+        if 0 < ratio < 1 and (tree[1][2], tree[2]) == (("num", str(ratio.p)), ("num", str(ratio.q))):
+            tree = ("*", tree[1][1], ("/", tree[1][2], tree[2]))
 
     def visit(node, parent_op="", right=False):
         nonlocal index, position
@@ -291,9 +326,7 @@ def _bind(tree, parents, units, definitions, meaning, witnesses, problem, aliase
         for a, b, peers, dims in ((first, pivot, parents[pivot:index], other.dims),
                                  (pivot, index, parents[first:pivot], left.dims)):
             scalar = parents[a]
-            if (b == a + 1 and isinstance(scalar, ProblemFact) and scalar.unit == "1"
-                    and (scalar.kind == "LINGUISTIC" or scalar.kind == "EXPLICIT"
-                         and proportional_fraction(problem, *scalar.span, scalar.value))):
+            if b == a + 1 and _scoped_factor(scalar, problem):
                 scales_result = node is tree and (op == "*" or other.reciprocal)
                 _require((op == "*" or op == "/" and a == pivot) and
                          _lexical_scope(scalar, peers, dims, output if scales_result else None, problem),

@@ -18,6 +18,11 @@ from sympy import Rational
 _INTEGER = r"(?:[0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)"
 _NUMBER = rf"(?:{_INTEGER}(?:\.[0-9]+)?|\.[0-9]+)"
 _LITERAL = rf"(?:{_INTEGER}\s*/\s*{_INTEGER}|{_NUMBER})%?"
+# Shared with inventory anchoring. A written quantity cannot be a unit descriptor.
+SMALL_NUMBERS = ("zero one two three four five six seven eight nine ten eleven twelve thirteen "
+                 "fourteen fifteen sixteen seventeen eighteen nineteen").split()
+TENS = "twenty thirty forty fifty sixty seventy eighty ninety".split()
+NUMBER_WORDS = frozenset(SMALL_NUMBERS + TENS + "hundred thousand million billion trillion dozen half quarter twice double".split())
 _SURFACE = re.compile(rf"(?<![\w.])(?P<sign>[+−-]\s*(?:\$\s*)?)?(?P<value>{_LITERAL})")
 # SI m is a metre. Minutes use min. A bound variable takes precedence in the parser.
 _SHORT_UNITS = {"m": "meter", "h": "hr", "g": "gram", "l": "liter", "s": "second"}
@@ -240,6 +245,7 @@ class _Term:
     children: tuple = ()
     percent: bool = False
     each: bool = False
+    descriptor: str = ""
 
     @property
     def fraction_literal(self):
@@ -397,19 +403,29 @@ class _Parser:
                 if unit:
                     raise ValueError("currency percent")
                 n = _bounded(n / 100)
-            unit = self.read_unit(unit)
+            unit, descriptor = self.read_unit(unit)
             each = self.peek().lower() == "each"
             if each:
                 self.take()
-            return _Term(("num", str(n)), n, unit, percent=percent, each=each)
+            return _Term(("num", str(n)), n, unit, percent=percent, each=each, descriptor=descriptor)
         if sign == "-":
             return _operation(_Term(("num", "0"), Rational(0)), "-", result)
         return result
 
     def read_unit(self, unit):
+        descriptor = ""
         if not unit and self.peek() not in self.bindings and _UNIT_TOKEN.fullmatch(self.peek()):
             if self.peek() != "1" and self.peek().lower() != "each":
                 unit = self.take()
+                # In "packs of tuna" the head supplies the count basis for "each".
+                # Never discard a nested count, symbol or rate as descriptive text.
+                if self.peek().lower() == "of":
+                    self.take()
+                    noun = self.peek()
+                    if (not re.fullmatch(r"[A-Za-z]{2,24}", noun) or noun in self.bindings
+                            or noun.lower() in NUMBER_WORDS or noun.lower() in {"an", "the", "of", "per", "each"}):
+                        raise ValueError("ambiguous unit descriptor")
+                    descriptor = self.take().lower()
         while self.peek() in ("/", "*", "per") and self.peek(1) not in self.bindings:
             if not _SYMBOL.fullmatch(self.peek(1)) or self.symbolic:
                 break
@@ -417,7 +433,7 @@ class _Parser:
                 break
             op = "/" if self.take() in ("/", "per") else "*"
             unit = (unit or "1") + op + self.take()
-        return canonical_unit(unit) if unit else ""
+        return (canonical_unit(unit) if unit else ""), descriptor
 
 
 _OPERATIONS = {"+": "Add", "-": "Subtract", "*": "Mul", "/": "Divide"}
@@ -460,6 +476,8 @@ def _reduction(original: _Term, reduced: _Term) -> bool:
     if original is reduced:
         return True
     if original.value != reduced.value:
+        return False
+    if original.descriptor and reduced.descriptor and original.descriptor != reduced.descriptor:
         return False
     if original.unit and reduced.unit and original.unit != reduced.unit and not (
             original.children and reduced.tree[0] == "num"

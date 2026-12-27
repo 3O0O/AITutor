@@ -1139,6 +1139,20 @@ def test_unit_fraction_is_a_scoped_reciprocal_not_an_addend(word, n, k):
     assert proof["support"]["operation"] == "*" and proof["support"]["parents"] == ["F2", "F1"]
 
 
+@pytest.mark.parametrize("factor,expression,answer", [
+    ("half", "20 / 2 = 10", 10), ("half", "20 * 1/2 = 10", 10),
+    ("1/4", "20 / 4 = 5", 5), ("1/4", "20 * (1/4) = 5", 5),
+])
+def test_anchored_fill_level_scales_one_containers_capacity(factor, expression, answer):
+    problem = f"The truck holds 20 gallons. The van holds 30 gallons. The truck is {factor} full. How much is in the truck?"
+    facts = [_tag("truck", "full", "gallon", "capacity"), _tag("van", "full", "gallon", "capacity"),
+             _tag("truck", "current", "1", "fill_level")]
+    target = _tag("truck", "current", "gallon", "volume")
+    proof = _anchored_attempt(problem, facts, target, [(expression, "F1 F3", target)], answer, scope="F1,F3")
+    assert proof["support"]["operation"] == "*"
+    assert proof["support"]["contributions"] == {"F1": 1, "F3": 1}
+
+
 def test_percentage_baseline_requires_literal_whole_and_percentage():
     target = _tag("Lee", "raised", "USD", "price")
     rate = _tag("Lee", "new_factor", "1", "price")
@@ -1166,6 +1180,10 @@ def test_percent_whole_is_not_a_free_one(expr):
 @pytest.mark.parametrize("problem,left,right,result,expr,answer", [
     ("Lee uses 5 packs at $2 each. How much?", "pack", "USD/pack", "USD",
      "5 packs * $2 each = 5 * 2 = $10", 10),
+    ("Lee buys 5 packs of tuna at $2 each. How much?", "pack", "USD/pack", "USD",
+     "5 packs of tuna * $2 each = 5 * 2 = $10", 10),
+    ("Lee buys 4 bottles of water at $1.5 each. How much?", "bottle", "USD/bottle", "USD",
+     "4 bottles of water * $1.5 each = 4 * 1.5 = $6", 6),
     ("Lee takes 3 tablets per day, 5 days per week. How many per week?", "tablet/day", "day/wk", "tablet/wk",
      "3 * 5 = 15", 15),
     ("Lee uses 5 oz per minute for 120 minutes. How many ounces?", "oz/min", "min", "oz",

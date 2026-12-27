@@ -8,6 +8,7 @@ from dataclasses import replace
 
 from .math_core import (
     CONTEXTUAL_CONVENTIONS, PHYSICAL_CONVERSIONS, UNIT_ABBREVIATION, canonical_unit, number_spans, parse_number,
+    NUMBER_WORDS as _NUMBER_WORDS, SMALL_NUMBERS as _SMALL, TENS as _TENS,
 )
 from .schemas import (
     GoalContract, ProblemFact, TargetSpec, PHYSICAL_IDS, PROBLEM_INVENTORY_PROMPT, build_schema_retry_instruction,
@@ -44,9 +45,6 @@ def render_goal_for_tutor(goal: GoalContract) -> str:
 
 # Literal licensing rules only. A trigger licenses a typed quantity and never
 # supplies an operation, a dependency, a target binding or an answer.
-_SMALL = ("zero one two three four five six seven eight nine ten eleven twelve thirteen "
-          "fourteen fifteen sixteen seventeen eighteen nineteen").split()
-_TENS = "twenty thirty forty fifty sixty seventy eighty ninety".split()
 _WORD = re.compile(
     r"(?<![\w-])(?:(" + "|".join(_TENS) + r")(?:(?:-|\s+)(" + "|".join(_SMALL[1:10]) +
     r"))?|(" + "|".join(_SMALL) + r"))\b",
@@ -58,8 +56,6 @@ _FRACTION_RATIO = re.compile(r"\s+(?:of(?!\s+(?:a|an|one|1)\b)|as\s+(?:much|many
 # Anchor the return itself: "to 5 and back" must keep 5 as a separate source.
 _ROUND_TRIP = r"round[- ]trips?|and\s+back"
 _ARTICLE = re.compile(r"^\s*(a|an)\s+[A-Za-z]", re.I)
-# A larger numeral is never evidence for an additional article-derived one.
-_NUMBER_WORDS = frozenset(_SMALL + _TENS + "hundred thousand million billion trillion dozen half quarter twice double".split())
 _LEXICAL = (
     (r"twice|double(?!-)", "2", ("1",)),
     (_ROUND_TRIP, "2", ("1", "journey/round_trip")),

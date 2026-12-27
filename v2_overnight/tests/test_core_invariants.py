@@ -1645,6 +1645,8 @@ def test_symbolic_witness_cannot_split_or_invert_a_lexical_constant(expr):
 
 @pytest.mark.parametrize("expression,units", [
     ("5 packs * $2 each = 5 * 2 = $10", ("pack", "USD/pack")),
+    ("5 packs of tuna * $2 each = 5 * 2 = $10", ("pack", "USD/pack")),
+    ("$2 each × 5 packs of tuna = 2 × 5 = $10", ("USD/pack", "pack")),
     ("5 packs × 2 dollars each = 5 × 2 = $10", ("pack", "USD/pack")),
     ("$2 each * 5 packs = 2 * 5 = $10", ("USD/pack", "pack")),
     ("5 packs * $2 per pack = 5 * 2 = $10", ("pack", "USD/pack")),
@@ -1665,19 +1667,48 @@ def test_inline_each_chain_preserves_exact_operands(expression, units):
     "5 packs * $2 each = 5 * 2 = $11", "5 packs * $2/pair each = 5 * 2 = $10",
     "5 packs * $2 each = 5 bracelets * $2 each = $10",
     "5 packs + $2 each = $7", "5 * $2 each = $10",
+    "5 packs of tuna * $2 each = 5 packs of rice * $2 each = $10",
+    "5 packs of tuna * $2 each = 5 bottles of tuna * $2 each = $10",
+    "5 packs of tuna * $2/pair each = 5 * 2 = $10",
+    "5 packs of tuna * $2 each = 5 * 2 = $11",
 ])
 def test_inline_each_cannot_hide_changed_factors_or_an_ungrounded_basis(expression):
     fact = analyze(expression)
     assert not (fact.status == "verified" and fact.substitution_ok)
 
 
+@pytest.mark.parametrize("phrase", ["2 of the 5 apples", "3 packs of 4 cookies", "1/3 cup of water"])
+def test_quantity_prose_is_not_an_equation(phrase):
+    assert not segment_text(phrase)[0].equations
+
+
+@pytest.mark.parametrize("count", ["2", "two", "x", "F2", "4 cookies"])
+def test_of_phrase_cannot_swallow_a_count_or_restart_at_the_inner_factor(count):
+    expr = f"3 packs of {count} * $2 each = 3 * 2 = $6"
+    if count == "4 cookies":
+        expr = "3 packs of 4 cookies * $2 each = 4 * 2 = $8"
+    slot, = segment_text(expr)
+    region, = slot.equations
+    assert region.text == expr and analyze(expr).status == "unknown"
+    with pytest.raises(ValueError, match="UNCOVERED_MATH"):
+        validate_step_quotes(slot, [dict(expr_quote=expr.split(" of ")[1])])
+
+
+@pytest.mark.parametrize("expression", [
+    "5 packs of tuna + 3 bottles of water = 8", "5m + 3min = 8m", "2 USD + 3 USD = 3",
+])
+def test_inline_units_do_not_hide_contradictions(expression):
+    assert verify_text_arithmetic(expression)["has_contradiction"]
+
+
 @pytest.mark.parametrize("rate,expected", [("USD/pack", "C"), ("USD/pair", "N"), ("USD", "N")])
-def test_inline_each_requires_the_bound_rate(rate, expected):
-    text = "Lee buys 5 packs for $2 each. How much does Lee pay?"
+@pytest.mark.parametrize("description", ["packs", "packs of tuna"])
+def test_inline_each_requires_the_bound_rate(rate, expected, description):
+    text = f"Lee buys 5 {description} for $2 each. How much does Lee pay?"
     start = _start(_inventory(_fact("5 packs", 5, "stock", unit="pack"),
                               _fact("$2", 2, "price", unit=rate),
                               quote="How much does Lee pay?", unit="USD"), text)
-    expr = "5 packs * $2 each = 5 * 2 = $10"
+    expr = f"5 {description} * $2 each = 5 * 2 = $10"
     after, event = _attempt(start, expr, _step(expr, unit="USD"), 10)
     assert event == expected
     if expected == "N":
@@ -1716,6 +1747,43 @@ def test_reciprocal_scope_never_transfers_count_factors_to_cash(factor, kind):
     step = _step("20/2=10", unit="USD", meaning=dict(entity="Lee", attribute="cash", state="total"))
     child, outcome = _attempt(_start(raw, text), "20/2=10", step, 10)
     assert outcome == "N" and not child.available and child.binding_failures == ((0, "LEXICAL_SCOPE"),)
+
+
+@pytest.mark.parametrize("factor,value,kind,k", [("half", "1/2", "LINGUISTIC", 2), ("1/4", "1/4", "EXPLICIT", 4)])
+@pytest.mark.parametrize("peer,unit,attribute,owner,result_owner,cue", [
+    ("$20", "USD", "price", "truck", "truck", "full"),
+    ("20 cents", "cent", "amount", "truck", "truck", "full"),
+    ("20 eggs", "egg", "amount", "truck", "truck", "full"),
+    ("20 gallons", "gallon", "price", "truck", "truck", "full"),
+    ("20 gallons", "gallon", "capacity", "van", "van", "full"),
+    ("20 gallons", "gallon", "capacity", "truck", "van", "full"),
+    ("20 gallons", "gallon", "capacity", "truck", "truck", "empty"),
+])
+def test_fill_level_requires_capacity_cue_and_same_owner(factor, value, kind, k, peer, unit, attribute,
+                                                        owner, result_owner, cue):
+    question = "What is the amount?"
+    text = f"The {owner} has {peer}. The truck is {factor} {cue}. {question}"
+    raw = _inventory(_fact(peer, 20, "total", entity=owner, unit=unit, attribute=attribute),
+                     _fact(factor, value, "current", entity="truck", unit="1", attribute="fill_level", kind=kind),
+                     entity=result_owner, unit=unit, attribute="amount", quote=question)
+    start = _start(raw, text)
+    for expr in (f"20/{k}={20//k}", f"20*1/{k}={20//k}"):
+        step = _step(expr, unit=unit, meaning=dict(entity=result_owner, attribute="amount", state="total"))
+        child, outcome = _attempt(start, expr, step, 20//k)
+        assert outcome == "N" and child.binding_failures == ((0, "LEXICAL_SCOPE"),) and not child.available
+
+
+def test_fill_fraction_is_not_a_divisor_or_a_free_numeric_ratio():
+    question = "How many gallons are in the tank?"
+    problem = "Lee's tank holds 20 gallons and is half full. " + question
+    raw = _inventory(_fact("20 gallons", 20, "full", unit="gallon", attribute="capacity"),
+                     _fact("half full", "1/2", "now", unit="1", attribute="fill_level", kind="LINGUISTIC"),
+                     unit="gallon", attribute="amount", quote=question)
+    start = _start(raw, problem)
+    for expr, value in (("20*1/2=10", 10), ("20/(1/2)=40", 40), ("20*2/4=10", 10)):
+        step = _step(expr, unit="gallon", meaning=dict(entity="Lee", attribute="amount", state="total"))
+        child, outcome = _attempt(start, expr, step, value)
+        assert (outcome == "C") == bool(child.available) == (expr == "20*1/2=10")
 
 
 def test_unbound_setup_has_no_executable_result_and_preserves_materiality():
