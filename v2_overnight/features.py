@@ -96,9 +96,13 @@ def extract_cheap_features(
     remaining = int(remaining_turns)
     if remaining < 0:
         raise ValueError("remaining_turns must be nonnegative")
-    summarize = getattr(ledger, "summary_dict", None)
-    summary = summarize() if callable(summarize) else {}
-    math_error = summary.get("has_student_math_error", _get(ledger, "has_student_math_error", False))
+    # Count only surviving verified nodes. Neither proposed labels nor the
+    # private inventory, source identifiers or values enter the vectorizer.
+    available = _get(ledger, "available", ())
+    student_nodes = [q for q in available if _get(q, "speaker") == "student"]
+    math_error = _get(ledger, "has_student_math_error")
+    if math_error is None and callable(getattr(ledger, "summary_dict", None)):
+        math_error = ledger.summary_dict().get("has_student_math_error")
     features = {
         "problem_chars": len(problem),
         "problem_numbers": len(_NUMBER.findall(problem)),
@@ -112,8 +116,13 @@ def extract_cheap_features(
         "student_unsure": int(unsure),
         "student_questions": last_student.count("?"),
         "tutor_chars": len(last_tutor),
-        "student_claim_count": len(_get(ledger, "student_first_claim_ids") or ()),
-        "tutor_claim_count": len(_get(ledger, "tutor_exposed_claim_ids") or ()),
+        "student_claim_count": len(student_nodes),
+        "tutor_claim_count": sum(_get(q, "speaker") == "tutor" for q in available),
+        "assisted_count": sum(bool(_get(q, "tutor_exposure_ancestry")) for q in student_nodes),
+        "assumption_count": sum(bool(_get(q, "assumption_ancestry")) for q in available),
+        "quarantine_count": len(_get(ledger, "quarantine", ())),
+        "plan_student_independent": int(bool(_get(ledger, "plan_student_independent"))),
+        "result_student_independent": int(bool(_get(ledger, "result_student_independent"))),
         "plan_public": int(bool(_get(ledger, "plan_public"))),
         "result_public": int(bool(_get(ledger, "result_public"))),
         "remaining_turns": remaining,

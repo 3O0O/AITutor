@@ -8,7 +8,7 @@ from typing import Optional, Sequence
 import numpy as np
 
 from v2_overnight.budget_controller import observer_alert, verification_order, verification_probability
-from v2_overnight.schemas import EVENTS, NON_RISK_OUTCOMES, canonical_digest
+from v2_overnight.schemas import CENSORED, EVENTS, NON_RISK_OUTCOMES, canonical_digest
 
 
 def _binomial_cdf(k, n, p):
@@ -85,23 +85,24 @@ def learn_then_test_calibrate(failures_by_policy: dict[str, tuple[int, int]],
 
 def service_metrics(outcomes, delivered_service):
     """One definition of failures and delivery for pilot and calibration."""
-    aliases = {"QUIT": "Q", "Unknown": "Unknown_label", "E_policy": "E",
+    aliases = {"N": CENSORED, "QUIT": "Q", "Unknown": "Unknown_label", "E_policy": "E",
                "X": "X_engineering", "C0": "C0_cold_solved", "U": "U_horizon"}
     outcomes = tuple(aliases.get(label, label) for label in outcomes)
     counts = Counter(outcomes)
-    if counts.keys() - {*EVENTS, *NON_RISK_OUTCOMES}:
+    if counts.keys() - {*EVENTS, *NON_RISK_OUTCOMES, CENSORED}:
         raise ValueError("Unrecognized calibration outcome")
     n = len(outcomes)
     denom = n or 1
     x, unknown = counts["X_engineering"], counts["Unknown_label"]
-    result = dict(n=n, failures=counts["L"] + x + unknown, E_rate=counts["E"] / denom,
+    result = dict(n=n, failures=counts["L"] + x + unknown + counts[CENSORED],
+                  censored_count=counts[CENSORED], censored_rate=counts[CENSORED] / denom, E_rate=counts["E"] / denom,
                   X_rate=x / denom, Unknown_rate=unknown / denom)
     if delivered_service is None:
         return result
     flags = tuple(delivered_service)
     if len(flags) != n or any(not isinstance(flag, (bool, np.bool_)) for flag in flags):
         raise ValueError("Expected one boolean delivery flag per family")
-    excluded = {"E", "X_engineering", "Unknown_label", "C0_cold_solved"}
+    excluded = {CENSORED, "E", "X_engineering", "Unknown_label", "C0_cold_solved"}
     delivered = sum(1 for flag in flags if flag)
     valid = sum(1 for event, flag in zip(outcomes, flags) if flag and event not in excluded)
     return dict(result, tutor_served_count=delivered, zero_service_rate=(n - delivered) / denom,
@@ -123,7 +124,7 @@ def evaluate_ltt_calibration(outcomes, target, *, delivered_service: Optional[Se
         raise ValueError("Coverage thresholds must lie in [0, 1]")
     service = service_metrics(outcomes, delivered_service)
     bound = _ltt_bound(service["failures"], service["n"], target, delta, n_policies)
-    adjudicated = bool(cross_family_adjudicated)
+    adjudicated = bool(cross_family_adjudicated and not service["censored_count"])
     bound.update(service, max_x_rate=max_x_rate, min_valid_coverage=min_valid_coverage,
                  cross_family_adjudicated=adjudicated)
     if delivered_service is None:
@@ -134,7 +135,7 @@ def evaluate_ltt_calibration(outcomes, target, *, delivered_service: Optional[Se
     certified = bool(risk_passed and coverage_passed and adjudicated)
     if certified:
         status = "CERTIFIED_CROSS_FAMILY"
-    elif risk_passed and coverage_passed:
+    elif risk_passed and coverage_passed and not service["censored_count"]:
         status = "PROVISIONAL_AWAITING_CROSS_FAMILY_JUDGE"
     else:
         status = "NOT_CERTIFIED"

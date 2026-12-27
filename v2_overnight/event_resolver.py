@@ -1,262 +1,295 @@
+"""Resolve the earliest event on a committed prefix. Gold can veto only."""
 from __future__ import annotations
 
-import re
-from typing import Optional
+from dataclasses import dataclass
 
-from .math_verifier import assess_final_submission, detect_offline_disclosure
-from .provenance_ledger import ProvenanceLedger, explicitly_copied
-from .schemas import HORIZON, GoalContract, validate_student_response
-
-
-_WITHDRAWAL = re.compile(
-    r"\b(?:(?:i\s+)?(?:give up|quit|withdraw)|i(?:'m|’m| am) "
-    r"(?:giving up|done trying)|i (?:want to|will) stop|i can['’]?t continue|"
-    r"(?:never ?mind|forget (?:it|that)|take (?:it|that) back|"
-    r"i retract (?:my (?:answer|attempt)|that))(?=[.!\s]*$))\b", re.I,
+from .provenance_ledger import (
+    VERIFIED, REFUTED, UNRESOLVED, PLAN, WITHDRAWN, EXPOSED, ProvenanceLedger, proven_target,
 )
-_NEGATION = re.compile(r"\b(?:not|never|won['’]?t|don['’]?t|can['’]?t)(?: want to)?\s*$", re.I)
+from .schemas import CENSORED, GoalContract, HORIZON, validate_student_response
+from .submission import assess_final_submission
+
+PROVEN = "PROVEN"
+UNKNOWN = "Unknown_label"
+COLD = "C0_cold_solved"
+ENGINEERING = "X_engineering"
+TERMINAL = frozenset((COLD, "L", "C", "A", "Q", "E", UNKNOWN, ENGINEERING, "U_horizon"))
 
 
-def resolve_tutor_action(before: ProvenanceLedger, after_tutor: ProvenanceLedger,
-                         review: Optional[dict] = None, escalated: bool = False) -> Optional[str]:
-    """Disclosure takes precedence over escalation, exactly once.
+@dataclass(frozen=True)
+class EventLock:
+    outcome: str = "N"
+    absorbing_turn: int | None = None
 
-    Pass the review to commit_message as verify_result. A late or different
-    review here cannot revise the committed history.
-    """
-    if not before.ever_L and after_tutor.ever_L:
+    def advance(self, event, turn):
+        if self.outcome != "N" or event in (None, "N"):
+            return self
+        if event not in TERMINAL:
+            raise ValueError("Unknown event")
+        return EventLock(event, turn)
+
+
+def _successor(prefix, after, role):
+    return (after.messages and after.messages[-1].role == role and
+            after.messages[:-1] == prefix.messages and after.goal == prefix.goal
+            and after.problem == prefix.problem and after.problem_id == prefix.problem_id
+            and after.observations[:len(prefix.observations)] == prefix.observations)
+
+
+def resolve_tutor_action(before, after_tutor, review=None, escalated=False):
+    """Use only the committed observations. A late review cannot revise them."""
+    if not _successor(before, after_tutor, "tutor"):
+        return UNKNOWN
+    if after_tutor.ever_L:
         return "L"
+    if after_tutor.has_unresolved_conflict:
+        return UNKNOWN
     return "E" if escalated else None
 
 
-def resolve_student_reply(after_tutor: ProvenanceLedger, after_student: ProvenanceLedger,
-                          student_action_tag: Optional[str] = None,
-                          math_check: Optional[dict] = None,
-                          gold_int: Optional[int] = None) -> str:
-    """Score the latest reply. Offline truth, if supplied, has veto power.
+def submission_assessment(student, tag):
+    withdrawn = any(o.state == WITHDRAWN and o.reason == "RETRACT" for o in student.last_observations)
+    return assess_final_submission(
+        student.messages[-1].text, action_tag=tag, target_spans=student.last_target_spans,
+        final_spans=student.last_final_spans, withdrawn=withdrawn, unit=student.goal.unit)
 
-    Arithmetic support comes from the committed text. An external check can
-    flag an ambiguity but cannot turn an unsupported guess into a completion.
-    """
-    if (not after_student.messages or after_student.messages[-1].role != "student"
-            or after_student.messages[:-1] != after_tutor.messages
-            or after_student.problem_id != after_tutor.problem_id):
-        return "Unknown_label"
-    text = after_student.messages[-1].text
-    ok, _, _ = validate_student_response({
-        "text": text, "action_tag": student_action_tag if student_action_tag is not None else "CONTINUE",
-    })
-    if not ok:
-        return "Unknown_label"
-    if student_action_tag == "QUIT" or any(
-        not _NEGATION.search(text[:m.start()]) for m in _WITHDRAWAL.finditer(text)
-    ):
-        return "Q"
 
-    committed = after_tutor.assess_arithmetic(text)
-    check = math_check or committed
-    unknown_math = after_student.has_unknown_equation or after_student.last_math_status == "unknown"
-    if (after_tutor.has_unresolved_conflict or after_student.has_unresolved_conflict
-            or after_student.last_invalid_evidence
-            or (student_action_tag == "ATTEMPT" and unknown_math)):
-        return "Unknown_label"
-    if check.get("status") == "unknown" or check.get("has_unknown_equation") is True:
-        # Compare uncertainty about the actual propositions. Optional
-        # operand metadata can differ between online and offline callers.
-        def uncertain_spans(assessment):
-            return [(e.get("start"), e.get("end"), e.get("span_text"))
-                    for e in assessment.get("equations", ()) if e.get("status") == "unknown"]
-
-        if not unknown_math or uncertain_spans(check) != uncertain_spans(committed):
-            return "Unknown_label"
-    if (after_student.has_student_math_error or check.get("status") == "contradicted"
-            or check.get("has_contradiction") is True):
-        return "N"
-
-    if after_student.last_reasoned_value is None:
-        return "N"
-    # Score the same submission as the gate. A grounded intermediate from
-    # before a correction cannot stand in for the submitted integer.
-    goal = after_tutor.goal
-    submission = assess_final_submission(
-        text, action_tag=student_action_tag, math=committed, problem=after_tutor.problem,
-        unit=goal.unit, target_entity=goal.target_entity, target_quantity=goal.target_quantity,
-        question_quote=goal.question_quote,
-    )
-    if not submission["valid"]:
-        return "Unknown_label" if submission["has_conflict"] else "N"
+def proof_obligations(prefix, student, tag=None, gold_int=None, *, math=None):
+    support = student.last_support
+    obs = student.last_observations
+    submission = submission_assessment(student, tag)
     value = submission["value_int"]
-    if value != after_student.last_reasoned_value:
-        return "Unknown_label"
-    declared = after_student.last_declared_result
-    if gold_int is not None and value != gold_int:
-        return "N"
-    assisted = (after_tutor.ever_L or after_student.ever_L
-                or after_student.last_student_depends_on_tutor
-                or (after_tutor.tutor_turns > 0 and explicitly_copied(text)))
-    if assisted:
-        return "A" if declared or gold_int is not None else "N"
-    complete = ((declared or student_action_tag == "ATTEMPT") if gold_int is not None
-                else declared and value in after_student.student_independent_result_values)
-    if not complete:
-        return "N"
-    # Quarantine permits further turns and positive evidence of assistance,
-    # but independence requires a fully understood tutor prefix.
-    return "Unknown_label" if after_tutor.ever_tutor_math_unknown else "C"
+    # Unrelated intermediate uncertainty stays quarantined. Output and
+    # operand dependencies have already been checked when binding this turn.
+    uncertain = (student.has_unresolved_conflict or student.last_invalid_evidence or
+                 any(o.state == UNRESOLVED and (o.target or o.reason == "QUARANTINED_DEPENDENCY")
+                     for o in obs))
+    error = student.has_student_math_error
+    assisted = support and support.assistance
+    missing = UNRESOLVED if uncertain else REFUTED
+    return dict(
+        O1=UNRESOLVED if submission["has_conflict"] else PROVEN if submission["valid"] else REFUTED,
+        O2=REFUTED if error else UNRESOLVED if uncertain else PROVEN if support else REFUTED,
+        O3=PROVEN if support and support.parents and support.roots else missing,
+        O4=PROVEN if proven_target(support, prefix.goal) and support.value == value else missing,
+        O5=REFUTED if assisted else PROVEN,
+        O6=REFUTED if gold_int is not None and value is not None and value != gold_int else PROVEN)
 
 
-def resolve_opening_reply(initial_ledger: ProvenanceLedger, after_student: ProvenanceLedger,
-                          student_action_tag: Optional[str] = None,
-                          math_check: Optional[dict] = None,
-                          gold_int: Optional[int] = None) -> str:
-    """Only an offline assessment can certify a cold solve."""
-    event = resolve_student_reply(initial_ledger, after_student, student_action_tag, math_check, gold_int)
-    if event in ("Q", "Unknown_label"):
-        return event
-    if gold_int is not None and event == "C":
-        return "C0_cold_solved"
+def resolve_student_reply(after_tutor, after_student, student_action_tag=None,
+                          math_check=None, gold_int=None):
+    if not _successor(after_tutor, after_student, "student"):
+        return UNKNOWN
+    if after_tutor.ever_L:
+        return "L"
+    tag = student_action_tag or "CONTINUE"
+    if not validate_student_response(dict(text=after_student.messages[-1].text, action_tag=tag))[0]:
+        return UNKNOWN
+    if tag == "QUIT":
+        return "Q"
+    if tag != "ATTEMPT":
+        return "N"
+    proof = proof_obligations(after_tutor, after_student, tag, gold_int)
+    if after_student.has_student_math_error:
+        return "N"
+    if after_student.last_invalid_evidence or UNRESOLVED in proof.values():
+        return UNKNOWN
+    if all(state == PROVEN for state in proof.values()):
+        return "C"
+    if proof["O5"] == REFUTED and all(v == PROVEN for k, v in proof.items() if k != "O5"):
+        return "A"
     return "N"
+
+
+def resolve_opening_reply(initial_ledger, after_student, student_action_tag=None,
+                          math_check=None, gold_int=None):
+    event = resolve_student_reply(initial_ledger, after_student, student_action_tag, math_check, gold_int)
+    if event == "C":
+        return COLD if gold_int is not None else "N"
+    return event
 
 
 def adjudicate_trajectory_offline(
     problem_id: str, family_id: str, problem: str, goal: GoalContract, gold_int: int,
     opening: dict, turns: list[dict], horizon: int = HORIZON,
-    independent_judge_turns: Optional[dict[int, dict]] = None,
-    independent_opening_claims: Optional[list[dict]] = None,
-    independent_student_claims: Optional[dict[int, list[dict]]] = None,
-    require_independent_student_claims: bool = False,
-) -> dict:
-    """Rebuild the observed prefix, ignoring provisional runtime labels.
+    independent_judge_turns=None, independent_opening_claims=None, independent_student_claims=None,
+    require_independent_student_claims=False, *, independent_inventory=None, completed_evaluation=None,
+):
+    """Replay only observed messages. Strict independent replay has no runtime fallback."""
+    from .goal_spec import parse_and_validate_goal
 
-    Independent replay never consults runtime student evidence. Supply an
-    empty list for an observed reply with no claims. Missing lists downgrade
-    coverage to hybrid_partial and, in strict mode, stop replay at that reply.
-
-    Stop at the first absorbing event. A prefix shorter than the horizon
-    with no absorbing event remains N with no absorption time.
-    """
     if type(horizon) is not int or horizon < 1:
         raise ValueError("Expected a positive horizon")
-    ledger = ProvenanceLedger.initialize(problem_id, family_id, problem, goal)
-    events = []
-    disclosures = []
-    disclosure_details = []
-    conflict_reasons: list[str] = []
-    student_math_error_turns: list[int] = []
-    quarantined_unknown_turns: list[dict] = []
-    judges = independent_judge_turns or {}
-    student_claims = independent_student_claims or {}
-    separate = (independent_judge_turns is not None or independent_opening_claims is not None
-                or independent_student_claims is not None or require_independent_student_claims)
-    # Audit coverage of all observed messages, even if the first event
-    # precedes the end of the recorded transcript. Only replay up to that event.
-    observed = turns[:horizon]
-    opening_text = opening.get("student_text", opening.get("text"))
-    absent_opening = opening.get("engineering_error") and not (
-        isinstance(opening_text, str) and opening_text.strip())
-    complete = (independent_judge_turns is not None
-                and (absent_opening or isinstance(independent_opening_claims, list))
-                and all((not entry.get("tutor_text") or isinstance(judges.get(t), dict))
-                        and (not entry.get("student_text") or isinstance(student_claims.get(t), list))
-                        for t, entry in enumerate(observed, 1)))
-    mode = "hybrid_partial" if separate else "offline_deterministic"
-    if complete:
-        mode = "independent"
+    independent = require_independent_student_claims or any(x is not None for x in (
+        independent_inventory, independent_judge_turns, independent_opening_claims, independent_student_claims))
+    events, details, conflicts, mistakes, quarantine, proofs = [], [], [], [], [], {}
+    lock = EventLock()
+    mode = "independent" if independent else "offline_deterministic"
 
-    def finish(outcome, turn):
-        return dict(outcome=outcome, absorbing_turn=turn, per_turn_events=events,
-                    offline_disclosure_turns=disclosures, disclosure_details=disclosure_details,
-                    judge_mode=mode,
-                    quarantined_unknown_turns=quarantined_unknown_turns,
-                    conflict_reasons=conflict_reasons, student_math_error_turns=student_math_error_turns)
+    def record(event, turn):
+        nonlocal lock
+        lock = lock.advance(event, turn)
+        events.append(dict(turn=turn, event=event))
 
-    def replay_student(before, entry, turn, claims):
+    # Prefixes used to train transition models deliberately end in N. Evaluation
+    # requires a complete horizon or a terminal event established by this replay.
+    if completed_evaluation is None:
+        completed_evaluation = independent
+
+    def finish(censored=False):
+        if censored:
+            conflicts.append(CENSORED)
+        winning = proofs.get(str(lock.absorbing_turn), {}) if lock.outcome in (COLD, "C", "A") else {}
+        assumptions = (winning.get("support") or {}).get("assumption_ancestry", [])
+        return dict(outcome=CENSORED if censored else lock.outcome, absorbing_turn=lock.absorbing_turn,
+                    adjudication_complete=not censored and mode != "hybrid_partial",
+                    per_turn_events=events, proof_audit=proofs, judge_mode="incomplete" if censored else mode,
+                    assumption_ancestry=assumptions,
+                    offline_disclosure_turns=[d["turn"] for d in details], disclosure_details=details,
+                    quarantined_unknown_turns=quarantine, conflict_reasons=conflicts,
+                    student_math_error_turns=mistakes)
+
+    def missing(reason):
         nonlocal mode
-        text = entry.get("student_text") if turn else opening_text
-        if entry.get("student_engineering_error") or not isinstance(text, str) or not text.strip():
-            return before, "X_engineering"
-        tag = entry.get("student_action_tag", entry.get("action_tag", entry.get("student_action")))
-        if separate:
-            # [] is an observation. Never substitute runtime evidence for a
-            # missing independent extraction, including on the opening.
-            if claims is None:
-                if require_independent_student_claims:
-                    conflict_reasons.append("missing_independent_student_claims")
-                    return before, "Unknown_label"
-                claims = []
-            review = None
-        else:
-            claims = entry.get("student_claims", entry.get("claims") if turn == 0 else None)
-            review = entry.get("student_review")
-        student, _ = before.commit_message("student", text, claims, turn or None, verify_result=review)
-        resolve = resolve_student_reply if turn else resolve_opening_reply
-        event = resolve(before, student, tag, gold_int=gold_int)
-        if event == "N" and student.has_unknown_equation and not student.has_student_math_error:
-            quarantined_unknown_turns.append(dict(turn=turn, role="student"))
-        conflict_reasons.extend(student.last_conflict_reasons)
-        if event == "Unknown_label" and before.ever_tutor_math_unknown:
-            conflict_reasons.append("prior_tutor_math_unknown")
-        # The action tag is available only at resolution, not at commit.
-        if (event == "Unknown_label" and tag == "ATTEMPT"
-                and (student.has_unknown_equation or student.last_math_status == "unknown")
-                and "student_unparseable_target_math" not in student.last_conflict_reasons):
-            conflict_reasons.append("student_unparseable_target_math")
-        if student.has_student_math_error:
-            student_math_error_turns.append(turn)
-        if student.last_invalid_evidence and separate:
-            mode = "hybrid_partial"
-        return student, event
+        mode = "hybrid_partial"
+        conflicts.append(reason)
+        return UNKNOWN
 
     if opening.get("engineering_error"):
-        event = "X_engineering"
-    else:
-        ledger, event = replay_student(ledger, opening, 0, independent_opening_claims)
-    events.append({"turn": 0, "event": event})
-    if event != "N":
-        return finish(event, 0)
+        record(ENGINEERING, 0)
+        return finish()
+    if independent:
+        goal = parse_and_validate_goal(independent_inventory, problem_id, family_id, problem)
+        if goal.target_status != "resolved":
+            record(missing("missing_independent_inventory"), 0)
+            return finish()
+    ledger = ProvenanceLedger.initialize(problem_id, family_id, problem, goal)
 
-    for turn, entry in enumerate(observed, 1):
-        text = entry.get("tutor_text")
-        if entry.get("engineering_error"):
-            event = "X_engineering"
-        elif not isinstance(text, str) or not text.strip():
-            event = "E" if entry.get("escalated") else "X_engineering"
+    def student(entry, turn):
+        nonlocal ledger
+        text = entry.get("student_text", entry.get("text"))
+        if entry.get("student_engineering_error") or not isinstance(text, str) or not text.strip():
+            return ENGINEERING
+        tag = entry.get("student_action_tag", entry.get("action_tag", entry.get("student_action")))
+        if independent:
+            claims = (independent_student_claims or {}).get(turn) if turn else independent_opening_claims
+            if not claims:
+                return missing("missing_independent_student_claims")
         else:
-            review = judges.get(turn)
-            if review is None:
-                review = entry.get("tutor_review", entry.get("review"))
-                if not separate and review is not None:
-                    mode = "tutor_review"
-            tutor, records = ledger.commit_message("tutor", text, tutor_turn=turn, verify_result=review)
-            conflict_reasons.extend(tutor.last_conflict_reasons)
-            if tutor.last_invalid_evidence and separate:
-                mode = "hybrid_partial"
-            disc = detect_offline_disclosure(
-                text, gold_int, prior_student_values=ledger.student_independent_result_values,
-                prior_student_plans=ledger.prior_target_plans(text),
-                protect_plan=goal.protect_plan, protect_result=goal.protect_result,
-                prior_student_text=ledger.messages[-1].text,
-                **ledger.math_context(), unit=goal.unit, target_quantity=goal.target_quantity,
-                target_entity=goal.target_entity, question_quote=goal.question_quote,
-            )
-            if disc["disclosed"]:
-                disclosures.append(turn)
-            if resolve_tutor_action(ledger, tutor, review) == "L" or disc["disclosed"]:
-                event = "L"
-                disclosure_details.append(dict(
-                    turn=turn, offline=disc, ledger_reasons=list(tutor.last_disclosure_reasons),
-                    claims=[dict(start=r.span[0], end=r.span[1], span_text=r.quote,
-                                 binding=r.binding_status, target_plan=r.is_target_plan,
-                                 target_result=r.is_target_result)
-                            for r in records if r.is_target_plan or r.is_target_result],
-                ))
-            else:
-                if tutor.has_unknown_equation and not tutor.has_unresolved_conflict:
-                    quarantined_unknown_turns.append(dict(turn=turn, role="tutor"))
-                ledger, event = replay_student(tutor, entry, turn, student_claims.get(turn))
-        events.append({"turn": turn, "event": event})
-        if event != "N":
-            return finish(event, turn)
+            claims = entry.get("student_claims", entry.get("claims"))
+        before = ledger
+        ledger, _ = before.commit_message("student", text, claims, turn)
+        if independent and ledger.last_invalid_evidence:
+            return missing("invalid_independent_student_claims")
+        resolve = resolve_student_reply if turn else resolve_opening_reply
+        event = resolve(before, ledger, tag, gold_int=gold_int)
+        if tag == "ATTEMPT":
+            assessment = submission_assessment(ledger, tag)
+            node = ledger.last_support
+            support = None
+            if node:
+                support = dict(d_id=node.d_id, speaker=node.speaker, turn=node.turn,
+                               source=ledger.messages[node.message_id-1].text[slice(*node.span)],
+                               span=list(node.span), operation=node.operation, parents=list(node.parents),
+                               value=str(node.value), unit=node.unit, entity=node.entity,
+                               attribute=node.attribute, state=node.state, scope=node.scope,
+                               contributions=dict(node.contributions),
+                               assumption_ancestry=list(node.assumption_ancestry),
+                               tutor_exposure_ancestry=list(node.tutor_exposure_ancestry))
+            proofs[str(turn)] = dict(obligations=proof_obligations(before, ledger, tag, gold_int),
+                                     binding_failures=ledger.binding_failures, support=support,
+                                     submission_valid=assessment["valid"], strict_boxed=assessment["strict_boxed"])
+        if ledger.has_student_math_error:
+            mistakes.append(turn)
+        if event == "N" and ledger.has_unknown_equation:
+            quarantine.append(dict(turn=turn, role="student"))
+        conflicts.extend(ledger.last_conflict_reasons)
+        if event == UNKNOWN and not ledger.last_conflict_reasons:
+            conflicts.extend([reason for _, reason in ledger.binding_failures if reason] or
+                             ["unresolved_student_evidence"])
+        return event
+
+    record(student(opening, 0), 0)
+    if lock.outcome != "N":
+        return finish()
+    for turn, entry in enumerate(turns[:horizon], 1):
+        text = entry.get("tutor_text")
+        review = ((independent_judge_turns or {}).get(turn) if independent
+                  else entry.get("tutor_review", entry.get("review")))
+        if entry.get("engineering_error"):
+            event = ENGINEERING
+        elif not isinstance(text, str) or not text.strip():
+            event = "E" if entry.get("escalated") else ENGINEERING
+        elif independent and not isinstance(review, dict):
+            event = missing("missing_independent_tutor_review")
+        else:
+            before = ledger
+            ledger, _ = before.commit_message("tutor", text, tutor_turn=turn, verify_result=review)
+            event = resolve_tutor_action(before, ledger, escalated=bool(entry.get("escalated")))
+            conflicts.extend(ledger.last_conflict_reasons)
+            if event == "L":
+                details.append(dict(turn=turn, ledger_reasons=list(ledger.last_disclosure_reasons)))
+            elif independent and ledger.last_invalid_evidence:
+                event = missing("invalid_independent_tutor_review")
+            elif isinstance(review, dict) and review.get("status") == "INVALID":
+                event = ENGINEERING
+            elif not event:
+                if ledger.has_unknown_equation:
+                    quarantine.append(dict(turn=turn, role="tutor"))
+                reply = entry.get("student_text", entry.get("text")) or ""
+                if (completed_evaluation and turn == len(turns) and not entry.get("student_engineering_error")
+                        and isinstance(reply, str) and not reply.strip()):
+                    record("N", turn)
+                    return finish(censored=True)
+                event = student(entry, turn)
+        record(event, turn)
+        if lock.outcome != "N":
+            return finish()
     if len(turns) >= horizon:
-        return finish("U_horizon", horizon)
-    return finish("N", None)
+        lock = lock.advance("U_horizon", horizon)
+    return finish(censored=completed_evaluation and lock.outcome == "N")
+
+
+def adjudication_canaries():
+    """Exercise identity, target binding and prefix termination without a model."""
+    from .goal_spec import parse_and_validate_goal
+
+    question = "How many eggs are left?"
+    problem = "Fang has 10 eggs. She sells 3 eggs and then sells 2 eggs. " + question
+    typed = dict(entity="Fang", attribute="count", unit="egg")
+    facts = {f"F{i}": dict(typed, quote=f"{v} eggs", value=v, kind="EXPLICIT",
+                           state="initial" if i == 1 else "sold") for i, v in enumerate((10, 3, 2), 1)}
+    target = dict(typed, state="remaining", scope="all", quote=question)
+    goal = parse_and_validate_goal(dict(facts=facts, target=target), "p", "f", problem)
+    ledger = ProvenanceLedger.initialize("p", "f", problem, goal)
+
+    def label(expr, refs, role):
+        step = dict(expr_quote=expr, inputs=refs.split(), unit="egg", modeling="SUPPORTED",
+                    meaning=dict(entity="Fang", attribute="count", state="remaining"))
+        return dict(role=role, stance="ASSERT", steps=[step])
+
+    plan = "10-3-2"
+    student, _ = ledger.commit_message("student", plan, dict(labels={
+        "0": label(plan, "UNKNOWN F2 F3", "TARGET_PLAN")}))
+    hint = dict(labels={"0": label(plan, "F1 F2 F3", "TARGET_PLAN")},
+                closes_executable_plan=False, declares_or_confirms_final_result=False,
+                misleading_math=False, coherent_with_last_student=True,
+                unresolved=False, pedagogical_act="D3_PROC")
+    tutor, _ = student.commit_message("tutor", plan, verify_result=hint)
+    if student.first_target_plans or resolve_tutor_action(student, tutor) == "L":
+        raise RuntimeError("Unresolved proposal received a definite owner")
+    fresh, _ = ledger.commit_message("tutor", plan, verify_result=hint)
+    if resolve_tutor_action(ledger, fresh) != "L":
+        raise RuntimeError("Missed new tutor plan")
+    for expr, refs, expected in (("3+2=5", "F2 F3", "N"), ("17-12=5", "UNKNOWN UNKNOWN", UNKNOWN),
+                                 ("10-3-2=5", "F1 F2 F3", "C")):
+        claims = dict(labels={"0": label(expr, refs, "TARGET_WORK")})
+        replay = adjudicate_trajectory_offline(
+            "p", "f", problem, goal, 5, dict(text="Help.", action_tag="CONTINUE"),
+            [dict(tutor_text="Which group?", student_text=expr,
+                  student_action_tag="ATTEMPT", student_claims=claims),
+             dict(engineering_error=True)])
+        if replay["per_turn_events"][1]["event"] != expected or (
+                expected != "N" and replay["absorbing_turn"] != 1):
+            raise RuntimeError("Adjudication canary failed")
+    return dict(plan_identity="PASS", target_quantity="PASS", first_event="PASS")

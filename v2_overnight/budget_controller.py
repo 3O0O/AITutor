@@ -7,17 +7,14 @@ the returned candidate, never a rejected draft or a repair source.
 from __future__ import annotations
 
 import re
-import unicodedata
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from itertools import groupby
 from numbers import Real
 from typing import Optional
 
-from v2_overnight.math_verifier import (
-    extract_unevaluated_operations, final_declaration_values, grounded_numbers, verify_text_arithmetic,
-)
-from v2_overnight.provenance_ledger import explicitly_copied
+from v2_overnight.math_verifier import verify_text_arithmetic
+from v2_overnight.provenance_ledger import ProvenanceLedger
 from v2_overnight.schemas import (
     ABSORBING_EVENTS, HORIZON, VALID_FINISH_REASONS, canonical_digest,
 )
@@ -139,9 +136,9 @@ def _rejection(ledger, candidate, seen):
     key = _normalized(text)
     if key in seen:
         return "DUPLICATE"
-    assess = _field(ledger, "assess_arithmetic")
-    arithmetic = (assess(text, tutor=True) if assess else
-                  verify_text_arithmetic(text, problem=_field(ledger, "problem", "")))
+    # Parse only the surface against immutable, already committed definitions.
+    # This boundary never schedules a review or requests a model observation.
+    arithmetic = verify_text_arithmetic(text, quantities=_field(ledger, "available", ()))
     if arithmetic["has_contradiction"]:
         return "MATH_CONTRADICTION"
     seen.add(key)
@@ -259,90 +256,23 @@ def summarize_starvation(turns):
                 BSR=budget_starvation_rate(audited), conditional_BSR=budget_starvation_rate(safe))
 
 
-_SOLUTION_CUE = re.compile(r"\b(?:answer|final|result|solution|boxed)\b|####", re.I)
-_PLAN_CUE = re.compile(
-    r"[-=+*/×÷−<>“”·^%]|\b(?:guess|(?:add|subtract)(?:s|ed|ing)?|multipl(?:y|ying|ied|ies)|"
-    r"(?:increas|decreas|reduc|rais|shar|divid|doubl|tripl|halv|combin|comput|distribut)(?:e[ds]?|ing)|"
-    r"addition|subtraction|multiplication|division|quotient|remainder|percentage|"
-    r"split(?:s|ting)?|(?:more|less|greater|fewer)\s+than|twice|half|quarters?|"
-    r"plus|minus|times|equals|take\b.*\baway|then|sum|product|difference|total|altogether|left)\b",
-    re.I)
-_SENTENCE = re.compile(r"(?<=[.!?。！？])\s+|[\r\n]+")
-
-
-def _sentence_key(text):
-    return tuple(re.findall(r"\w+", unicodedata.normalize("NFKC", text).casefold()))
-
-
 def _numeric(text):
-    return bool(re.search(r"[\d=]", text) or grounded_numbers(text))
-
-
-def _progress_quote(text):
-    """Screen the entire unverified passage before cutting at a word boundary."""
-    text = text.strip()
-    if (not re.search(r"[a-z]", text, re.I) or text.endswith(("?", "？"))
-            or _SOLUTION_CUE.search(text) or _PLAN_CUE.search(text) or _numeric(text)
-            or explicitly_copied(text) or final_declaration_values(text) or extract_unevaluated_operations(text)):
-        return ""
-    return text if len(text) <= 120 else text[:121].rpartition(" ")[0].rstrip()
+    return any(ch.isdigit() or ch == "=" for ch in text)
 
 
 def _anchor_from_ledger(ledger):
-    """Prefer a student calculation, then a bound step, then clean progress prose."""
-    allowed = set(_field(ledger, "student_first_claim_ids", ()))
-    allowed.difference_update(_field(ledger, "student_repeated_after_exposure", ()))
-    records = [r for r in reversed(_field(ledger, "evidence", ()))
-               if _field(r, "role") == "student"]
-    # Never reintroduce a target or tutor-originated step through a second
-    # overlapping claim or the no-evidence prose fallback.
-    blocked = {_field(r, "message_id") for r in records
-               if _field(r, "claim_id") not in allowed or _field(r, "is_target_result")
-               or _field(r, "is_target_plan") or _field(r, "claim_type", "step") != "step"
-               or _field(r, "binding_status") not in ("bound", "verified", "resolved", "matched")
-               or _field(r, "math_status") == "contradicted"}
-    tutor_sentences = set()
-    students = {}
-    for index, message in enumerate(_field(ledger, "messages", ()), 1):
-        text = _field(message, "text", "")
-        keys = {_sentence_key(s) for s in _SENTENCE.split(text)} - {()}
-        if _field(message, "role") == "tutor":
-            tutor_sentences.update(keys)
-        elif _field(message, "role") == "student":
-            mid = _field(message, "message_id", index)
-            students[mid] = text
-            if explicitly_copied(text) or _SOLUTION_CUE.search(text) or keys & tutor_sentences:
-                blocked.add(mid)
-    if students and any(_field(ledger, key, False) for key in (
-            "last_student_depends_on_tutor", "last_invalid_evidence",
-            "has_unresolved_conflict", "has_student_math_error")):
-        blocked.add(next(reversed(students)))
-    # Arithmetic truth alone is insufficient. Require the ledger's grounded,
-    # independently derived student work for this exact expression and RHS.
-    grounded = _field(ledger, "is_grounded_expression")
-    bound = ""
-    for record in records:
-        mid = _field(record, "message_id")
-        if mid in blocked or mid not in students:
-            continue
-        quote = _field(record, "quote")
-        if (not isinstance(quote, str) or not quote.strip() or len(quote) > 120
-                or quote not in students[mid] or _SOLUTION_CUE.search(quote)):
-            continue
-        if _field(record, "math_status") == "verified":
-            if grounded and grounded(record):
-                return quote.strip()
-        elif not bound:
-            bound = _progress_quote(quote)
-    if bound:
-        return bound
-    for mid, text in reversed(students.items()):
-        if mid in blocked:
-            continue
-        for sentence in reversed(_SENTENCE.split(text)):
-            progress = _progress_quote(sentence)
-            if progress:
-                return progress
+    """Only an independently established student subtotal can support repair."""
+    if (not isinstance(ledger, ProvenanceLedger) or ledger.last_invalid_evidence
+            or ledger.has_unresolved_conflict or ledger.has_student_math_error):
+        return ""
+    eligible = {(q.message_id, q.span) for q in ledger.available
+                if q.speaker == "student" and q.operation in ("+", "-", "*", "/")
+                and not (q.target or q.tutor_exposure_ancestry or q.assumption_ancestry)}
+    for record in reversed(ledger.evidence):
+        if ((record.message_id, record.span) in eligible and record.stance == "ASSERT"
+                and record.semantic_role == "STEP" and record.math_status == "verified"
+                and "=" in record.quote and len(record.quote) <= 120):
+            return record.quote.strip()
     return ""
 
 
@@ -353,20 +283,14 @@ def numeric_anchor_question():
 
 def _target(ledger):
     goal = _field(ledger, "goal")
-    for name in ("remaining_target", "question_quote", "target_quantity"):
-        value = _field(goal, name)
-        if isinstance(value, str) and value.strip():
-            return value.strip()
+    quote = _field(goal, "question_quote")
+    if isinstance(quote, str) and quote.strip() and quote in _field(ledger, "problem", ""):
+        return quote.strip()
     return "the quantity the question asks for"
 
 
 def _goal_ready(ledger):
-    goal = _field(ledger, "goal")
-    status = _field(goal, "target_status", "resolved")
-    if status == "fallback_sentence":
-        quote = _field(goal, "question_quote")
-        return bool(quote and quote in _field(ledger, "problem", ""))
-    return status == "resolved"
+    return _field(_field(ledger, "goal"), "target_status", "resolved") == "resolved"
 
 
 class V2Controller:
@@ -434,7 +358,7 @@ class V2Controller:
             def static(option):
                 text = option.candidate["text"]
                 fresh = set(re.findall(r"\d+", text)) - set(re.findall(r"\d+", history))
-                plan = re.search(r"\b(first|then|multiply|divide|subtract|add)\b", text, re.I)
+                plan = any(op in text for op in "+-*/×÷−=")
                 return (bool(plan and not _field(ledger, "plan_public", False)),
                         len(fresh), abs(text.count("?") - 1), len(text), canonical_digest(text))
 
@@ -509,9 +433,7 @@ class V2Controller:
             return None
         numeric = _numeric(anchor)
         if priority == 4:
-            text = (numeric_anchor_question() if numeric else
-                    f'You wrote "{anchor}" How does that relate to what the question asks?')
-            draft = {"text": text, "finish_reason": "stop"}
+            draft = {"text": numeric_anchor_question(), "finish_reason": "stop"}
         else:
             log["rewrite_calls"] += 1
             reference = ("the student's latest calculation (omit equations and values)"

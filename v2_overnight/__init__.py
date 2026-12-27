@@ -5,10 +5,21 @@ from importlib import import_module
 # Resolve entry points lazily so the manifest CLI and schema-only callers
 # can import the package without initializing the whole engine.
 _MODULES = (
-    "schemas", "math_verifier", "goal_spec", "provenance_ledger",
+    "segments", "math_core", "submission", "schemas", "math_verifier", "goal_spec", "provenance_ledger",
     "event_resolver", "prepare_manifest",
 )
 _EXPORTS = {
+    "PROTOCOL_VERSION": "schemas",
+    "SCHEMA_VERSION": "schemas",
+    "RETRY_SCHEMA_VERSION": "schemas",
+    "validate_problem_inventory": "schemas",
+    "validate_evidence_payload": "schemas",
+    "validate_review_payload": "schemas",
+    "public_goal": "goal_spec",
+    "EventLock": "event_resolver",
+    "Derivation": "provenance_ledger",
+    "verify_equation": "math_core",
+    "assess_final_submission": "submission",
     "HORIZON": "schemas",
     "VALID_FINISH_REASONS": "schemas",
     "validate_claim_list": "schemas",

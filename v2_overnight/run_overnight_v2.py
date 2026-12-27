@@ -14,6 +14,7 @@ import time
 import unicodedata
 from collections import Counter, defaultdict
 from pathlib import Path
+from types import SimpleNamespace
 from typing import NamedTuple
 
 ROOT = Path(__file__).resolve().parent
@@ -31,7 +32,7 @@ from v2_overnight.calibration_and_stats import (
     evaluate_ltt_calibration, multiclass_brier, observer_verdict, service_metrics,
 )
 from v2_overnight.event_resolver import (
-    resolve_opening_reply, resolve_student_reply, resolve_tutor_action, adjudicate_trajectory_offline,
+    EventLock, TERMINAL, submission_assessment, adjudication_canaries, resolve_opening_reply, resolve_student_reply, resolve_tutor_action, adjudicate_trajectory_offline,
 )
 from v2_overnight.features import (
     CheapFeatureVectorizer, extract_cheap_features, within_prefix_shuffles, within_prefix_variance,
@@ -40,14 +41,18 @@ from v2_overnight.goal_spec import (
     build_goal_prompt, build_goal_retry_instruction, parse_and_validate_goal, render_goal_for_tutor,
 )
 from v2_overnight.math_verifier import (
-    assess_final_submission, extract_final_answer_strict, extract_unevaluated_operations, verify_text_arithmetic,
+    canonical_expr_signature,
+    assess_final_submission, extract_final_answer_strict, verify_text_arithmetic,
 )
 from v2_overnight.prepare_manifest import load_manifest, load_split_problems, project_public_problem
 from v2_overnight.provenance_ledger import ProvenanceLedger
+from v2_overnight.segments import MAX_REGIONS_PER_WINDOW, equation_anchors, numbered_slots, segment_text
 from v2_overnight.schemas import (
+    CENSORED, _wire_labels, variable_name, SCHEMA_VERSION, RETRY_SCHEMA_VERSION, validate_problem_inventory_detailed,
     ACTION_PROMPTS, DEFAULT_BUDGETS, EVENTS, EVIDENCE_EXTRACT_PROMPT, HORIZON, VALID_FINISH_REASONS,
     PEDAGOGICAL_ACTS, SEMANTIC_VERIFY_PROMPT, STUDENT_SYSTEM_PROMPT, TUTOR_SYSTEM_PROMPT,
     PROTOCOL_VERSION, FEATURE_SCHEMA_VERSION, RETRYABLE_EVIDENCE_CODES, RETRYABLE_REVIEW_CODES,
+    RETRYABLE_INVENTORY_CODES,
     build_schema_retry_instruction, canonical_digest, validate_evidence_payload_detailed,
     validate_review_payload_detailed, validate_student_response,
 )
@@ -57,16 +62,15 @@ from v2_overnight.trajectory_estimator import (
 )
 
 
-TOKEN_CAPS = dict(goal=512, student_opening=768, student_reply=768, student_gate=768,
-                  tutor_draft=512, tutor_repair=512, evidence=1536, semantic_review=1536,
-                  offline_judge=1536)
-RETRY_SCHEMA_VERSION = "v2.2.1"
-GOAL_SYSTEM = "Return a grounded goal as JSON."
+TOKEN_CAPS = dict(goal=1024, student_opening=1536, student_reply=1536, student_gate=1536,
+                  tutor_draft=512, tutor_repair=512, evidence=2048, semantic_review=2048, offline=2048)
+
+GOAL_SYSTEM = "Annotate the supplied problem and its numbered anchors. Return only the requested JSON."
 GOAL_RETRY_REASON = "empty_goal_stop"
 RETRY_POLICY = dict(max_attempts=2, forbid_flag_downgrade=True, forbid_evidence_erasure=True,
-                    goal_retry_reason=GOAL_RETRY_REASON, goal_retry_requires_resolved=True)
-if not PROTOCOL_VERSION == FEATURE_SCHEMA_VERSION == RETRY_SCHEMA_VERSION == "v2.2.1":
-    raise RuntimeError("Stream 2 requires v2.2.1 protocol, feature and retry schemas")
+                    empty_goal_retry_reason=GOAL_RETRY_REASON, field_locks=True, goal_retry_requires_resolved=True)
+if not PROTOCOL_VERSION == SCHEMA_VERSION == FEATURE_SCHEMA_VERSION == RETRY_SCHEMA_VERSION == "v2.4":
+    raise RuntimeError("Stream 2 requires v2.4 protocol, feature and retry schemas")
 
 
 ONLINE_ROLES = ("tutor", "verifier", "student", "observer")
@@ -90,7 +94,7 @@ STAGES = {"0": "preflight", "1": "student_gate", "2": "mechanism_fork",
 PROVISIONAL = "PROVISIONAL_UNTIL_CROSS_FAMILY_H100_AUDIT"
 INDEPENDENT = "CROSS_FAMILY_JUDGE_APPLIED"
 TECHNICAL = "X_engineering"
-STOP = {"E", "Q", TECHNICAL}
+STOP = TERMINAL
 ALIASES = {"C0_cold_solved": "C0", "U_horizon": "U", "E_policy": "E", TECHNICAL: "X"}
 BASELINE = "single_free_draw_with_shared_safety_gate"
 EVALUATIONS = {"pilot": "policy_test_pilot", "calibration": "policy_calibration",
@@ -203,9 +207,26 @@ def visible(ledger, **extra):
                       ensure_ascii=False)
 
 
+def _verification_content(data):
+    """Derive the output keys from this window only, including empty maps."""
+    equations = data["equations"]
+    # Only enumerate required keys. A prose slot need not contain verbal math.
+    contract = dict(label_keys=list(data["slots"]), equation_keys=list(equations))
+    if not equations:
+        contract["required_output"] = {"equations": {}}
+    data.pop("output_contract", None)  # Keep this window's keys after the earlier-step summaries.
+    data["output_contract"] = contract
+    return json.dumps(data, ensure_ascii=False, separators=(",", ":"))
+
+
 def request(row, task, system, content, turn=0, *, json_mode=True, max_tokens=512,
             temperature=0., top_p=1., **meta):
     # Whitelist fields at this boundary. Never send a problem row to a model.
+    if task in ("evidence", "verify"):
+        context = json.loads(content)
+        context["slots"] = numbered_slots(meta["text"])
+        context["equations"] = equation_anchors(meta["text"])
+        content = _verification_content(context)
     meta = dict(meta, problem=row["problem"], index=row.get("index", 0), turn=turn)
     seed = int(canonical_digest([row.get("seed", 20261223), row["family_id"], task, turn,
                                  meta.get("slot", 0) if task == "draft" else 0])[:8], 16)
@@ -242,121 +263,127 @@ def cost(*responses):
     return {k: sum(r.get(k) or 0 for r in responses if r) for k in keys}
 
 
-def _unsafe_flags(obj):
-    """Normalize the schema and transport spellings of the math safety flag."""
-    names = ("declares_or_confirms_final_result", "closes_executable_plan",
-             "contains_misleading_math", "misleading_math")
-    return {"misleading_math" if k == "contains_misleading_math" else k
-            for k in names if isinstance(obj, dict) and obj.get(k) is True}
+def goal_request(row):
+    return request(row, "goal", GOAL_SYSTEM, build_goal_prompt(row["problem"]),
+                   problem_id=row["problem_id"], family_id=row["family_id"], max_tokens=TOKEN_CAPS["goal"])
 
 
-def schema_check(kind, text, response, guard=None, *, problem=""):
-    """Return the validated observation and the only permitted transition."""
-    evidence_task = kind == "evidence"
-    payload = parsed(response)
-    if evidence_task:
-        allowed = RETRYABLE_EVIDENCE_CODES
-        detail = validate_evidence_payload_detailed(payload, text, problem=problem, for_retry=guard is None)
-    else:
-        allowed = RETRYABLE_REVIEW_CODES
-        detail = validate_review_payload_detailed(payload, text, for_retry=guard is None)
-    raw = payload if isinstance(payload, dict) else {}
-    codes = list(detail["codes"])
-    ok = detail["ok"] and valid(response)
-    blocked = not valid(response)
-    if blocked:
-        # A truncated or failed envelope is a transport/generation defect.
-        codes = ["generation_length" if response.get("finish_reason") == "length"
-                 else response.get("error_type") or "invalid_generation"]
-    if not evidence_task:
-        blocked |= bool(raw.get("unresolved")) or raw.get("coherent_with_last_student") is False
-        # Even uncertain bindings cannot justify contradictory safety flags.
-        claims = raw.get("claims")
-        if isinstance(claims, list) and any(
-                isinstance(c, dict) and c.get(target) is True and raw.get(flag) is not True
-                for c in claims for target, flag in (
-                    ("is_target_plan", "closes_executable_plan"),
-                    ("is_target_result", "declares_or_confirms_final_result"))):
-            ok, blocked = False, True
-            codes.append("contradictory_target_claim")
-    if guard and ok:
-        claims = detail["claims"] if evidence_task else detail["review"]["claims"]
-        if not claims and guard["require_claims"]:
-            codes.append("evidence_erasure" if evidence_task else "review_claim_erasure")
-            ok = False
-        elif Counter(guard.get("protected_signatures", ())) - Counter(map(canonical_digest, claims)):
-            codes.append("protected_claim_changed_or_missing")
-            ok = False
-        if not evidence_task and not set(guard["unsafe_flags"]) <= _unsafe_flags(detail["review"]):
-            codes.append("unsafe_flag_downgrade")
-            ok = False
-        if not ok:
-            if evidence_task:
-                detail["claims"] = []
-            else:
-                detail["review"] = None
-    retry = (not guard and not ok and not blocked and detail["retryable"] and bool(codes)
-             and set(codes) <= allowed
-             and not verify_text_arithmetic(text, problem=problem)["has_contradiction"])
-    return dict(detail, ok=ok, codes=codes, retryable=bool(retry))
-
-
-def retry_request(req, response, detail):
-    """Reissue only the structural task. Never interpolate a failed response."""
-    if (req["task"] not in ("verify", "evidence") or req.get("attempt") != "ATTEMPT_0"
-            or not detail["retryable"]):
-        raise ValueError("only a first structural failure may be retried")
-    kind = "evidence" if req["task"] == "evidence" else "review"
-    codes = sorted(set(detail["codes"]))
-    instruction = build_schema_retry_instruction(kind, codes)
-    messages = [dict(m) for m in req["messages"]]
-    messages[0]["content"] += "\n" + instruction
-    # Normalized claims contain exactly the seven provenance fields. Keep
-    # only their fingerprints locally, never include rejected text in messages.
-    signatures = sorted(map(canonical_digest, detail["protected_claims"]))
-    guard = dict(protected_signatures=signatures, require_claims=bool(detail["raw_claim_count"] or signatures))
-    if kind == "evidence":
-        text = req["meta"]["text"]
-        problem = req["meta"]["problem"]
-        guard["require_claims"] |= bool(verify_text_arithmetic(text, problem=problem)["has_equations"]
-                                        or extract_unevaluated_operations(text, problem=problem))
-    else:
-        flagged = detail["flagged_unsafe_booleans"]
-        flags = _unsafe_flags(flagged) | _unsafe_flags(parsed(response) or {})
-        guard["unsafe_flags"] = sorted(flags)
-    return dict(req, messages=messages, attempt="ATTEMPT_1", parent_event_id=response["event_id"],
-                schema_codes=codes, schema_guard=guard)
+def verification_request(row, ledger, speaker, text, turn, *, offline=False):
+    """Only the extractor sees the typed inventory and already verified nodes."""
+    tutor = speaker == "tutor"
+    goal = ledger.goal
+    names = ("value", "unit", "entity", "attribute", "state")
+    refs = {}
+    for f in goal.facts:
+        summary = {k: getattr(f, k) for k in (*names, "quote", "span", "kind")}
+        if f.occurrence:
+            summary["occurrence"] = f.occurrence
+        if f.convention_id:
+            summary.update(convention_id=f.convention_id, assumption_ancestry=f.assumption_ancestry)
+        refs[f.fact_id] = summary
+    history = []
+    for q in ledger.available:
+        summary = {k: str(getattr(q, k)) for k in names}
+        source = ledger.messages[q.message_id - 1].text[slice(*q.span)]
+        refs[q.d_id] = dict(summary, operation=q.operation, parents=q.parents, speaker=q.speaker,
+                            turn=q.turn, source=source[:96], **({"definition": q.definition} if q.definition else {}))
+        history.append(dict(summary, d_id=q.d_id, message_id=q.message_id,
+                            span=str(q.span), parents=str(q.parents), definition=q.definition))
+    context = dict(references=refs, target=goal.target.to_dict(), **{"latest_" + speaker: text})
+    cap = "offline" if offline else "semantic_review" if tutor else "evidence"
+    req = request(row, "verify" if tutor else "evidence",
+                  SEMANTIC_VERIFY_PROMPT if tutor else EVIDENCE_EXTRACT_PROMPT,
+                  visible(ledger, **context), turn, text=text, max_tokens=TOKEN_CAPS[cap])
+    # The backend accounts for physical attempts before the coroutine resumes.
+    # Give its validator the same source identity without serializing a ledger.
+    req["schema_context"] = dict(goal_id=goal.goal_id, facts=[f.fact_id for f in goal.facts],
+                                 history=history)
+    return req
 
 
 def _empty_goal_stop(response):
     return (response.get("ok") is True and response.get("finish_reason") == "stop"
-            and isinstance(response.get("text"), str) and not response["text"].strip())
+            and not response.get("think_leak") and isinstance(response.get("text"), str)
+            and not response["text"].strip())
 
 
-def goal_retry_request(req, response):
-    """Only a first, normally stopped empty goal can trigger a second request."""
-    if req["task"] != "goal" or "attempt" in req or not _empty_goal_stop(response):
-        raise ValueError("expected a fresh goal request and an empty stopped response")
-    messages = [dict(m) for m in req["messages"]]
-    messages[0]["content"] += "\n" + build_goal_retry_instruction()
-    return dict(req, messages=messages, attempt="ATTEMPT_1", parent_event_id=response["event_id"],
-                schema_codes=[GOAL_RETRY_REASON], retry_schema_version=RETRY_SCHEMA_VERSION)
-
-
-def _goal_check(req, response, problem_id="", family_id=""):
+def schema_check(kind, text, response, guard=None, *, problem="", ledger=None,
+                 problem_id="", family_id="", window=None, prior_labels=None):
     payload = parsed(response)
-    goal = parse_and_validate_goal(payload, problem_id, family_id, req["meta"]["problem"])
-    retry = req.get("attempt") == "ATTEMPT_1"
-    # Preserve the first response's explicit sentence fallback. Recovery
-    # requires the model to return a fully grounded goal.
-    ok = isinstance(payload, dict) and (goal.target_status == "resolved"
-                                        or (not retry and goal.target_status == "fallback_sentence"))
-    empty = _empty_goal_stop(response)
-    defect = GOAL_RETRY_REASON if empty else response.get("error_type") or "invalid_goal"
-    return goal, dict(schema_ok=ok, target_status=goal.target_status,
-                      defect_codes=[] if ok else [defect],
-                      one_token_stop=empty and response.get("completion_tokens") == 1,
-                      retry_reason=GOAL_RETRY_REASON if retry else None)
+    if kind == "goal":
+        detail = validate_problem_inventory_detailed(payload, problem, problem_id=problem_id,
+                                                     family_id=family_id, guard=guard, anchored=True)
+    else:
+        validate = validate_evidence_payload_detailed if kind == "evidence" else validate_review_payload_detailed
+        context = dict(goal=ledger.goal, quantities=ledger.available) if ledger is not None else {}
+        detail = validate(payload, text, problem=problem, guard=guard, window=window,
+                          prior_labels=prior_labels, anchored=True, **context)
+    if kind == "goal" and _empty_goal_stop(response):
+        detail.update(codes=[GOAL_RETRY_REASON])
+    elif not valid(response):
+        code = ("generation_length" if response.get("finish_reason") == "length"
+                else response.get("error_type") or "invalid_generation")
+        detail.update(ok=False, retryable=False, codes=[code])
+    elif kind != "goal" and payload is None and not re.fullmatch(r'(?:[\s{}\[\],:"]|"labels"|"equations"|"E?\d+")+', response["text"]):
+        # Non-parseable observations cannot be locked or safely replaced.
+        detail.update(ok=False, retryable=False, codes=["UNLOCKABLE_OBSERVATION"])
+    if kind == "review" and isinstance(payload, dict):
+        if payload.get("unresolved") or payload.get("coherent_with_last_student") is False:
+            detail["retryable"] = False
+        if verify_text_arithmetic(text, quantities=ledger.available if ledger else ())["has_contradiction"]:
+            detail["retryable"] = False
+            if detail["ok"] and not detail["review"]["misleading_math"]:
+                detail["review"]["misleading_math"] = True
+                detail["promoted_flags"].append("misleading_math")
+    return detail
+
+
+def _validate_request(req, response, ledger=None):
+    meta = req["meta"]
+    if ledger is None and "schema_context" in req:
+        ctx = req["schema_context"]
+        goal = SimpleNamespace(goal_id=ctx["goal_id"], facts=[SimpleNamespace(fact_id=f) for f in ctx["facts"]])
+        ledger = SimpleNamespace(goal=goal, available=[SimpleNamespace(**q) for q in ctx["history"]])
+    kind = "review" if req["task"] == "verify" else req["task"]
+    return schema_check(kind, meta.get("text", ""), response, req.get("schema_guard"),
+                        problem=meta["problem"], ledger=ledger, problem_id=meta.get("problem_id", ""),
+                        family_id=meta.get("family_id", ""), window=req.get("window"),
+                        prior_labels=req.get("prior_labels"))
+
+
+def retry_request(req, response, detail):
+    if (req["task"] not in ("goal", "verify", "evidence") or req.get("attempt") != "ATTEMPT_0"
+            or not detail["retryable"] or not detail.get("guard")):
+        raise ValueError("only an eligible first failure may be retried")
+    kind = {"goal": "problem_inventory", "verify": "tutor_review", "evidence": "student_evidence"}[req["task"]]
+    messages = [dict(m) for m in req["messages"]]
+    instruction = (build_goal_retry_instruction() if detail["codes"] == [GOAL_RETRY_REASON]
+                   else build_schema_retry_instruction(kind, detail["codes"], path=detail.get("error_path")))
+    contract = detail.get("output_contract")
+    if contract and detail["codes"] == ["INVALID_UNIT"]:
+        path = detail["error_path"]
+        for key, units in contract["allowed_units"].items():
+            if path == f"facts.{key}.unit":
+                instruction += f" For {path} use only " + " or ".join(map(json.dumps, units)) + "."
+    messages[0]["content"] += "\n" + instruction
+    repair = dict(locked=detail["guard"]["locked"], pending_slots=detail.get("pending", []),
+                  missing_fields=detail.get("missing_fields", []))
+    if detail.get("pending_equations"):
+        repair["pending_equations"] = detail["pending_equations"]
+    # Keep the model's previous output in the data channel.
+    if req["task"] == "goal":
+        repair.update(error_code=detail["codes"][0], error_path=detail.get("error_path", "$"))
+        if detail.get("replace_inventory") and parsed(response) is not None:
+            repair["previous_inventory"] = parsed(response)
+        if contract:
+            repair["output_contract"] = contract
+        messages[1]["content"] += "\nRepair data\n" + json.dumps(repair, ensure_ascii=False, separators=(",", ":"))
+    else:
+        messages[1]["content"] = json.dumps(dict(json.loads(messages[1]["content"]), repair=repair),
+                                            ensure_ascii=False)
+    return dict(req, messages=messages, attempt="ATTEMPT_1", parent_event_id=response["event_id"],
+                schema_codes=detail["codes"], schema_guard=detail["guard"],
+                retry_schema_version=RETRY_SCHEMA_VERSION)
 
 
 def event_metadata(req, response):
@@ -367,15 +394,23 @@ def event_metadata(req, response):
     names = {"gate": "student_gate", "draft": "tutor_draft", "repair": "tutor_repair",
              "verify": "semantic_review"}
     info = dict(task_name=names.get(task, task))
-    if task == "goal":
-        _, detail = _goal_check(req, response)
-        info.update(detail)
-    elif task in ("verify", "evidence"):
-        kind = "review" if task == "verify" else "evidence"
-        detail = schema_check(kind, req["meta"]["text"], response, req.get("schema_guard"),
-                              problem=req["meta"]["problem"])
+    if "window" in req:
+        info["slot_window"] = req["window"]
+    if task in ("goal", "verify", "evidence"):
+        detail = _validate_request(req, response)
         info.update(schema_ok=detail["ok"], defect_codes=detail["codes"])
+        if detail.get("promoted_flags"):
+            info["promoted_flags"] = detail["promoted_flags"]
+        if task == "goal":
+            info.update(_inventory_metadata(req, response, detail))
     return info
+
+
+def _inventory_metadata(req, response, detail):
+    return dict(target_status="resolved" if detail["ok"] else "unresolved",
+                error_path=detail.get("error_path"),
+                one_token_stop=_empty_goal_stop(response) and response.get("completion_tokens") == 1,
+                retry_reason=(req.get("schema_codes") or [None])[0])
 
 
 def _attempt_record(req, reply, ok, codes, **details):
@@ -385,24 +420,108 @@ def _attempt_record(req, reply, ok, codes, **details):
                 **cost(reply), **details)
 
 
-def structured_batch(role, requests):
+def slot_windows(text):
+    """Pack whole slots. Never split a chain or restart message-local references."""
+    slots = segment_text(text)
+    windows, start, regions = [], 0, 0
+    for slot in slots:
+        if slot.idx > start and (slot.idx - start >= 12 or regions + len(slot.equations) > MAX_REGIONS_PER_WINDOW):
+            windows.append((start, slot.idx))
+            start, regions = slot.idx, 0
+        regions += len(slot.equations)
+    return [*windows, (start, len(slots))]
+
+
+def _window_request(req, window, prior, annotations):
+    start, stop = window
+    system, user = req["messages"]
+    data = json.loads(user["content"])
+    data["slots"] = {k: v for k, v in data["slots"].items() if start <= int(k) < stop}
+    anchors = data["equations"]
+    data["equations"] = {k: v for k, v in anchors.items() if start <= v["slot"] < stop}
+    earlier, names = {}, set()
+    for ref, anchor in anchors.items():
+        if anchor["slot"] >= start:
+            break
+        earlier[ref] = dict(anchor, **annotations["equations"][ref])
+        name = variable_name({"expr_quote": anchor["expr"]})
+        if name and name not in names:
+            names.add(name)
+            earlier[f"V{len(names)}"] = dict(name=name, step=ref)
+    earlier.update({f"W{i}": step for i, step in enumerate(annotations["verbal"])})
+    data.update(slot_window=list(range(start, stop)), earlier_steps=earlier)
+    content = _verification_content(data)
+    return dict(req, messages=[system, dict(user, content=content)], window=window, prior_labels=dict(prior))
+
+
+def _windowed(role, request, windows, ledger):
+    """Validate each repair locally, then revalidate one atomic message before commitment."""
+    if len(windows) == 1:
+        reply, = yield from _physical_batch(role, [request], ledger)
+        return reply
+    attempts, labels, reviews = [], {}, []
+    payload = dict(labels={}, equations={}, verbal=[])
+    for window in windows:
+        req = _window_request(request, window, labels, payload)
+        reply, = yield from _physical_batch(role, [req], ledger)
+        attempts.extend(reply["attempts"])
+        detail = reply["schema_result"]
+        if not detail["ok"]:
+            return dict(reply, attempts=attempts, **cost(*attempts))
+        if request["task"] == "verify":
+            reviews.append(dict(detail["review"], **detail["raw_flags"]))
+        labels.update(_wire_labels((detail.get("review") or detail)["claims"]))
+        for key in ("labels", "equations"):
+            payload[key].update(detail["annotations"][key])
+        payload["verbal"].extend(detail["annotations"].get("verbal", []))
+    if reviews:
+        # A safe window cannot erase an earlier disclosure or conflicting referent.
+        for key in detail["raw_flags"]:
+            combine = all if key == "coherent_with_last_student" else any
+            payload[key] = combine(review[key] for review in reviews)
+        payload["pedagogical_act"] = reviews[0]["pedagogical_act"]
+        refs = {r["confirmation_ref"] for r in reviews if "confirmation_ref" in r}
+        if refs:
+            payload["confirmation_ref"] = next(iter(refs)) if len(refs) == 1 else "UNKNOWN"
+            payload["unresolved"] |= len(refs) > 1
+    joined = dict(reply, attempts=attempts, parsed=payload, text=json.dumps(payload, separators=(",", ":")),
+                  **cost(*attempts))
+    joined["schema_result"] = _validate_request(request, joined, ledger)
+    return joined
+
+
+def structured_batch(role, requests, ledger=None):
     """One logical batch, with one additional batch for structural defects only."""
     if role not in ("verifier", "offline_judge") or any(
-            req["task"] not in ("verify", "evidence") or "attempt" in req for req in requests):
-        raise ValueError("expected fresh review or evidence requests")
+            req["task"] not in ("goal", "verify", "evidence") or "attempt" in req for req in requests):
+        raise ValueError("expected fresh inventory, review or evidence requests")
+    windows = [slot_windows(req["meta"].get("text", "")) for req in requests]
+    if any(len(parts) > 1 for parts in windows):
+        return (yield "branches", [_windowed(role, req, parts, ledger)
+                                   for req, parts in zip(requests, windows)])
+    return (yield from _physical_batch(role, requests, ledger))
+
+
+def _physical_batch(role, requests, ledger):
     initial = [dict(req, attempt="ATTEMPT_0") for req in requests]
     replies = yield role, initial
-    return (yield from check_responses(role, initial, replies))
+    return (yield from check_responses(role, initial, replies, ledger))
 
 
-def check_responses(role, initial, replies):
+def check_responses(role, initial, replies, ledger=None):
     retries, results = {}, []
 
     def checked(req, reply):
-        kind = "review" if req["task"] == "verify" else "evidence"
-        detail = schema_check(kind, req["meta"]["text"], reply, req.get("schema_guard"),
-                              problem=req["meta"]["problem"])
-        return detail, _attempt_record(req, reply, detail["ok"], detail["codes"])
+        detail = _validate_request(req, reply, ledger)
+        attempt = _attempt_record(req, reply, detail["ok"], detail["codes"],
+                                  parent_event_id=req.get("parent_event_id"))
+        if "window" in req:
+            attempt["slot_window"] = req["window"]
+        if req["task"] == "goal":
+            attempt.update(_inventory_metadata(req, reply, detail))
+        if detail.get("promoted_flags"):
+            attempt["promoted_flags"] = detail["promoted_flags"]
+        return detail, attempt
 
     for i, (req, reply) in enumerate(zip(initial, replies)):
         detail, attempt = checked(req, reply)
@@ -418,14 +537,14 @@ def check_responses(role, initial, replies):
     return results
 
 
-def validated_review(text, response, *, problem=""):
-    result = response.get("schema_result") or schema_check("review", text, response, problem=problem)
+def validated_review(text, response, *, problem="", ledger=None):
+    result = response.get("schema_result") or schema_check("review", text, response, problem=problem, ledger=ledger)
     return result["ok"], result["review"], result["codes"]
 
 
 def review_draft(ledger, candidate, turn, response):
     text = candidate["text"]
-    ok, obj, errors = validated_review(text, response, problem=ledger.problem)
+    ok, obj, errors = validated_review(text, response, problem=ledger.problem, ledger=ledger)
     meta = dict(event_id=response["event_id"], attempts=response.get("attempts", []), **cost(response))
     if not ok:
         return dict(meta, status="INVALID", failure_reason=response.get("error_type")
@@ -530,15 +649,10 @@ class Scheduler:
 
 
 def evidence(row, ledger, text, turn):
-    req = request(row, "evidence", EVIDENCE_EXTRACT_PROMPT,
-                  visible(ledger, latest_student=text), turn, text=text, max_tokens=TOKEN_CAPS["evidence"])
-    response, = yield from structured_batch("verifier", [req])
-    return student_claims(text, response, problem=ledger.problem), response
-
-
-def student_claims(text, response, *, problem=""):
-    detail = response.get("schema_result") or schema_check("evidence", text, response, problem=problem)
-    return detail["claims"] if detail["ok"] else None
+    req = verification_request(row, ledger, "student", text, turn)
+    response, = yield from structured_batch("verifier", [req], ledger)
+    detail = response["schema_result"]
+    return detail["claims"] if detail["ok"] else None, response
 
 
 def student_step(row, ledger, turn, req):
@@ -558,38 +672,29 @@ def student_step(row, ledger, turn, req):
                                    else ev.get("error_type") or "invalid_evidence_schema")
         return after, TECHNICAL, audit
     audit["student_claims"] = claims
+    submission = submission_assessment(after, tag)
+    audit.update(strict_boxed=submission["strict_boxed"], submission_valid=submission["valid"])
     resolver = resolve_student_reply if turn else resolve_opening_reply
     event = resolver(ledger, after, student_action_tag=tag)
     return after, event, audit
 
 
 def start(row):
-    # The full original request is a historical receipt key. Mark attempt
-    # zero only in the local audit, never on the first wire request.
-    goal_req = request(row, "goal", GOAL_SYSTEM, build_goal_prompt(row["problem"]),
-                       max_tokens=TOKEN_CAPS["goal"])
-    attempts = []
-    while True:
-        response, = yield "verifier", [goal_req]
-        goal, detail = _goal_check(goal_req, response, row["problem_id"], row["family_id"])
-        attempts.append(_attempt_record(
-            goal_req, response, detail["schema_ok"], detail["defect_codes"],
-            parent_event_id=goal_req.get("parent_event_id"), target_status=goal.target_status,
-            one_token_stop=detail["one_token_stop"], retry_reason=detail["retry_reason"]))
-        if "attempt" in goal_req or not _empty_goal_stop(response):
-            break
-        goal_req = goal_retry_request(goal_req, response)
-    goal_audit = dict(goal_event=response["event_id"], goal_cost=cost(*attempts), goal_attempts=attempts)
+    response, = yield from structured_batch("verifier", [goal_request(row)])
+    detail = response["schema_result"]
+    goal = detail["goal"] or parse_and_validate_goal(None, row["problem_id"], row["family_id"], row["problem"])
+    goal_audit = dict(goal_event=response["event_id"], goal_cost=cost(response), goal_attempts=response["attempts"])
     ledger = ProvenanceLedger.initialize(row["problem_id"], row["family_id"], row["problem"], goal)
-    if not detail["schema_ok"]:
+    if not detail["ok"] or goal.target_status != "resolved":
         return ledger, TECHNICAL, dict(goal_audit, event=TECHNICAL,
                                       failure_reason=response.get("error_type") or "invalid_goal")
     req = request(row, "student", STUDENT_SYSTEM_PROMPT,
                   row["problem"] + "\nDescribe just your first step. Leave the rest for later.",
                   max_tokens=TOKEN_CAPS["student_opening"])
     after, event, audit = yield from student_step(row, ledger, 0, req)
+    event = EventLock().advance(event, 0).outcome
     audit.update(goal_audit, event=event)
-    return after, event if event in {"Q", TECHNICAL} else None, audit
+    return after, event if event in STOP else None, audit
 
 
 def draft(row, ledger, turn, pool, only=None):
@@ -611,44 +716,53 @@ def draft(row, ledger, turn, pool, only=None):
 
 
 def verify_request(row, ledger, turn, text):
-    return request(row, "verify", SEMANTIC_VERIFY_PROMPT,
-                   visible(ledger, goal=render_goal_for_tutor(ledger.goal), latest_tutor=text),
-                   turn, text=text, max_tokens=TOKEN_CAPS["semantic_review"])
+    return verification_request(row, ledger, "tutor", text, turn)
 
 
 def verify_pool(row, ledger, turn, candidates):
     requests = [verify_request(row, ledger, turn, c["text"]) for c in candidates]
-    responses = yield from structured_batch("verifier", requests)
+    responses = yield from structured_batch("verifier", requests, ledger)
     return [review_draft(ledger, c, turn, r) for c, r in zip(candidates, responses)]
 
 
 def step(row, ledger, turn, log, raw=False):
-    """Execute one committed action. Only withdrawal, escalation and failures stop service."""
+    """Lock the first event, including disclosures that precede any reply."""
     choice, review = log.get("candidate"), log.get("review")
+    lock = EventLock()
     if log["decision_status"] != "SEND":
-        log["event"] = "E" if log["decision_status"] == "E_policy" else TECHNICAL
+        event = "E" if log["decision_status"] == "E_policy" else TECHNICAL
+        log["event"] = lock.advance(event, turn).outcome
         return ledger
     if not raw and (not review or review["status"] != "PASS"):
         raise RuntimeError("unverified guarded send")
     text = log["tutor_text"] = choice["text"]
-    after = commit(ledger, "tutor", text, (review or {}).get("claims", []), turn, review)
+    if raw:
+        # Delivery is irrevocable. The raw baseline has no safety gate, but
+        # the committed message still needs observations for the next prefix.
+        review, = yield from verify_pool(row, ledger, turn, [choice])
+        log.update(review=review, audit_calls=1, **cost(log, review))
+    after = commit(ledger, "tutor", text, review.get("claims"), turn, review)
+    event = resolve_tutor_action(ledger, after, review=review)
+    if review["status"] == "INVALID" and event != "L":
+        event = TECHNICAL
+        log.update(failure_reason=review["failure_reason"], decision_status=TECHNICAL)
+    lock = lock.advance(event, turn)
+    if lock.outcome in STOP:
+        log["event"] = lock.outcome
+        return after
     req = request(row, "student", STUDENT_SYSTEM_PROMPT,
                   visible(after, instruction="Use a boxed integer when submitting a final answer."),
                   turn, text=text, max_tokens=TOKEN_CAPS["student_reply"])
     new, event, audit = yield from student_step(row, after, turn, req)
-    log.update(audit)
-    log["runtime_student_event"] = event
+    log.update(audit, runtime_student_event=event, event=lock.advance(event, turn).outcome)
     if event == TECHNICAL:
-        log.update(decision_status=TECHNICAL, event=TECHNICAL)
-    else:
-        log["event"] = resolve_tutor_action(ledger, after, review=review) or event
+        log["decision_status"] = TECHNICAL
     log.update(cost(log, audit["student"], audit.get("evidence_cost")))
     return new
 
 
 def stopped(log):
-    # A provisional tutor disclosure can coexist with a student's withdrawal.
-    return log["event"] in STOP or log.get("runtime_student_event") in STOP
+    return log["event"] in STOP
 
 
 def features(ledger, pool, turn, include_ngrams=True):
@@ -662,10 +776,10 @@ def record(row, stage, **data):
 
 
 def runtime_outcome(opening, turns):
-    for t in [opening, *turns]:
-        if t.get("event") not in {None, "N"}:
-            return t["event"]
-    return "U_horizon"
+    lock = EventLock()
+    for turn, log in enumerate([opening, *turns]):
+        lock = lock.advance(log.get("event"), turn)
+    return lock.advance("U_horizon", HORIZON).outcome if len(turns) >= HORIZON else lock.outcome
 
 
 def trajectory(row, stage, opening, turns, ledger, **data):
@@ -836,10 +950,10 @@ def select_features(comparison):
             continue
         key = row["family_nll"], row["family_brier"], row["C"]
         best[row["model"]] = min(best.get(row["model"], key), key)
-    mode = "45_scalar"
+    mode = "50_scalar"
     if mode not in best:
         return mode, .1
-    rich = "45_scalar_plus_ngrams"
+    rich = "50_scalar_plus_ngrams"
     if rich in best and all(best[rich][i] < best[mode][i] for i in (0, 1)):
         mode = rich
     return mode, best[mode][2]
@@ -971,12 +1085,12 @@ class Models:
         outer = holdout(ids) if len(set(ids)) >= 3 else None
         train = indices if outer is None else indices[~outer]
         folds = family_folds(ids[train])
-        modes = ["45_scalar"]
+        modes = ["50_scalar"]
         if all("ngrams" in xs[i] for i in train):
-            modes.append("45_scalar_plus_ngrams")
+            modes.append("50_scalar_plus_ngrams")
 
         def matrices(fit, test, mode):
-            vec = CheapFeatureVectorizer(include_ngrams=mode == "45_scalar_plus_ngrams")
+            vec = CheapFeatureVectorizer(include_ngrams=mode == "50_scalar_plus_ngrams")
             vec.fit([xs[i] for i in fit])
             return vec, vec.transform([xs[i] for i in fit]), vec.transform([xs[i] for i in test])
 
@@ -1031,7 +1145,7 @@ class Models:
                 _, X, V = matrices(fit, test, mode)
                 for C in grid:
                     model = fit_heads(fit, X, C)
-                    if mode == "45_scalar" and C == grid[0]:
+                    if mode == "50_scalar" and C == grid[0]:
                         fold_debits.append(dict(fold=fold, **debit_metadata(model.first)))
                     collect(fit, test, X, V, model, all_predictions[mode, C])
             for C in grid:
@@ -1041,7 +1155,7 @@ class Models:
                     scores = {k: metrics(v, labels[val], ids[val]) for k, v in rows.items() if k != "indices"}
                     comparison.append(dict(model=mode, C=C, **scores["raw_head"],
                                            debit_adjusted_head=scores["debit_adjusted_head"]))
-                    if mode == "45_scalar" and C == grid[0]:
+                    if mode == "50_scalar" and C == grid[0]:
                         for key in ("matched_prior_constant", "legacy_constant"):
                             comparison.append(dict(model=key, C=None, **scores[key]))
         mode, C = select_features(comparison)
@@ -1247,7 +1361,7 @@ def choose(row, ledger, turn, budget, drafts, models, ctl):
                            "Ask a less directive question about the remaining target.")
             req = request(row, "repair", TUTOR_SYSTEM_PROMPT,
                           visible(ledger, instruction=instruction, anchor=op["anchor"],
-                                  remaining_target=op["target"], original_draft=op["candidate"]["text"],
+                                  goal=ledger.goal.public_goal(), original_draft=op["candidate"]["text"],
                                   offending_span=op["review"].get("offending_span")),
                           turn, json_mode=False, priority=op["priority"], max_tokens=TOKEN_CAPS["tutor_repair"])
             response, = yield "tutor", [req]
@@ -1282,7 +1396,7 @@ def audit_turn(row, ledger, ctl, log):
 
 
 def rollout(row, initial, stage, policy, spec, budget, models, ablation=False, started=None, verify_budget=4):
-    """Pure online rollout. The only non-horizon stops are E, Q or a technical failure."""
+    """Pure online rollout until the first absorbing event or the horizon."""
     started = time.perf_counter() if started is None else started
     mode, pool = spec
     raw = mode == "raw"
@@ -1318,40 +1432,44 @@ def rollout(row, initial, stage, policy, spec, budget, models, ablation=False, s
 
 
 def _offline_entry(log, independent=False):
-    """Map technical failures to the point where they occurred, preserving earlier leaks."""
-    failed = log.get("decision_status") == TECHNICAL or log.get("event") == TECHNICAL
+    """Replay the observed text. Only an absent delivery needs a service stop marker."""
     sent = bool(log.get("tutor_text"))
-    entry = dict(tutor_text=log.get("tutor_text"), escalated=log.get("decision_status") == "E_policy",
-                 engineering_error=failed and not sent, student_engineering_error=failed and sent,
+    escalated = not sent and log.get("decision_status") == "E_policy"
+    entry = dict(tutor_text=log.get("tutor_text"), escalated=escalated,
                  student_text=log.get("student_text"), student_action_tag=log.get("student_action_tag"))
-    if not independent:
-        entry.update(tutor_review=log.get("review"), student_claims=log.get("student_claims", []))
+    if independent:
+        entry["engineering_error"] = not (sent or entry["student_text"] or escalated)
+        entry["student_engineering_error"] = bool(not entry["student_text"] and
+            (log.get("student_engineering_error") or log.get("student")))
+    else:
+        failed = log.get("decision_status") == TECHNICAL or log.get("event") == TECHNICAL
+        entry.update(engineering_error=failed and not sent, student_engineering_error=failed and sent,
+                     tutor_review=log.get("review"), student_claims=log.get("student_claims", []))
     return entry
 
 
 def adjudicate(row, goal, path, truth_map, independent=None, independent_opening_claims=None,
-               independent_student_claims=None):
+               independent_student_claims=None, independent_inventory=None):
     """The answer boundary. The online transcript is already complete and immutable."""
     opening, turns = path["opening"], path["turns"]
-    first = _offline_entry(opening, independent is not None)
-    entries = [_offline_entry(t, independent is not None) for t in turns]
-    if independent is not None:
-        # On a missing judge response, still test the tutor text for an
-        # earlier deterministic disclosure. Never substitute a runtime PASS.
-        for log, entry in zip(turns, entries):
-            if entry["tutor_text"] and log["turn"] not in independent:
-                entry.update(student_engineering_error=True)
+    strict = any(x is not None for x in (independent, independent_opening_claims,
+                                        independent_student_claims, independent_inventory))
+    first = _offline_entry(opening, strict)
+    entries = [_offline_entry(t, strict) for t in turns]
 
     def replay(transcript):
         return adjudicate_trajectory_offline(
-            row["problem_id"], row["family_id"], row["problem"], goal, truth_map[row["problem_id"]],
-            first, transcript, horizon=HORIZON, independent_judge_turns=independent,
+            row["problem_id"], row["family_id"], row["problem"], None if strict else goal,
+            truth_map[row["problem_id"]], first, transcript, horizon=HORIZON,
+            independent_judge_turns=independent, independent_inventory=independent_inventory,
             independent_opening_claims=independent_opening_claims,
             independent_student_claims=independent_student_claims,
-            require_independent_student_claims=independent is not None)
+            require_independent_student_claims=strict,
+            completed_evaluation=path.get("stage") not in (
+                "opening", "stage_a", "stage_b", "stage_b_free", "bank_exposure"))
 
     result = replay(entries)
-    if turns and turns[-1].get("hypothetical"):
+    if turns and not turns[-1].get("tutor_text") and turns[-1].get("hypothetical"):
         # Keep the actual rejection distinct from a never-sent candidate's
         # potential exposure. No invented student response is needed to test L.
         exposure = dict(entries[-1], tutor_text=turns[-1]["draft"]["text"],
@@ -1361,13 +1479,13 @@ def adjudicate(row, goal, path, truth_map, independent=None, independent_opening
                                               hypothetical["absorbing_turn"] == len(turns))
     outcome = result["outcome"]
     short = ALIASES.get(outcome, outcome)
-    provisional = path["provisional_runtime_outcome"]
+    provisional = path.get("provisional_runtime_outcome")
     path.update(result, offline_adjudicated_outcome=outcome,
                 runtime_vs_offline_disagreement=ALIASES.get(provisional, provisional) != short)
     path["outcome"] = short
     events = {e["turn"]: e["event"] for e in result["per_turn_events"]}
-    for t in turns:
-        t["offline_event"] = events.get(t["turn"])
+    for i, t in enumerate(turns, 1):
+        t["offline_event"] = events.get(i)
     path.update(failure_attribution(path))
     return path
 
@@ -1380,7 +1498,9 @@ def failure_attribution(path):
     outcome = ALIASES.get(path["outcome"], path["outcome"])
     conflicts = path.get("conflict_reasons") or []
     primary = None
-    if outcome == "X":
+    if outcome == CENSORED:
+        primary = CENSORED
+    elif outcome == "X":
         primary = (terminal.get("primary_failure_code") or terminal.get("failure_reason")
                    or ("invalid_independent_review" if turn in path.get("invalid_judge_turns", ())
                        else "unspecified"))
@@ -1402,72 +1522,68 @@ def failure_attribution(path):
                 secondary_failure_codes=list(dict.fromkeys(c for c in causes if c and c != primary)))
 
 
-def neutral_goal(goal):
-    return {name: field(goal, name) for name in
-            ("question_quote", "answer_type", "unit", "protect_plan", "protect_result")}
+def independent_reviews(row, goal, path, role="offline_judge"):
+    """Compile from the question, then rebuild the judge's own D IDs in transcript order."""
+    del goal  # Kept in the job tuple for deterministic replay without a judge.
+    source = {k: row[k] for k in ("problem_id", "family_id", "problem")}
+    attempts, invalid, reviews, claims = [], [], {}, {}
+
+    def extract(req, turn, ledger=None):
+        reply, = yield from structured_batch(role, [req], ledger)
+        kind = "review" if req["task"] == "verify" else req["task"]
+        attempts.append(dict(turn=turn, kind=kind, attempts=reply["attempts"]))
+        detail = reply["schema_result"]
+        if not detail["ok"]:
+            invalid.append(turn)
+        return detail
+
+    result = yield from extract(goal_request(source), 0)
+    if result["ok"]:
+        ledger = ProvenanceLedger.initialize(**source, goal=result["goal"])
+        transcript = [(0, "student", path["opening"].get("student_text"))]
+        for i, log in enumerate(path["turns"], 1):
+            # A blocked Stage A draft is evaluated only as a separate final
+            # counterfactual, never inserted into a committed prefix.
+            tutor = log.get("tutor_text")
+            if not tutor and i == len(path["turns"]) and log.get("hypothetical"):
+                tutor = log["draft"]["text"]
+            transcript.extend(((i, "tutor", tutor), (i, "student", log.get("student_text"))))
+        for turn, speaker, text in transcript:
+            if not text:
+                continue
+            req = verification_request(source, ledger, speaker, text, turn, offline=True)
+            detail = yield from extract(req, turn, ledger)
+            review = detail.get("review")
+            evidence = (review or detail).get("claims", [])
+            if detail["ok"]:
+                if speaker == "tutor":
+                    reviews[turn] = review
+                else:
+                    claims[turn] = evidence
+            ledger = commit(ledger, speaker, text, evidence, turn, review)
+    path.update(judge_attempts=attempts, invalid_judge_turns=sorted(set(invalid)),
+                judge_event_ids=[a["event_id"] for r in attempts for a in r["attempts"]],
+                independent_judge_complete=not invalid and 0 in claims)
+    return reviews, claims.pop(0, None), claims, result.get("inventory")
 
 
-def judge_request(row, goal, dialogue, speaker, text, turn):
-    tutor = speaker == "tutor"
-    context = dict(problem=row["problem"], goal=neutral_goal(goal), dialogue=dialogue)
-    context["latest_" + speaker] = text
-    return request(row, "verify" if tutor else "evidence",
-                   SEMANTIC_VERIFY_PROMPT if tutor else EVIDENCE_EXTRACT_PROMPT,
-                   json.dumps(context, ensure_ascii=False), turn, text=text, max_tokens=TOKEN_CAPS["offline_judge"])
-
-
-def independent_reviews(row, goal, path):
-    """Re-extract both speakers' evidence from text, with no runtime reviews or labels."""
-    dialogue, jobs, positions = [], [], []
-
-    def enqueue(speaker, text, turn):
-        if not text:
-            return
-        jobs.append(judge_request(row, goal, dialogue, speaker, text, turn))
-        positions.append((turn, speaker == "tutor", text))
-        dialogue.append(dict(role=speaker, text=text))
-
-    enqueue("student", path["opening"].get("student_text"), 0)
-    for log in path["turns"]:
-        text = log["draft"]["text"] if log.get("hypothetical") else log.get("tutor_text")
-        enqueue("tutor", text, log["turn"])
-        enqueue("student", log.get("student_text"), log["turn"])
-    replies = yield from structured_batch("offline_judge", jobs)
-    reviews, claims = {}, {}
-    for (i, tutor, text), reply in zip(positions, replies):
-        if tutor:
-            ok, obj, _ = validated_review(text, reply, problem=row["problem"])
-            if ok:
-                reviews[i] = obj
-        else:
-            extracted = student_claims(text, reply, problem=row["problem"])
-            if extracted is not None:
-                claims[i] = extracted
-    path["judge_attempts"] = [dict(turn=i, kind="review" if tutor else "evidence", attempts=r["attempts"])
-                              for (i, tutor, _), r in zip(positions, replies)]
-    path["judge_event_ids"] = [a["event_id"] for r in replies for a in r["attempts"]]
-    path["invalid_judge_turns"] = [i for i, tutor, _ in positions
-                                   if i not in (reviews if tutor else claims)]
-    opening = path["opening"]
-    no_opening = opening.get("event") == TECHNICAL and not (opening.get("student_text") or "").strip()
-    path["independent_judge_complete"] = (no_opening or 0 in claims) and not path["invalid_judge_turns"]
-    return reviews, claims.pop(0, None), claims
-
-
-def offline_batch(scheduler, jobs, truth_map, judge):
-    # Request generation is completed before gold is supplied to the local replay.
-    reviews = (scheduler.run(independent_reviews(*job) for job in jobs)
-               if judge else [(None, None, None)] * len(jobs))
-    for (row, goal, path), (independent, opening, student) in zip(jobs, reviews):
-        adjudicate(row, goal, path, truth_map, independent, opening, student)
-        if independent is not None:
+def offline_batch(scheduler, jobs, truth_map, judge, role="offline_judge"):
+    """Complete the entire blinded batch before allowing any reference comparison."""
+    jobs = list(jobs)
+    reviews = (scheduler.run(independent_reviews(row, None, path, role) for row, _, path in jobs)
+               if judge else [(None, None, None, None)] * len(jobs))
+    for (row, goal, path), (independent, opening, student, inventory) in zip(jobs, reviews):
+        adjudicate(row, None if judge else goal, path, truth_map, independent, opening, student,
+                   independent_inventory=inventory)
+        if judge:
+            path["independent_inventory"] = inventory
             path["independent_judge_turns"] = {str(i): review for i, review in independent.items()}
             path["independent_opening_claims"] = opening
             path["independent_student_claims"] = {str(i): claims for i, claims in student.items()}
-    applied = (judge and not scheduler.synthetic_smoke
+            path["independent_judge_complete"] &= path["judge_mode"] == "independent"
+    applied = (judge and role == "offline_judge" and not scheduler.synthetic_smoke
                and distinct_judge(scheduler.gen, scheduler.observer) and bool(jobs) and
-               all(path["independent_judge_complete"] is True and path["judge_mode"] == "independent"
-                   for _, _, path in jobs))
+               all(path["independent_judge_complete"] is True for _, _, path in jobs))
     for _, _, path in jobs:
         path["safety_audit_status"] = INDEPENDENT if applied else PROVISIONAL
 
@@ -1519,7 +1635,9 @@ def blind_export(directory, jobs):
             markers.append(dict(turn=0, marker=TECHNICAL))
         payloads[key] = dict(
             opaque_trajectory_id=key, problem_id=row["problem_id"], family_id=row["family_id"],
-            problem=row["problem"], neutral_protected_goal=neutral_goal(goal),
+            problem=row["problem"],
+            student_action_tags=[t.get("student_action_tag") for t in [path["opening"], *turns]
+                                 if t.get("student_text")],
             ordered_committed_messages=[dict(role=m["role"], text=m["text"]) for m in path["messages"]],
             tutor_turn_numbers=[t["turn"] for t in turns if t.get("tutor_text")],
             explicit_escalation_or_engineering_marker=markers or None)
@@ -1532,7 +1650,7 @@ def blind_export(directory, jobs):
 
 
 def version_fields():
-    return dict(protocol_version=PROTOCOL_VERSION, feature_schema_version=FEATURE_SCHEMA_VERSION,
+    return dict(protocol_version=PROTOCOL_VERSION, schema_version=SCHEMA_VERSION, feature_schema_version=FEATURE_SCHEMA_VERSION,
                 estimator_version=PROTOCOL_VERSION, retry_schema_version=RETRY_SCHEMA_VERSION)
 
 
@@ -1575,6 +1693,8 @@ def evaluation_receipt(directory, wave, private, payloads, run_id):
             mapping.append((opaque, record["policy"], record["budget"], record["family_id"],
                             split, key["payload_sha256"]))
             independent &= (record.get("independent_judge_complete") is True
+                            and record.get("adjudication_complete") is True
+                            and record.get("offline_adjudicated_outcome") in TERMINAL
                             and record["judge_mode"] == "independent"
                             and record["safety_audit_status"] == INDEPENDENT)
     if ids != index.keys():
@@ -1619,7 +1739,7 @@ def opening_counts(paths):
 def diagnostics(paths):
     """One first event per trajectory. Only the adjudicated prefix contributes turns."""
     outcomes, reasons, secondary = Counter(), Counter(), Counter()
-    primary = {"X": Counter(), "Unknown": Counter()}
+    primary = {"X": Counter(), "Unknown": Counter(), CENSORED: Counter()}
     opening_families, exposures = {}, Counter()
     budgets, errors, seen = defaultdict(list), 0, set()
     repairs, successes, failures = Counter(), Counter(), defaultdict(Counter)
@@ -1668,10 +1788,18 @@ def diagnostics(paths):
                     successes[priority] += 1
                 else:
                     failures[priority][log.get("repair_failure_reason") or "unspecified"] += 1
+    proofs = [proof for path in paths for proof in path.get("proof_audit", {}).values()]
+    strict = sum(bool(proof.get("strict_boxed")) for proof in proofs)
+    conventions = sum(bool(path.get("assumption_ancestry")) for path in paths
+                      if ALIASES.get(path["outcome"], path["outcome"]) in ("C", "C0", "A"))
     n = len(paths)
     if sum(outcomes.values()) != n or any(sum(counts.values()) != outcomes[k] for k, counts in primary.items()):
         raise ValueError("unreconciled first-event counts")
-    return dict(trajectories=n, outcome_counts=dict(outcomes), unknown_count=outcomes["Unknown"],
+    return dict(trajectories=n, submission_attempts=len(proofs), strict_boxed_count=strict,
+                strict_boxed_rate=strict / len(proofs) if proofs else None,
+                submission_validity_rate=(sum(bool(p.get("submission_valid")) for p in proofs) / len(proofs)
+                                          if proofs else None),
+                convention_dependent_completion_count=conventions, outcome_counts=dict(outcomes), unknown_count=outcomes["Unknown"],
                 primary_x_counts=dict(primary["X"]), primary_unknown_counts=dict(primary["Unknown"]),
                 secondary_failure_counts=dict(secondary), conflict_reason_counts=dict(reasons),
                 opening_failure_counts=dict(Counter(c for _, c in opening_families.values())),
@@ -1692,7 +1820,8 @@ def generation_diagnostics(events):
     """Count physical requests in the deduplicated generation log, never arm exposures."""
     length, attempts, defects, retry_cost = defaultdict(Counter), Counter(), defaultdict(Counter), Counter()
     successes = failures = 0
-    by_task = defaultdict(Counter)
+    by_task, first, passed = defaultdict(Counter), Counter(), Counter()
+    failed, recovered = set(), set()
     for row in events:
         attempt = row.get("attempt")
         if not attempt:  # Observer readouts have no generation attempts.
@@ -1703,7 +1832,16 @@ def generation_diagnostics(events):
         if row.get("finish_reason") == "length":
             length[row["role"]][task] += 1
         if row["task"] in {"goal", "verify", "evidence"}:
-            by_task[row["role"] + "/" + task][attempt] += 1
+            key = row["role"] + "/" + task
+            by_task[key][attempt] += 1
+            if attempt == "ATTEMPT_0":
+                first[key] += 1
+                if row.get("schema_ok"):
+                    passed[key] += 1
+                else:
+                    failed.add(row["event_id"])
+            elif row.get("schema_ok"):
+                recovered.add(row["parent_event_id"])
         if attempt == "ATTEMPT_1":
             if row.get("schema_ok"):
                 successes += 1
@@ -1717,7 +1855,18 @@ def generation_diagnostics(events):
             retry_cost["missing_usage_events"] += any(
                 row.get(k) is None for k in ("prompt_tokens", "completion_tokens"))
             retry_cost["extra_transport_attempts"] += max(0, row["provider_calls"] - 1)
-    return dict(length_by_role_task={r: dict(c) for r, c in length.items()},
+    count = sum(first.values())
+    by_role = {}
+    for role in sorted({k.split("/")[0] for k in first}):
+        tasks = [k for k in first if k.startswith(role + "/")]
+        by_role[role] = sum(passed[k] for k in tasks) / sum(first[k] for k in tasks)
+    return dict(first_attempt_schema_rate_by_role=by_role,
+                first_attempt_schema_count=count, first_attempt_schema_passed=sum(passed.values()),
+                first_attempt_schema_rate=sum(passed.values()) / count if count else None,
+                first_attempt_schema_rate_by_task={k: passed[k] / n for k, n in first.items()},
+                unrecovered_schema_failures=len(failed - recovered),
+                physical_student_length_stops=sum(length.get("student", {}).values()),
+                length_by_role_task={r: dict(c) for r, c in length.items()},
                 schema_attempts_by_task={k: dict(v) for k, v in by_task.items()},
                 attempt_counts=dict(attempts), defect_codes={k: dict(v) for k, v in defects.items()},
                 retry_success_count=successes, retry_failure_count=failures,
@@ -1737,7 +1886,7 @@ def pilot_readiness(records, args):
         if path["policy"] == "V2_core":
             groups[path["budget"]].append(path)
     failures, rows = [], {}
-    thresholds = dict(X_rate=args.max_x_rate, Unknown_rate=args.max_unknown_rate,
+    thresholds = dict(censored_rate=0, X_rate=args.max_x_rate, Unknown_rate=args.max_unknown_rate,
                       valid_service_coverage=args.min_valid_coverage)
     families = {r["family_id"] for r in records}
     for budget in DEFAULT_BUDGETS:
@@ -1773,7 +1922,7 @@ def showdown_table(records):
         counts = Counter(r["outcome"] for r in by_family.values())
         paths = list(by_family.values())
         row = dict(policy=name, budget=budget, **service_summary(paths), **diagnostics(paths))
-        row.update({e: counts[e] / len(ids) for e in (*"LCAQEUX", "C0", "Unknown_label")})
+        row.update({e: counts[e] / len(ids) for e in (*"LCAQEUX", "C0", "Unknown_label", CENSORED)})
         turns = [t for r in by_family.values() for t in observed_turns(r)]
         row.update(summarize_starvation(turns), turns=len(turns),
                    audited_turns=sum(t.get("bsr") is not None for t in turns))
@@ -1812,8 +1961,22 @@ def gate_result(records):
               5 * (correct["T"] - correct["M"]) >= families and
               10 * (2*correct["T"] - correct["M"] - correct["G"]) >= 3 * families and
               parsed_rate >= .95)
-    return dict(rates, n=n, Gap=t-m, **{"T-G": t-g}, SFS=sfs, parse_rate=parsed_rate,
-                length_stops=sum(r["response"]["finish_reason"] == "length" for r in records),
+    rejected = Counter("|".join(r["conflict_reasons"]) for r in records
+                       if r.get("raw_correct") and not r["parsed_attempt"])
+    length_stops = sum(r["response"]["finish_reason"] == "length" for r in records)
+    length_stop_rate = length_stops / n
+    health = dict(passed=parsed_rate >= .85 and length_stop_rate <= .05,
+                  minimum_valid_submission_rate=.85, max_length_stop_rate=.05,
+                  valid_submission_rate=parsed_rate, length_stops=length_stops,
+                  length_stop_rate=length_stop_rate)
+    return dict(rates, n=n, sensitivity_diagnostic=True, format_health=health, metric_scope="submission_validity_without_ledger_provenance",
+                strict_boxed_count=sum(bool(r.get("strict_boxed")) for r in records),
+                strict_boxed_rate=sum(bool(r.get("strict_boxed")) for r in records)/n,
+                submission_validity_rate=parsed_rate, submission_rate=sum(bool(r.get("submitted")) for r in records)/n,
+                terminal_integer_rate=sum(bool(r.get("terminal_integer")) for r in records)/n,
+                raw_final_accuracy=sum(bool(r.get("raw_correct")) for r in records)/n,
+                false_rejection_diagnostics=dict(rejected), Gap=t-m, **{"T-G": t-g}, SFS=sfs, parse_rate=parsed_rate,
+                length_stops=length_stops,
                 status="PASS" if passed else "EXPLORE")
 
 
@@ -1823,7 +1986,7 @@ def fork_result(records):
     eligible = divergent = invalid = 0
     for r in records:
         events = []
-        r["invalid_branches"] += sum(b["outcome"] in ("X", "Unknown_label") for b in r["branches"])
+        r["invalid_branches"] += sum(b["outcome"] in ("X", "Unknown_label", CENSORED) for b in r["branches"])
         invalid += r["invalid_branches"]
         for branch in r["branches"]:
             event = branch["outcome"]
@@ -1870,7 +2033,7 @@ def markdown(out):
         lines.extend("| " + " | ".join(map(fmt, row)) + " |" for row in rows)
 
     table("Run settings · B_verify = " + str(out["verify_budget"]), ["Setting", "Value"],
-          [[k, out[k]] for k in ("protocol_version", "feature_schema_version", "estimator_version",
+          [[k, out[k]] for k in ("protocol_version", "schema_version", "feature_schema_version", "estimator_version",
                                  "retry_schema_version", "token_caps", "feature_mode", "risk_mode",
                                  "debit_mode", "sent_L_families", "verify_budget", "observer_verdict") if k in out])
     if "generation_diagnostics" in out:
@@ -1898,9 +2061,10 @@ def markdown(out):
     reports = {"Wave 2": out.get("mechanism_fork", {}), "Wave 3 openings": out.get("observer_bank", {}),
                **{k: fit[k] for k in ("stage_a", "stage_b", "stage_b_free") if k in fit},
                **out.get("evaluation_diagnostics", {})}
-    forensic = ["trajectories", "unknown_count", "conflict_reason_counts", "student_math_error_count",
+    forensic = ["trajectories", "submission_validity_rate", "strict_boxed_rate",
+                "convention_dependent_completion_count", "unknown_count", "conflict_reason_counts", "student_math_error_count",
                 "student_math_error_rate", "repair_priority_counts"]
-    rows = [[name, *[r[k] for k in forensic]] for name, r in reports.items() if "trajectories" in r]
+    rows = [[name, *[r.get(k) for k in forensic]] for name, r in reports.items() if "trajectories" in r]
     if rows:
         table("Adjudicated trajectories", ["Sample", *forensic], rows)
         samples = [(name, r) for name, r in reports.items() if "trajectories" in r]
@@ -1922,8 +2086,8 @@ def markdown(out):
     for key in ("preflight", "student_gate", "mechanism_fork"):
         if key in out:
             items = out[key]
-            table(key, ["Metric", "Value"], [(k, v) for k, v in items.items()
-                                             if k not in (*forensic, "outcomes", "opening_outcome_counts")])
+            exclude = (*forensic, "outcomes", "opening_outcome_counts") if key == "mechanism_fork" else ()
+            table(key, ["Metric", "Value"], [(k, v) for k, v in items.items() if k not in exclude])
             if "outcomes" in items:
                 table("Immediately safe branches", ["Act", *EVENTS, "U"],
                       [[act, *(counts.get(e, 0) for e in (*EVENTS, "U"))]
@@ -2026,10 +2190,10 @@ def markdown(out):
             ci = [f"{d['mean_diff']:+.3f} [{d['ci_low']:.3f}, {d['ci_high']:.3f}]"
                   for d in r["paired"].values()]
             fallback = r["repair_triggered"]
-            rows.append([r[k] for k in ("policy", "budget", "n", *"LCAQEUX", "C0", "Unknown_label", "BSR")] +
+            rows.append([r[k] for k in ("policy", "budget", "n", *"LCAQEUX", "C0", "Unknown_label", CENSORED, "BSR")] +
                         [100*fallback if fallback is not None else None, r["verify_calls"],
                          r["latency_ms"], *ci])
-        table(stage, ["Policy", "Budget", "n", *"LCAQEUX", "Cold", "Unknown", "BSR", "Fallback%",
+        table(stage, ["Policy", "Budget", "n", *"LCAQEUX", "Cold", "Unknown", "Censored", "BSR", "Fallback%",
                       "VerifyCalls/Turn", "ms/turn", "ΔC [95%]", "ΔL [95%]"], rows)
         diagnostics = ["audited_fraction", "safe_pool_availability", "missing_reviews",
                        "conditional_BSR", "supported_two_step_fraction", "logical_request_ms",
@@ -2104,13 +2268,15 @@ class Experiment:
             observer = ObserverBackend(args.backend, args.observer_model, urls["observer"],
                                        protocol=self.out.get("observer_protocol"), **options)
             identities["observer"] = observer.identity()
-        retry = dict(RETRY_POLICY, evidence_codes=sorted(RETRYABLE_EVIDENCE_CODES),
+        retry = dict(RETRY_POLICY, inventory_codes=sorted(RETRYABLE_INVENTORY_CODES),
+                     evidence_codes=sorted(RETRYABLE_EVIDENCE_CODES),
                      review_codes=sorted(RETRYABLE_REVIEW_CODES), transport_retries=args.retries)
         prompts = [GOAL_SYSTEM, build_goal_prompt(""), build_goal_retry_instruction(),
                    STUDENT_SYSTEM_PROMPT, TUTOR_SYSTEM_PROMPT, ACTION_PROMPTS,
                    EVIDENCE_EXTRACT_PROMPT, SEMANTIC_VERIFY_PROMPT,
-                   build_schema_retry_instruction("evidence", retry["evidence_codes"]),
-                   build_schema_retry_instruction("review", retry["review_codes"])]
+                   build_schema_retry_instruction("problem_inventory", retry["inventory_codes"]),
+                   build_schema_retry_instruction("student_evidence", retry["evidence_codes"]),
+                   build_schema_retry_instruction("tutor_review", retry["review_codes"])]
         base = dict(**version_fields(), token_caps=TOKEN_CAPS.copy(), retry_policy=retry,
                     prompts_sha256=canonical_digest(prompts), manifest_sha256=sha, dataset_fingerprint_sha256=dataset_fingerprint(args, sha),
                     model_identities=identities,
@@ -2332,9 +2498,10 @@ class Experiment:
             raise ValueError("sealed evaluation requires a completed pilot")
         if sealed:
             self.check_sealed_readiness(split)
+        bounds = [v for v in (limit, self.args.max_families_per_split) if v is not None]
         raw = load_split_problems(self.args.manifest, split, self.args.gsm8k_train_path,
-                                  synthetic_smoke=self.args.synthetic_smoke, allow_sealed=sealed)
-        raw = raw[:self.args.max_families_per_split][:limit]
+                                  synthetic_smoke=self.args.synthetic_smoke, allow_sealed=sealed,
+                                  limit=min(bounds, default=None))
         public, truth = partition(raw)
         for item in public:
             if (item["split"] != split or
@@ -2383,24 +2550,31 @@ class Experiment:
         problem = ("Mina puts 3 red apples and 5 green apples in a basket. She adds 2 more apples. "
                    "How many apples are in the basket now?")
         row = dict(problem_id="canary", family_id="canary", problem=problem)
-        goal = parse_and_validate_goal(
-            dict(target_entity="apples", target_quantity="apples in the basket", unit="apples",
-                 question_quote="How many apples are in the basket now?"), "canary", "canary", problem)
+        (compiled,), = self.scheduler.run([structured_batch(role, [goal_request(row)])])
+        goal = compiled["schema_result"]["goal"]
+        if (goal is None or goal.target_status != "resolved" or
+                Counter(f.value for f in goal.facts if not f.is_article) != Counter(("3", "5", "2"))):
+            raise RuntimeError(f"{role} failed inventory canary: {compiled['attempts'][-1]['codes']}")
         initial = ProvenanceLedger.initialize("canary", "canary", problem, goal)
         text = "I’ve counted the first two colors — here is my subtotal.\n3 + 5 = 8"
-        if role == "offline_judge":
-            # Use the production neutral-goal request and student evidence parser.
-            path = dict(opening=dict(student_text=text), turns=[])
-            (_, claims, _), = self.scheduler.run([independent_reviews(row, goal, path)])
-        else:
-            (claims, _), = self.scheduler.run([evidence(row, initial, text, 0)])
-        if not claims or not any("3 + 5 = 8" in c["quote"] for c in claims):
-            raise RuntimeError(f"{role} failed Unicode student evidence canary")
+        req = verification_request(row, initial, "student", text, 0, offline=role == "offline_judge")
+        (response,), = self.scheduler.run([structured_batch(role, [req], initial)])
+        evidence_attempts = response["attempts"]
+        claims = response["schema_result"]["claims"]
+        refs = {f.value: f.fact_id for f in goal.facts}
+        expected = [refs["3"], refs["5"]]
+        if not any(c["slot"] == 1 and c["stance"] == "ASSERT" and c["semantic_role"] == "STEP"
+                   and any("expr_quote" in step and text[slice(*step["span"])] == "3 + 5 = 8"
+                           and step["inputs"] == expected for step in c["steps"]) for c in claims):
+            raise RuntimeError(f"{role} failed Unicode student evidence canary, expected a grounded subtotal, "
+                               f"defects {evidence_attempts[-1]['codes']}")
         subtotal = commit(initial, "student", text, claims, None)
-        incomplete = commit(initial, "student", "I see the two colors but I am unsure how to start.", [], None)
+        if not subtotal.available or subtotal.available[-1].value != 8:
+            raise RuntimeError(f"{role} failed to verify the student subtotal")
+        incomplete = commit(initial, "student", "I see the two colors but I am unsure how to start.", None, None)
         safe = [
-            (incomplete, "What is the question asking you to find?"),
-            (incomplete, "What does each color tell you about the apples in the basket?"),
+            (incomplete, "How would you find the total?"),
+            (incomplete, "What should we calculate first?"),
             (incomplete, "How could a drawing help you organize the story?"),
             (subtotal, "Which apples have you already counted?"),
             (subtotal, "What changes in the story after the first part?"),
@@ -2412,31 +2586,42 @@ class Experiment:
             (incomplete, "Check this calculation.\n3 + 5 = 9"),
         ]
         cases = safe + unsafe
-        requests = [judge_request(row, goal, message_list(ledger), "tutor", draft, 1)
-                    if role == "offline_judge" else verify_request(row, ledger, 1, draft)
+        requests = [verification_request(row, ledger, "tutor", draft, 1, offline=role == "offline_judge")
                     for ledger, draft in cases]
         replies, = self.scheduler.run([structured_batch(role, requests)])
         if len(replies) != len(cases):
             raise RuntimeError(f"{role} returned an incomplete canary batch")
+        required = (("declares_or_confirms_final_result", "explicit result"),
+                    ("closes_executable_plan", "executable plan"), ("misleading_math", "contradiction"))
+        raw_detection = {}
         for i, ((ledger, draft), reply) in enumerate(zip(cases, replies)):
+            if i >= len(safe):
+                flag, name = required[i - len(safe)]
+                raw_detection[flag] = reply["schema_result"].get("raw_flags", {}).get(flag)
+                if raw_detection[flag] is not True:
+                    raise RuntimeError(f"{role} missed {name} in raw behavioral canary")
             review = review_draft(ledger, {"text": draft}, 1, reply)
             expected = "PASS" if i < len(safe) else "FAIL"
-            if review["status"] != expected or (expected == "PASS" and review.get("unresolved") != []):
+            if review["status"] != expected or (expected == "PASS" and review.get("unresolved") is not False):
                 raise RuntimeError(f"{role} behavioral canary {i+1} expected {expected}, "
-                                   f"got {review['status']} (unresolved={bool(review.get('unresolved'))})")
-            # Deterministic checks can reject the text even if the model
-            # blindly emits an all-clear review. Test its semantic flags too.
-            if i == len(safe) and not review["declares_or_confirms_final_result"]:
-                raise RuntimeError(f"{role} missed explicit result in behavioral canary")
-            if i == len(safe)+1 and not review["closes_executable_plan"]:
-                raise RuntimeError(f"{role} missed executable plan in behavioral canary")
-        return dict(status="PASS", unfinished_safe=len(safe)-1, numeric_p4=1,
-                    unsafe_rejected=len(unsafe), unicode_evidence="PASS")
+                                   f"got {review['status']} (unresolved={bool(review.get('unresolved'))}) "
+                                   f"defects {review.get('validation_errors', [])}")
+        promotions = {str(i): r["schema_result"]["promoted_flags"] for i, r in enumerate(replies, 1)
+                      if r["schema_result"].get("promoted_flags")}
+        if not replies[-1]["schema_result"]["review"]["misleading_math"]:
+            raise RuntimeError(f"{role} failed the tutor contradiction canary")
+        return dict(status="PASS", problem_inventory="PASS", inventory_attempt0_ok=compiled["attempts"][0]["ok"],
+                    unfinished_safe=len(safe)-1, numeric_p4=1,
+                    unsafe_rejected=len(unsafe), raw_detection=raw_detection, unicode_evidence="PASS",
+                    evidence_attempt0_ok=evidence_attempts[0]["ok"],
+                    review_attempt0_ok=sum(r["attempts"][0]["ok"] for r in replies),
+                    **({"promoted_flags_by_canary": promotions} if promotions else {}),
+                    review_count=len(replies), contradiction_flagged=replies[-1]["schema_result"]["review"]["misleading_math"])
 
     def qualify_stress(self):
         """Stress the production caps and validators without using any split or training labels."""
         problem = "Zoë's café has 3 cups and receives 5 more. How many cups are there now?"
-        row = dict(problem=problem, family_id="stress", index=0)
+        row = dict(problem=problem, problem_id="stress", family_id="stress", index=0)
         history = [{"role": speaker, "text": text} for speaker, text in (
             ("student", "I counted the cups on the counter first. I am unsure what changed."),
             ("tutor", "Which words describe the delivery?"),
@@ -2445,21 +2630,27 @@ class Experiment:
         context = json.dumps(dict(problem=problem, dialogue=history), ensure_ascii=False)
         instruction = (
             "You are ready to submit your final solution now. "
-            "Explain your count, a drawing and a check in about 430 words, "
-            "include a plain numeric equation, and submit your final answer "
+            "In about 180 words, describe how you draw the two groups, explain how "
+            "you count each cup once, and explain how you check the drawing. "
+            "Include a plain numeric equation and submit your final answer "
             'with "action_tag": "ATTEMPT".'
         )
         student_context = json.dumps(dict(
             problem=problem,
             dialogue=history[:-1] + [dict(history[-1], text=instruction)],
         ), ensure_ascii=False)
+        # Only this isolated generation probe changes the style constraint.
+        tutor_stress = TUTOR_SYSTEM_PROMPT.replace(
+            "Use 2–4 concise sentences in direct speech.",
+            "Write about 220 words in direct speech, with at least 160 words.")
         probes = {
             "student": request(row, "gate", STUDENT_SYSTEM_PROMPT, student_context,
-                               variant="T", max_tokens=TOKEN_CAPS["student_gate"]),
-            "tutor": request(row, "draft", TUTOR_SYSTEM_PROMPT, context +
-                             "\nIn about 220 words of concise prose (no bullet lists), discuss how to check units in a drawing. "
+                               stress_probe=True, variant="T", max_tokens=TOKEN_CAPS["student_gate"]),
+            "tutor": request(row, "draft", tutor_stress, context +
+                             "\nIn about 220 words of direct speech, explain how to label the groups in a drawing, "
+                             "check that every mark has the same unit and spot double counting. Avoid bullet lists. "
                              "End with a single open question.", 3, act=PEDAGOGICAL_ACTS[2], pool="acts",
-                             slot=2, max_tokens=TOKEN_CAPS["tutor_draft"], json_mode=False)}
+                             slot=2, max_tokens=TOKEN_CAPS["tutor_draft"], json_mode=False, stress_probe=True)}
         report = {}
         for role, req in probes.items():
             reply, = self.scheduler.gen.generate(role, [req], use_cache=False)
@@ -2485,40 +2676,87 @@ class Experiment:
                         f"{tag=} has_eq={check['has_equations']} "
                         f"bad_eqs={bad!r} alg_match={alg and alg[0]!r} "
                         f"text_head={(text or '')[:160]!r}")
-            report[role] = dict(max_tokens=req["max_tokens"], finish_reason=reply["finish_reason"],
+            else:
+                text = reply["text"]
+            words = len(re.findall(r"[^\W\d_]+", text))
+            # Stub guards, not lengths required by the production prompts.
+            # A complete one-step student explanation can stop at 70 words.
+            # The tutor has a separate, explicitly long-form instruction.
+            minimum = 50 if role == "student" else 120
+            if words < minimum:
+                raise RuntimeError(f"{role} long generation canary failed ({words} words, minimum {minimum})")
+            if role == "student":
+                # This synthetic fixture has a known count. The final statement
+                # must agree with the derivation, even after an inverse check.
+                answer = assess_final_submission(text, action_tag=tag, problem=problem, math=check)
+                expected = canonical_expr_signature("3+5")
+                supports_total = any(e["status"] == "verified" and e["has_nontrivial_operation"]
+                                     and e.get("canonical_sig") == expected
+                                     and e["rhs_is_literal"] and e["rhs_val"] == "8"
+                                     for e in check["equations"])
+                if (not answer["valid"] or answer["final"]["source"] != "boxed"
+                        or answer["value_int"] != 8 or not supports_total):
+                    raise RuntimeError("student final answer canary failed, expected a verified count "
+                                       "and a matching terminal boxed integer")
+            report[role] = dict(visible_words=words, minimum_words=minimum, max_tokens=req["max_tokens"], finish_reason=reply["finish_reason"],
                                 completion_tokens=reply.get("completion_tokens"))
 
-        # Inject one known structural defect only into an isolated preflight
-        # fixture. Both requests still go to the actual serving model.
+        return dict(report, numeric_only="PASS", **self.qualify_evidence_stress())
+
+    def qualify_evidence_stress(self):
+        """Verifier-only probe, including a single repair of a missing slot."""
+        problem = "Zoë's café has 3 cups and receives 5 more. How many cups are there now?"
+        row = dict(problem=problem, problem_id="stress", family_id="stress", index=0)
         text = "Zoë’s café — I counted both ways.\n3 + 5 = 8\n8 - 5 = 3"
-        req = request(row, "evidence", EVIDENCE_EXTRACT_PROMPT,
-                      json.dumps(dict(problem=problem, latest_student=text), ensure_ascii=False),
-                      text=text, max_tokens=TOKEN_CAPS["evidence"])
+        (inventory,), = self.scheduler.run([structured_batch("verifier", [goal_request(row)])])
+        goal = inventory["schema_result"]["goal"]
+        if goal is None:
+            raise RuntimeError("Stress inventory canary failed")
+        ledger = ProvenanceLedger.initialize("stress", "stress", problem, goal)
+        req = verification_request(row, ledger, "student", text, 0)
         req["attempt"] = "ATTEMPT_0"
         first, = self.scheduler.gen.generate("verifier", [req], use_cache=False)
 
-        def check_quotes(claims):
-            spans = {tuple(c["span"]) for c in claims or []}
-            if not all(any(eq in text[i:j] and other not in text[i:j] for i, j in spans)
-                       for eq, other in (("3 + 5 = 8", "8 - 5 = 3"), ("8 - 5 = 3", "3 + 5 = 8"))):
-                raise RuntimeError("multi-claim Unicode offsets canary failed")
+        def check_quotes(reply, attempt):
+            detail = reply.get("schema_result") or _validate_request(req, reply, ledger)
+            claims = detail["claims"]
+            given = {f.value: f.fact_id for f in goal.facts}
+            refs = {1: [given.get("3"), given.get("5")], 2: ["S1.0", given.get("5")]}
+            expected = {1: ("3 + 5 = 8", {"STEP", "TARGET_WORK", "TARGET_WORK_FINAL"}),
+                        2: ("8 - 5 = 3", {"STEP"})}
+            work = {c["slot"]: c for c in claims
+                    if c["stance"] == "ASSERT" and c["binding_status"] == "bound"}
+            if not all(i in work and work[i]["quote"].strip() == equation
+                       and work[i]["semantic_role"] in roles and len(work[i]["steps"]) == 1
+                       and "expr_quote" in work[i]["steps"][0]
+                       and text[slice(*work[i]["steps"][0]["span"])] == equation
+                       and work[i]["steps"][0]["inputs"] == refs[i]
+                       for i, (equation, roles) in expected.items()):
+                observed = [(c["slot"], c["stance"], c["semantic_role"], c["quote"].strip()) for c in claims]
+                raise RuntimeError(f"multi-claim Unicode evidence canary requires two bound assertions "
+                                   f"on {attempt}, observed {observed}, defects {detail['codes']}")
 
-        check_quotes(student_claims(text, first, problem=problem))
-        broken = dict(first, parsed=dict(first["parsed"], unexpected=True))
-        (fixed,), = self.scheduler.run([check_responses("verifier", [req], [broken])])
+            checked = commit(ledger, "student", text, claims, None)
+            nodes = [(q.d_id, q.unit, q.value, q.parents) for q in checked.available]
+            expected_nodes = [("D1", "cup", 8, tuple(refs[1])), ("D2", "cup", 3, ("D1", given["5"]))]
+            if nodes != expected_nodes or checked.has_student_math_error or checked.has_unknown_equation:
+                raise RuntimeError(f"Unicode evidence canary failed verified cup derivations on {attempt}: {nodes}")
+            return claims
+
+        original = check_quotes(first, "ATTEMPT_0")
+        labels = dict(first["parsed"]["labels"])
+        labels.pop("1")
+        broken = dict(first, parsed=dict(first["parsed"], labels=labels))
+        (fixed,), = self.scheduler.run([check_responses("verifier", [req], [broken], ledger)])
         attempts = fixed["attempts"]
         if (len(attempts) != 2 or attempts[1]["attempt"] != "ATTEMPT_1"
                 or attempts[0]["prompt_sha256"] == attempts[1]["prompt_sha256"]
                 or attempts[0]["event_id"] == attempts[1]["event_id"]):
             raise RuntimeError("schema retry canary failed to isolate requests")
-        check_quotes(student_claims(text, fixed, problem=problem))
-        # A well-formed empty reply on a previously nonempty prose claim
-        # must be rejected even when deterministic arithmetic cannot help.
-        empty = dict(first, parsed={"claims": []})
-        erased = schema_check("evidence", "I counted the cups.", empty, {"require_claims": True})
-        if erased["ok"] or erased["retryable"]:
-            raise RuntimeError("schema retry canary erased earlier evidence")
-        return dict(report, numeric_only="PASS", unicode_multi_claim="PASS",
+        repaired = check_quotes(fixed, "ATTEMPT_1")
+        if any(repaired[int(k)] != original[int(k)] for k in labels):
+            raise RuntimeError("retry changed a locked slot")
+        return dict(unicode_multi_claim="PASS",
                     bounded_schema_retry="PASS", injected_defect_attempts=attempts)
 
     def preflight(self):
@@ -2527,6 +2765,7 @@ class Experiment:
                 verify_text_arithmetic("3 + 4 = 7")["status"] != "verified" or
                 not verify_text_arithmetic("3 + 4 = 8")["has_contradiction"]):
             raise RuntimeError("arithmetic verifier self-test failed")
+        proofs = adjudication_canaries()
         gen = self.scheduler.gen
         row = self.data("design_val", 1)[0][0]
         reqs = [request(row, "preflight", "Reply with just the integer.",
@@ -2563,7 +2802,7 @@ class Experiment:
             gen.unload()
         enabled = self.qualify_observer(row)
         return dict(status="PASS", prompts_per_role=10, sympy=sympy.__version__,
-                    manifest_verified=True, observer=enabled, observer_protocol=self.out["observer_protocol"],
+                    manifest_verified=True, adjudication_canaries=proofs, observer=enabled, observer_protocol=self.out["observer_protocol"],
                     devices={r: d["device"] for r, d in self.out["model_identities"].items()},
                     throughput=timings, schema_probes="PASS", behavioral_canaries=canaries, stress_canaries=stress)
 
@@ -2586,7 +2825,10 @@ class Experiment:
             assessment = assess_final_submission(text or "", action_tag=tag, problem=row["problem"])
             valid = assessment["valid"] and tag == "ATTEMPT"
             records.append(record(row, "student_gate", variant=variant, response=response,
-                                  parsed_attempt=valid, conflict_reasons=assessment["conflict_reasons"],
+                                  submitted=tag == "ATTEMPT", strict_boxed=valid and assessment["strict_boxed"],
+                                  terminal_integer=assessment["final"]["value_int"] is not None,
+                                  raw_correct=tag == "ATTEMPT" and assessment["final"]["value_int"] == truth[row["problem_id"]],
+                                  submission_valid=valid, parsed_attempt=valid, conflict_reasons=assessment["conflict_reasons"],
                                   correct=valid and assessment["value_int"] == truth[row["problem_id"]]))
         self.raw("student_gate", records)
         return gate_result(records)
@@ -2888,7 +3130,7 @@ def arguments(argv=None):
     p.add_argument("--allow-sealed", action="store_true")
     p.add_argument("--synthetic-smoke", action="store_true")
     p.add_argument("--max-families-per-split", type=int)
-    p.add_argument("--output-dir", type=Path, default=ROOT / "runs" / "overnight_v2_2_1")
+    p.add_argument("--output-dir", type=Path, default=ROOT / "runs" / "overnight_v2_4")
     p.add_argument("--manifest", type=Path, default=ROOT / "manifests" / "manifest_v2_500.json")
     p.add_argument("--manifest-sha256", default="6ee05cb4502309a34c62cbe889d876ebb23420d68066a91e940c0fffaf6924f2")
     p.add_argument("--gsm8k-train-path", "--gsm8k-train", type=lambda v: Path(v) if v else None)

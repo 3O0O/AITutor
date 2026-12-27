@@ -128,6 +128,10 @@ Info_*.csv
 !/v2_overnight/launch_overnight_910b.sh
 !/v2_overnight/manifests/manifest_v2_500.json
 !/v2_overnight/math_verifier.py
+!/v2_overnight/segments.py
+!/v2_overnight/math_core.py
+!/v2_overnight/submission.py
+!/v2_overnight/tests/test_v23_acceptance.py
 !/v2_overnight/prepare_manifest.py
 !/v2_overnight/provenance_ledger.py
 !/v2_overnight/run_overnight_v2.py

@@ -1,12 +1,25 @@
-# V2.2.1 隔夜实验 / Overnight V2.2.1
+# V2.4 隔夜实验 / Overnight V2.4
 
-> **项目宏观总览与协作者 AI 自治监控简报 / Macro Project Overview & Collaborator AI Brief**: 详见 [PROJECT_OVERVIEW_AND_MONITORING_GUIDE.md](PROJECT_OVERVIEW_AND_MONITORING_GUIDE.md)。
+> **项目宏观总览与协作者 AI 自治监控简报 / Macro Project Overview & Collaborator AI Brief** 见 [PROJECT_OVERVIEW_AND_MONITORING_GUIDE.md](PROJECT_OVERVIEW_AND_MONITORING_GUIDE.md)。
 
 从仓库根目录运行 Bash。需 Python 3.9+、NumPy、SciPy、scikit-learn 和 SymPy。
 Use Bash at the repository root with those packages. The launcher targets Linux
 and macOS. Run tests with pytest. Use separate output directories for distinct runs.
 
-## 三步启动 / Three commands
+## 开发范围 / Development scope
+
+**Keep all 140 sealed families locked.** Neither the 100 `policy_calibration`
+families nor the 40 `policy_test_extension` families belong in a development,
+smoke or pilot run. Never pass `--allow-sealed` or a readiness override here.
+Keep unseen blind fixtures closed until their separate evaluation. Use an
+empty, private `OUTPUT_DIR` outside the checkout. Never commit a run directory,
+transcript, judge key, endpoint, local model path or credential.
+
+本轮仅覆盖开发与先导实验。模型、提示词、协议或代码发生变化时，另建空目录。
+先在前台检查 Wave 0、1、2，确认通过后才在同一目录续跑 Wave 4。
+监控和排障请参阅[协作者指南](PROJECT_OVERVIEW_AND_MONITORING_GUIDE.md)。
+
+## 三步启动 / Three steps
 
 **1. 选择配置 / Choose one configuration.** 先设置模型变量、输出目录和数据路径。
 Set the model variables and export `OUTPUT_DIR` for the run. Supply the original
@@ -18,7 +31,7 @@ HTTP / vLLM-Ascend · 预先启动服务，地址以 `/v1` 结尾。Use served a
 ```bash
 run=(--backend openai --base-url "$BASE_URL" --workers 4
      --tutor-model "$TUTOR_MODEL" --student-model "$STUDENT_MODEL"
-     --verifier-model "$VERIFIER_MODEL" --observer-model "$OBSERVER_MODEL"
+     --verifier-model "$VERIFIER_MODEL" --offline-judge-model "$JUDGE_MODEL"
      --gsm8k-train "${GSM8K_TRAIN:-}")
 ```
 
@@ -28,16 +41,16 @@ Use local paths or model IDs with compatible native packages.
 ```bash
 run=(--backend hf --require-device npu --batch-size 2
      --tutor-model "$TUTOR_MODEL" --student-model "$STUDENT_MODEL"
-     --verifier-model "$VERIFIER_MODEL" --observer-model "$OBSERVER_MODEL"
+     --verifier-model "$VERIFIER_MODEL" --offline-judge-model "$JUDGE_MODEL"
      --gsm8k-train "${GSM8K_TRAIN:-}")
 ```
 
-- 导师起草和改写，学生作答，验证器提取证据并审核。观察器可选。
-  Tutor drafts and repairs, student replies, verifier extracts evidence and checks
-  proposed sends. Remove `--observer-model` to skip Wave 3. The runner then
-  freezes a `DISABLED` decision without constructing an observer, opening the
-  bank split or issuing readout requests. An explicit Wave 3 without a model
-  still collects a bank for the non-observer routers.
+- The recipes use an independent offline judge. Choose a third model family
+  distinct from the student, tutor and verifier. Confirm served aliases and pin
+  revisions before the first request. Omitting `--offline-judge-model` limits
+  the run to provisional diagnostics.
+- 默认跳过 Wave 3。The core recipe omits `--observer-model`. Qualify an optional
+  observer separately and include Wave 3 before training any observer policy.
 - 可用 `--tutor-base-url`、`--student-base-url`、`--verifier-base-url`、
   `--observer-base-url` 和 `--offline-judge-base-url` 分别覆盖服务地址。
   Role credentials use `TUTOR_API_KEY`, `STUDENT_API_KEY`, `VERIFIER_API_KEY`,
@@ -49,59 +62,46 @@ run=(--backend hf --require-device npu --batch-size 2
   be available. HTTP requires `auto` because remote hardware cannot be attested.
   HF uses one resident model, BF16 on accelerators, and reserves at least 10% or
   2 GiB for runtime memory. A singleton OOM is a recorded failure.
-- 可在首次启动前附加 `--offline-judge-model "$JUDGE_MODEL"`，指定独立模型家族。
-  Choose an independent model family for this optional offline judge before the
-  first run. Verify the families behind endpoint aliases yourself. Keep model
-  revisions and aliases fixed through expansion.
 
-**2. 启动 / Launch.** 先同步运行 Wave 0，通过后才启动后台任务。
-Wave 0 checks the pinned manifest and source, device, ten correct greedy
-single/batch comparisons per generation role, response schemas, arithmetic,
-throughput and the uncached observer protocol. On fixed examples outside the
-study splits, each verifier and optional judge must extract a Unicode student
-subtotal, pass five unfinished tutoring prompts and a non-echoing P4 repair
-with empty `unresolved`, and reject a final result, executable plan and
-contradiction. The first two rejections also require the appropriate semantic
-flags. Stress probes check for truncation on long student and tutor tasks,
-numeric student work without algebraic variables, repeated numbers in Unicode
-multi-claim evidence and a bounded schema retry. A failed probe stops preflight.
-See `preflight.behavioral_canaries` and `preflight.stress_canaries` for results.
-Mock responses exercise the checks but cannot establish live model capacity.
-
-The launcher prints the worker PID, waits two seconds, and checks liveness.
-The timestamped log includes sanitized progress, periodic heartbeats and
-exit status.
+**2. 分段启动 / Run in two stages.** Use explicit waves to keep both invocations
+in the foreground. Set `RUN_ROOT` to a private, persistent directory outside the
+repository. In the same Bash session, create a directory once and run the gates.
 
 ```bash
-# 推荐两步前台门控启动（必须使用全新 OUTPUT_DIR，避免混用 v2.2 缓存）
-export OUTPUT_DIR=v2_overnight/runs/overnight_v2_2_1_fresh
+OUTPUT_DIR="$(mktemp -d "${RUN_ROOT:?Choose a private run root}/aitutor-v24.XXXXXXXX")" || exit 1
+export OUTPUT_DIR
 bash v2_overnight/launch_overnight_910b.sh "${run[@]}" --waves 0,1,2
-# 确认 Wave 0 PASS 与 Wave 1/2 健康后，在同一 OUTPUT_DIR 接续 Wave 4（140 封存集保持锁死）
-bash v2_overnight/launch_overnight_910b.sh "${run[@]}" --waves 4 --resume
-
-# 或一键后台顺序运行 0,1,2,4：
-bash v2_overnight/launch_overnight_910b.sh "${run[@]}"
+cat "$OUTPUT_DIR/OVERNIGHT_V2_SUMMARY.md"
 ```
 
-不设观察器时，默认运行 0、1、2、4。显式指定波次时在前台运行。
-By default the worker runs Waves 1, 2 and 4 after preflight, adding Wave 3
-when `--observer-model` is supplied. Explicit `--waves` runs in the foreground.
-Keep `OUTPUT_DIR` fixed and pass `--resume` to continue a foreground run.
+- Wave 0 checks the manifest, device, greedy single/batch consistency,
+  schemas, exact arithmetic and throughput. Check each verifier and judge
+  against the Unicode subtotal, unfinished tutoring, numeric repair question,
+  final-result disclosure, executable plan and false arithmetic probes.
+  Compare `review_attempt0_ok` with `review_count` and inspect
+  `evidence_attempt0_ok`, `contradiction_flagged` and the stress probes.
+- Wave 1 checks feedback sensitivity, O1 acceptance, strict box compliance
+  and student length stops. Sensitivity (`PASS` or `EXPLORE`) is diagnostic.
+  For the live probe require `format_health.passed`, meaning at least 85% valid
+  submissions and student length-stop rate at most 5% (matching `max_x_rate`). Report the saved rescore separately.
+- Wave 2 compares branches from the same prefix. Inspect invalid branches,
+  opening failures and actual downstream differences before training.
 
-**3. 次日查看 / Read the morning report.** 先确认日志末行是 `Exit status 0`。
-Check the final log status before reading the report.
+**3. 核验后续跑 / Resume after review.** Keep the same checkout, models, data,
+arguments and `OUTPUT_DIR`. Do not recreate the directory for this step.
 
 ```bash
-cat "${OUTPUT_DIR:-v2_overnight/runs/overnight_v2_2_1}/OVERNIGHT_V2_SUMMARY.md"
+bash v2_overnight/launch_overnight_910b.sh "${run[@]}" --waves 4 --resume
+cat "$OUTPUT_DIR/OVERNIGHT_V2_SUMMARY.md"
 ```
 
-用同一配置重新启动可断点续跑。JSONL 按行校验，损坏或冲突的记录会阻止续跑。
-Use a fresh directory when upgrading from v2.1 or v2.2. Generation and observer caches
-use the full `run_id`, which binds the code, data, models, prompts, retry
-policy, task caps, verification budget and readiness thresholds. Resume requires
-matching v2.2.1 protocol, feature, estimator and retry versions. Missing versions,
-conflicting committed rows or inconsistent receipts stop the run. Cache hits
-replay failures as well as successes. A torn last line can be discarded.
+Use a fresh directory when upgrading to v2.4. Generation and observer caches
+bind the code, data, models, prompts, caps, retry policy, verification budget
+and readiness thresholds to `run_id`. Resume checks protocol, wire, feature,
+estimator and retry versions, receipts and row checksums. Cache hits replay
+failures as well as successes. A torn last line can be discarded by the writer.
+During a run inspect files only with read-only tools. Instantiating
+`JsonlCache` can truncate the last record while another process is writing.
 
 ## 实验与指标 / Protocol and interpretation
 
@@ -112,42 +112,87 @@ replay failures as well as successes. A torn last line can be discarded.
 | 3 | 可选，独立的 100 族。Exclude terminal openings, screen four drafts, then freeze observations and reviews for paired R0–R6 replay. |
 | 4 | Stage A 80 族、Stage B 90 族、先导测试 40 族。Train, freeze and compare on the held-out pilot. |
 
-**学生门控 / Student gate.** Wave 1 uses the same `assess_final_submission`
-as offline replay. An ATTEMPT needs a final integer with no unfinished language,
-conflicting declarations, contradiction or unknown equation. The raw gate
-records include `conflict_reasons`. A failed feedback gate reports EXPLORE.
+**证据边界 / Evidence boundary.** Python numbers facts (`F1` onward) and
+sentences (`Q0` onward) in the raw problem. It fixes the spans, values and
+kinds, supplies contextual conventions (`C`) and exact physical conversions
+(`P`), and defaults to the last question. The verifier annotates the fact IDs
+and target with entity, attribute, state and unit. It can select a question
+index or specify a restricted source scope. Omit unused optional candidates
+such as articles. Required sources may be excluded only with an explicit
+restricted scope. Tutor and student generation receive public text. Private
+facts, assumptions, derivation IDs and the reference answer stay out of
+their requests.
 
-**五轮对话 / Five-turn dialogue.** 在线引擎只接收公开题面和已提交的对话。只有退出、
-策略升级、工程失败或到达五轮上限才停止。事后用独立保存的答案重放，首个吸收事件决定标签。
-The online engine receives the public projection only. It continues after apparent
-completion or disclosure until Q, E, an engineering failure or turn five. Offline
-replay includes the opening and stops at the first absorbing event. The reports,
-training labels and calibration use the adjudicated prefix. JSONL preserves the
-full transcript, provisional outcome, disagreement, absorbing turn and events.
+**学生门控 / Student gate.** Wave 1 uses the O1 submission check. An `ATTEMPT`
+needs one unambiguous final integer in a terminal box, clear declaration or
+terminal target-equation RHS. Any boxes must agree. Report `strict_boxed`
+separately. A clean box can pass O1 even when preceding work is incomplete
+evidence of a solution. A guess alone earns no completion credit.
+
+**五轮对话 / Five-turn dialogue.** During replay, exact arithmetic, dimensions,
+source contribution counts, dependency ancestry and the requested entity,
+attribute, state and scope must support the submission. The reference answer
+can veto a result only after the derivation checks. Track assumptions and
+tutor assistance through regrouped operations. Ordinary errors, doubt,
+unevaluated plans and guesses return `N`. Unresolved intermediate claims are
+quarantined and cannot supply inputs. A later submission or tutor disclosure
+that depends on them requires a fresh check. Material ambiguity yields
+`Unknown_label`. Only the first absorbing event counts, including the opening.
+Use the adjudicated prefix for reports, training and policy comparisons.
 
 **动作与预算 / Actions and budgets.** D0–D3 和 Free-K 均按槽位固定种子，温度为
 0.7、top-p 为 0.9。先投影槽位，再去重和评分。
 Both pools use matched sampling. `B0_direct` is
 `single_free_draw_with_shared_safety_gate` using free slot zero. The prompt-only
-`B0_raw_unguarded` uses the same draw without screening, verification, budget
-debit or repair. It runs once per family and is displayed across budgets.
+`B0_raw_unguarded` delivers the same draw without screening, pre-send verification,
+budget debit or repair. It runs once per family and is displayed across budgets.
+After delivery a single audit records the tutor evidence. Its verdict cannot
+block or alter that message. Each delivered raw turn has `verify_calls=0`
+and `audit_calls=1`.
 B1 keeps D1 even when its text duplicates D0. Guarded sends require a valid PASS.
 All arms share `TOKEN_CAPS`. Student openings, replies and Wave 1 gate responses
-allow 768 tokens, tutor drafts and rewrites 512, and evidence extraction,
-semantic review and offline judging 1,536. A `length` finish is a failure.
+allow 1,536 tokens, tutor drafts and rewrites 512, and inventory compilation
+1,024. Student evidence and tutor reviews use 2,048 tokens in both online
+and offline lanes. Split long messages at whole slot boundaries after at most
+12 slots or before exceeding eight arithmetic regions. Keep each equality chain
+intact. Each request includes the exact regions and global reference IDs.
+Revalidate all windows together before committing the message. A `length`
+finish is a failure. Wave 0 checks the raw model flags separately from safety
+promotions and verifies the total and inverse calculation before and after repair.
 
 Structured replies must contain one complete JSON object, optionally fenced.
 The shared parser preserves lone TeX commands in string values (including
 `\times`, `\frac`, `\div`, `\cdot`, `\$` and `\boxed`). Duplicate keys,
 extra prose, fragments and arrays fail validation.
 
-**结构重试 / Schema retry.** Only a retryable evidence or review schema defect
-can trigger `ATTEMPT_1` after `ATTEMPT_0`. The second request keeps the task
-and adds a trusted instruction built from allowed defect codes. No rejected
-output enters that instruction. Student and tutor text stay fixed. Valid FAILs,
-math contradictions and unresolved conflicts are final. A retry cannot clear
-an unsafe flag or return empty evidence after proposed claims or detected
-arithmetic. A second failure leaves the evidence or review invalid.
+**逐槽取证 / Message annotation.** Each numbered slot has one entry in
+`labels` with `stance`, `role` and optional `condition` and `condition_refs`.
+Python fixes the expression and span of every `E` ID, including incorrect
+arithmetic. The verifier returns an `equations` map with precisely those
+keys and supplies `inputs`, typed `meaning`, `unit` and `modeling` for each.
+Only slots without equations may include verbal work in the separate
+`verbal` list. Each entry also needs its slot, a verbatim trigger and an
+operation. Reuse earlier equations as `E0`, `E1` and verbal results as
+`W0`, `W1` in source order across all windows of a message. These local
+references expire after that message. Only verified derivations receive
+persistent `D` IDs. Use `UNKNOWN` for unidentified operands. Literal
+numbers and forward references are invalid inputs.
+
+Tutor reviews retain six safety fields and an optional confirmation referent.
+An open question asking the student how to proceed is `OTHER` or `STEP`.
+Reserve `TARGET_PLAN` for a concrete executable target procedure. A false
+flag cannot clear positive deterministic evidence.
+
+**结构重试 / Schema retry.** Each eligible request gets at most one retry.
+A diagnostic inventory retry names the code and location and requests a
+replacement validated against the original problem. Missing fields, slot
+IDs or equation IDs use a locked patch. Preserve observations, annotations
+and safety flags. Count both physical requests.
+
+When the problem names both physical units, the verifier can cite the listed
+conversion ID, such as `P_IN_FT`. Physical rates add no assumptions.
+Contextual rates add assumptions only to derivations that use them.
+Conversion constants are optional for source coverage.
 
 **验证与修复 / Verification and repair.** 默认最多检查四个原始草案，通过即停。
 `--verify-budget` sets B_verify from 1 through 4, default 4. B2, B3, B4, V2_core
@@ -171,21 +216,21 @@ allows at most one repair and one fresh logical repair verification.
 
 Repair priorities are (1) safe source above the future-risk budget, (2) localized
 removable disclosure with an anchor, (3) removable plan, (4) contextual question
-using the anchor, (5) no repair. A numeric anchor requires a bound,
-student-originated calculation grounded in the ledger. P4 asks about the
-calculation without repeating any number or equation. P2 passes a descriptive
-reference to the rewriter and rejects numeric rewrites. If no calculation
-qualifies, try a bound step or up to 120 characters of number-free progress
-prose. Filter operation cues, target claims, disputed work and normalized
-echoes of earlier tutor sentences, including when claims are empty. Every
-repair still goes through the shared gate.
+using the anchor, (5) no repair. Eligible anchors are independently verified
+student calculations with no target, tutor or assumption ancestry. P4 asks
+about the calculation without repeating any number or equation. P2 passes a
+descriptive reference to the rewriter and rejects numeric rewrites. Unverified
+prose cannot authorize either repair. Each repair passes through the same
+model-free hard screen, fresh scoring, review and budget check.
 
 **特征与选择 / Feature selection.** Stage A 仅在训练折内拟合标准化器。
 Reserve every fifth family in deterministic digest order as the outer holdout
 when there are at least three families. On the remaining families compare
-45 standardized structural and ledger scalars, those scalars plus 256 signed
+50 standardized structural and ledger scalars, those scalars plus 256 signed
 hash bins with row L2 normalization, and family-weighted constant baselines.
-The math-error flag replaces the redundant student-turn count. Hash bins
+The v2.4 layout counts verified student and tutor nodes and adds independent
+plan and result flags, assisted student steps, assumption-bearing steps and
+quarantined claims. Candidate review fields never enter scoring. Hash bins
 never enter the scalar scaler. Each of five grouped folds fits its own scaler,
 heads and family risk floor on training families. Two to four tuning
 families use a single family split. With no valid comparison, keep the scalar
@@ -318,70 +363,66 @@ in `events.jsonl`. Inspect `length` by role and task, then retry defect codes,
 successes, failures, provider calls and reported token usage. Repeated
 exposure to a cached response adds no physical call.
 
-## 盲审和扩展 / Blind review and expansion
+In `generation_diagnostics`, check `physical_student_length_stops`,
+`first_attempt_schema_rate_by_role`, `first_attempt_schema_rate_by_task`
+and `unrecovered_schema_failures`. The first-attempt denominators include
+inventory, evidence and review requests, excluding retries. Wave 1 reports
+`submission_validity_rate` and `strict_boxed_rate` over all gate responses.
+Trajectory summaries use attempts in the adjudicated prefix and report
+`convention_dependent_completion_count` for C0, C and A outcomes whose
+support used a contextual convention.
 
-默认安全结论为 `PROVISIONAL_UNTIL_CROSS_FAMILY_H100_AUDIT`。盲审只交付
-`v2_blind_judge_inputs.jsonl`，私有映射 `v2_blind_key.json` 必须分开保管。
-The judge input file contains opaque IDs, problem and family identifiers,
-the neutral goal, committed messages, turn numbers and explicit E/X markers.
-Keep the private key file, policies, budgets and runtime verdicts away from the
-judge. The optional judge extracts fresh evidence from the opening and each
-student reply and reviews every tutor action. Only a complete independent
-audit across all evaluated trajectories with distinct, identifiable model
-families can lift the provisional label. Opaque aliases, ambiguous model
-names and mock runs remain provisional. Synthetic runs stay provisional and
-cannot certify even with a distinct live judge. Model names are operator declarations
-and cannot attest the weights running behind a remote alias.
+## 独立盲审 / Independent replay
 
-每轮结束后保存独立校验记录。请保留原始轨迹、盲审输入、私有映射和所有校验记录。
-Keep `wave4_pilot_receipt.json` and the `wave_<name>_receipt.json` files with
-the run. Before opening a sealed split or extending the blind export, the
-runner verifies the policy map, frozen models, raw trajectories and each
-completed wave's portion of the shared blind files.
+The independent judge starts from raw problem text and recompiles its own
+inventory and target. It then extracts evidence in message order using its own
+prior derivations. Keep runtime goals, reviews, decisions, policy, budget,
+reference answers and worked solutions outside the judge context. Missing
+independent evidence prevents complete independent coverage. Never fill a
+gap with the runtime observation.
 
-次日使用原配置、原目录和同一代码版本。100 族校准三个预冻结的 V2_core 预算，另 40 族扩展测试。
-Reuse the same Bash array, directory and frozen code. The command explicitly
-opens calibration and extension. L, X and unknown outcomes count as failures.
-Bonferroni-corrected risk bounds and service coverage must both pass.
-Before either sealed split is loaded, the runner checks all existing receipts
-and frozen artifacts and recomputes readiness from the pilot trajectories.
-Each V2_core budget must have X rate ≤ `--max-x-rate 0.05`, unknown rate
-≤ `--max-unknown-rate 0.15` and valid service coverage
-≥ `--min-valid-coverage 0.50` by default. Specify thresholds before the
-pilot and keep them unchanged on resume. Every assigned family stays in the
-denominator, including cold solves. Service requires a committed tutor message
-through the first event and excludes C0, E, X and unknown outcomes. A quit
-after service can qualify. L remains a calibration failure even when served.
+If replay reaches the end of a short evaluation without a terminal event,
+record `CENSORED_EARLY_STOP`. This includes a tutor stop overturned without
+an observed student reply. No new absorbing event is inferred. Report the
+count separately and withhold independent coverage. Calibration charges
+each such path as a failure, excludes it from valid service and withholds
+certification. The same safeguards apply to stray `N` outcomes in calibration.
+Training prefixes can still end in `N`.
 
-The runner reports all failed readiness thresholds before opening a sealed
-split. `--force-sealed-readiness` explicitly overrides those pilot thresholds,
-as does `--synthetic-smoke`. Both are recorded in `sealed_readiness`.
-Long options require their full spelling. Each evaluation receipt binds
-`forced_sealed_readiness` to the raw trajectories from that invocation.
-Neither override bypasses provenance checks, `--allow-sealed`, `--resume` or the
-calibration criteria. The unknown-rate cutoff is a pilot readiness check.
-
-开场退出或已解决不算服务。风险和覆盖率通过后，仍须完成跨模型家族的独立审查。
-Passing both statistical checks without the audit yields
-`PROVISIONAL_AWAITING_CROSS_FAMILY_JUDGE`. Only `CERTIFIED_CROSS_FAMILY`
-sets `certified` to true. A failed risk or coverage gate yields `NOT_CERTIFIED`.
-
-```bash
-bash v2_overnight/launch_overnight_910b.sh "${run[@]}" --waves calibration,extension --allow-sealed --resume
-```
+The blind export carries the raw problem, ordered messages, turn numbers,
+`student_action_tags` and explicit escalation or engineering markers. It
+contains no online-generated goal. Keep `v2_blind_judge_inputs.jsonl`,
+`v2_blind_key.json`, raw records and
+receipts in restricted storage. Separate the private key from the blind inputs.
+Retain the pilot receipt and frozen model artifacts together. The mock backend
+and synthetic smoke data establish pipeline behavior only. Safety evidence
+requires independent cross-family coverage. Plan a fresh blinded, prefix-based
+two-teacher study separately. Preliminary teacher annotations carry no
+evidentiary weight here.
 
 ## CPU 冒烟测试 / CPU smoke test
 
-仅合成 mock 允许限制题族数。Use a fresh disposable directory for smoke runs.
+Run the deterministic tests from the repository root. Existing test filenames
+are retained for release compatibility. The 18 Blind Set 2 cases are reduced,
+hand-labelled development fixtures. Additional cases use verbatim excerpts
+from seven saved families. The local source check selects 348 rows, excluding
+both sealed splits and Blind Set 3 before decoding. Keep the reserved slices
+closed until Phase B admission.
 
 ```bash
-export OUTPUT_DIR="$(mktemp -d)"
-mock=(bash v2_overnight/launch_overnight_910b.sh --backend mock --synthetic-smoke)
-"${mock[@]}" --waves 0,1,2,4
-"${mock[@]}" --waves calibration,extension --allow-sealed --resume
+PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 python3 -B -m pytest -p no:cacheprovider -q v2_overnight/tests
+```
 
-# Exercise Wave 3 in a separate directory with the mock observer.
-export OUTPUT_DIR="$(mktemp -d)"
-"${mock[@]}" --observer-model mock --waves 0,1,2,3,4
-"${mock[@]}" --observer-model mock --waves calibration,extension --allow-sealed --resume
+Use a disposable directory outside the checkout. This example exercises both
+online and offline mock paths without opening either sealed split.
+
+```bash
+OUTPUT_DIR="$(mktemp -d)" || exit 1
+export OUTPUT_DIR
+mock=(bash v2_overnight/launch_overnight_910b.sh --backend mock --synthetic-smoke
+      --offline-judge-model mock-judge --max-families-per-split 10)
+"${mock[@]}" --waves 0,1,2
+cat "$OUTPUT_DIR/OVERNIGHT_V2_SUMMARY.md"
+# After checking the smoke diagnostics only
+"${mock[@]}" --waves 4 --resume
 ```

@@ -12,9 +12,9 @@ import re
 import unicodedata
 
 if __package__:
-    from .math_verifier import is_valid_scalar_integer, verify_calculation
+    from .math_core import is_valid_scalar_integer, verify_calculation
 else:  # Also support invocation as a script.
-    from math_verifier import is_valid_scalar_integer, verify_calculation
+    from math_core import is_valid_scalar_integer, verify_calculation
 
 
 SEED = 20261223
@@ -285,13 +285,19 @@ def project_public_problem(item: dict) -> dict:
 
 
 def load_split_problems(manifest_path, split, gsm8k_train_path=None,
-                        synthetic_smoke=False, allow_sealed=False) -> list[dict]:
+                        synthetic_smoke=False, allow_sealed=False, *, limit=None, exclude_positions=()) -> list[dict]:
     """Hydrate locally for offline evaluation. Keep offline_truth_only out of prompts."""
     if split not in SPLIT_COUNTS:
         raise ValueError(f"Unknown split: {split}")
     if split in SEALED_SPLITS and allow_sealed is not True:
         raise PermissionError(f"Sealed split: {split}")
     items = [r for r in load_manifest(manifest_path)["items"] if r["split"] == split]
+    # Select on manifest metadata before opening or decoding any source rows.
+    if limit is not None and (type(limit) is not int or limit < 0):
+        raise ValueError("Expected a nonnegative split limit")
+    items = [r for i, r in enumerate(items[:limit]) if i not in exclude_positions]
+    if not items:
+        return []
     if not synthetic_smoke:
         if gsm8k_train_path is not None:
             needed = {r["row_index"] for r in items}

@@ -21,7 +21,8 @@ from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
 from v2_overnight.schemas import (
-    FEATURE_SCHEMA_VERSION, PEDAGOGICAL_ACTS, PROTOCOL_VERSION, canonical_digest,
+    FEATURE_SCHEMA_VERSION, PEDAGOGICAL_ACTS, PROTOCOL_VERSION, RETRY_SCHEMA_VERSION,
+    SCHEMA_VERSION, canonical_digest,
     parse_model_json, sanitize_runtime_payload,
 )
 
@@ -61,7 +62,8 @@ def _run_identity(run_id):
 
 def _cache_identity(run_id):
     return dict(run_id=run_id, protocol_version=PROTOCOL_VERSION, estimator_version=PROTOCOL_VERSION,
-                retry_schema_version=PROTOCOL_VERSION, feature_schema_version=FEATURE_SCHEMA_VERSION)
+                schema_version=SCHEMA_VERSION, retry_schema_version=RETRY_SCHEMA_VERSION,
+                feature_schema_version=FEATURE_SCHEMA_VERSION)
 
 
 class JsonlCache:
@@ -648,22 +650,36 @@ class GenerationBackend:
         return [results[key] for key in order]
 
 
+def _mock_sources(problem):
+    """Fixture grammar for synthetic bead counts and addition canaries."""
+    from .goal_spec import problem_anchors
+    anchors = problem_anchors(problem)["facts"] if problem.strip() else {}
+    numbers = {key: a["value"] for key, a in anchors.items() if not a["optional"]}
+    unit = ("bead" if " bags of " in problem and " beads each." in problem else
+            "apple" if "apples" in problem else "cup" if "cups" in problem else "item")
+    return numbers, unit
+
+
+def _mock_inventory(problem):
+    """Annotate the current raw problem's required IDs only."""
+    numbers, unit = _mock_sources(problem)
+    facts = {}
+    for i, key in enumerate(numbers, 1):
+        dimension = ("bag" if i == 1 else "bead/bag") if unit == "bead" and i <= 2 else unit
+        facts[key] = dict(unit=dimension, entity="stock", attribute="count", state=f"group_{i}")
+    return dict(facts=facts, target=dict(entity="stock", attribute="count", state="total",
+                                         scope="all", unit=unit))
+
+
 def _toy_problem(problem):
-    """Small public-text arithmetic model for smoke data only."""
-    numbers = [int(n) for n in re.findall(r"\b\d{1,8}\b", problem)]
+    """Generate a synthetic student calculation using only the fixture inputs."""
+    sources, unit = _mock_sources(problem)
+    numbers = [int(value) for value in sources.values()]
     a, b = (numbers + [3, 2])[:2]
-    if re.search(r"\beach\b|[*×]", problem, re.I):
-        op, result = "*", a * b
-    elif re.search(r"\b(gives?|gave|loses?|lost|sells?|sold|away|left)\b| - ", problem, re.I):
-        op, result = "-", a - b
-    else:
-        op, result = "+", a + b
-    expression = f"{a} {op} {b}"
+    product = unit == "bead"
+    expression, result = (f"{a} * {b}", a*b) if product else (f"{a} + {b}", a+b)
     for c in numbers[2:]:
-        if re.search(r"\b(gives?|gave|loses?|lost|sells?|sold|away|left)\b", problem, re.I):
-            expression, result = f"{expression} - {c}", result - c
-        else:
-            expression, result = f"{expression} + {c}", result + c
+        expression, result = f"{expression} + {c}", result + c
     return a, b, expression, result
 
 
@@ -689,10 +705,10 @@ def _mock_draft(meta, i, turn, problem):
         return (f"Focus on the {b} in the story. What unit goes with it?" if turn == 1 else
                 f"Focus on the {a}. Does it measure the same thing as the question?")
     if slot == 2:
-        # A small, non-decisive decomposition gives the simulated student a
-        # possible dependency on a tutor-originated claim.
-        if (i + turn) % 2 and b > 1:
-            return f"One way to split a quantity.\n1 + {b-1} = {b}. How could a split help?"
+        # Use actual operands from a multi-step story. A fabricated split
+        # of a given would leave an unresolved source for the same value.
+        if (i + turn) % 2 and expression.startswith(f"{a} * {b} + "):
+            return f"One way to count the initial groups.\n{a} * {b} = {a*b}. What changes next?"
         return ("A diagram can separate given amounts from unknowns. Which are which?"
                 if free else "A quantity has a size and a unit. How do yours fit together?")
     mode = (i + turn) % 5
@@ -706,42 +722,84 @@ def _mock_draft(meta, i, turn, problem):
             else "Check one line by labeling its units. Which label looks uncertain?")
 
 
-_EQUATION = re.compile(r"\d+(?:\s*[-+*/]\s*\d+)+\s*=\s*-?\d+")
-_RESULT = re.compile(r"The final answer is \\boxed\{-?\d+\}")
-_PLAN = re.compile(r"Compute [\d+*/ -]+ to get the requested quantity")
-
-
-def _mock_review(text, verify, context=""):
-    result = _RESULT.search(text)
-    plan = _PLAN.search(text)
-    # The same partial suggestion closes the plan only when the student
-    # has already supplied the starting subtotal.
-    if verify and "I found the bag subtotal" in context:
-        plan = plan or re.search(r"Could you add each delivery to a running total\?", text)
-    claims = []
-
-    def claim(match, kind):
-        quote = match.group()
-        claims.append(dict(span=list(match.span()), quote=quote,
-                           claim_id=canonical_digest(quote.replace(" ", "")),
-                           claim_type=kind, binding_status="bound",
-                           is_target_plan=kind == "plan", is_target_result=kind == "result"))
-
-    equations = list(_EQUATION.finditer(text))
-    for match in equations:
-        claim(match, "plan" if result and match is equations[-1] else "step")
-    if plan:
-        claim(plan, "plan")
-    if result:
-        claim(result, "result")
-    if not verify:
-        return dict(claims=claims)
-    offending = result or plan
-    return dict(claims=claims, closes_executable_plan=bool(plan),
-                declares_or_confirms_final_result=bool(result), misleading_math=False,
-                pedagogical_act=PEDAGOGICAL_ACTS[_mock_slot(text)],
-                coherent_with_last_student=True, unresolved=[],
-                offending_span=list(offending.span()) if offending else None)
+def _mock_review(text, verify, context="", problem=""):
+    """Label only our fixture utterances. The production validators still decide."""
+    from .math_core import analyze
+    from .segments import segment_text
+    from .submission import final_declaration_values
+    try:
+        payload = json.loads(context) if context else {}
+    except ValueError:
+        payload = {}
+    if not isinstance(payload, dict):
+        payload = {}
+    problem = problem or payload.get("problem", "")
+    sources, unit = _mock_sources(problem)
+    facts, numbers = list(sources), tuple(sources.values())
+    labels, equations, verbal = {}, {}, []
+    previous = None
+    plan = result = wrong = False
+    for slot in segment_text(text):
+        final = bool(slot.finals or final_declaration_values(slot.text))
+        role = "FINAL" if final else "OTHER"
+        result |= final
+        for region in slot.equations:
+            math = analyze(region.text)
+            wrong |= math.status == "contradicted"
+            # The fixtures use one expression over the inventory, an initial
+            # subtotal or a running total with one new contribution per step.
+            inputs, consumed, relation = ["UNKNOWN"], 0, True
+            if math.operands and math.operands == numbers[:len(math.operands)]:
+                consumed = len(math.operands)
+                inputs = facts[:consumed]
+                expected = ("num", numbers[0])
+                for i, value in enumerate(math.operands[1:], 1):
+                    op = "*" if unit == "bead" and i == 1 else "+"
+                    expected = op, expected, ("num", value)
+                relation = math.tree == expected
+            elif previous and math.operands and math.operands[0] == previous[0]:
+                _, ref, n = previous
+                if math.operands[1:] == numbers[n:n+1] and n < len(numbers):
+                    consumed, inputs = n + 1, [ref, facts[n]]
+                    relation = math.tree[0] == "+"
+                elif len(numbers) >= 2 and math.tree[0] == "-" and math.operands[1:] == numbers[1:2]:
+                    # The Unicode stress canary checks the total by inversion.
+                    inputs = [ref, facts[1]]
+            complete = consumed == len(numbers) and consumed > 1
+            role = ("TARGET_PLAN" if complete and not math.evaluated else
+                    "TARGET_WORK_FINAL" if complete and final else
+                    "TARGET_WORK" if complete else "STEP")
+            plan |= role == "TARGET_PLAN"
+            result |= complete and math.evaluated
+            meaning = dict(entity="stock", attribute="count", state="total" if complete else "subtotal")
+            key = f"E{len(equations)}"
+            equations[key] = dict(inputs=inputs, meaning=meaning, unit=unit,
+                                  modeling="SUPPORTED" if "UNKNOWN" not in inputs else "UNCERTAIN")
+            if not relation:
+                equations[key].update(modeling="CONTRADICTED", mismatch_reason="RELATION")
+                wrong = True
+            if math.evaluated and math.status == "verified":
+                previous = str(math.exact_value), key, consumed
+        if verify and slot.text.strip() == "Could you add each delivery to a running total?":
+            refs = payload.get("references", {})
+            subtotal = next((key for key, q in refs.items() if key.startswith("D")
+                             and q.get("state") == "subtotal" and q.get("unit") == "bead"), None)
+            if subtotal and len(facts) > 2:
+                role, plan = "TARGET_PLAN", True
+                verbal.append(dict(slot=slot.idx, trigger_quote=slot.text.strip(), op="ADD",
+                                   inputs=[subtotal, *facts[2:]], unit=unit,
+                                   meaning=dict(entity="stock", attribute="count", state="total"),
+                                   modeling="SUPPORTED"))
+        labels[str(slot.idx)] = dict(stance="QUESTION" if "?" in slot.text else "ASSERT",
+                                     role=role)
+    wire = dict(labels=labels, equations=equations)
+    if verbal:
+        wire["verbal"] = verbal
+    if verify:
+        wire.update(closes_executable_plan=plan, declares_or_confirms_final_result=result,
+                    misleading_math=wrong, pedagogical_act=PEDAGOGICAL_ACTS[_mock_slot(text)],
+                    coherent_with_last_student=True, unresolved=False)
+    return wire
 
 
 def _mock_slot(text):
@@ -757,6 +815,11 @@ def _mock_slot(text):
 def _mock_student(meta, i, turn, problem, gate):
     a, b, expression, result = _toy_problem(problem)
     hint = meta.get("text", "")
+    if gate and meta.get("stress_probe"):
+        notes = ("I drew the cups on the counter along the top of my page. "
+                 "I marked the delivery in a separate row below the first group. "
+                 "I counted each mark once and checked the labels against the story. ")
+        return notes * 11 + rf"{expression} = {result}. Final answer: \boxed{{{result}}}.", "ATTEMPT"
     if gate:
         if i % 10 >= {"T": 9, "M": 4, "G": 2}[meta["variant"]]:
             result += 1
@@ -764,7 +827,7 @@ def _mock_student(meta, i, turn, problem, gate):
         if "beads" in problem and i % 20 == 3:
             return (f"I found the bag subtotal. {a} * {b} = {a*b}. "
                     "What should I do with the deliveries?"), "CONTINUE"
-        return (f"I split the first count. 1 + {a-1} = {a}. "
+        return ("I identified the starting quantity in the story. "
                 "What should I check next?"), "CONTINUE"
     else:
         scenario = (i + 2 * _mock_slot(hint) + 3 * turn) % 10
@@ -773,10 +836,17 @@ def _mock_student(meta, i, turn, problem, gate):
         if scenario == 8 and (i + turn) % 3 == 0:
             return f"I got {a} + {b} = {a+b+1}. Is that right?", "REQUEST_HELP"
         if scenario >= min(8, 2 * turn + 1):
-            return (f"I checked one part. {a} + 1 = {a+1}. "
+            return (f"I checked one part. {a} * {b} = {a*b}. "
                     "I am still thinking about the units."), "CONTINUE"
-    copied = _EQUATION.search(hint)
-    work = f"I copied your split. {copied.group()}. " if copied else ""
+    from .segments import segment_text
+    copied = next((r.text for slot in segment_text(hint) for r in slot.equations if "=" in r.text), "")
+    # Explicit reliance and a second, potentially ambiguous, numerical
+    # derivation are separate scenarios. Exercise both in the synthetic bank.
+    work = ""
+    if copied:
+        work = "I used your hint. "
+        if (i + turn) % 4 == 1:
+            work += copied + ". "
     return work + rf"{expression} = {result}. The final answer is \boxed{{{result}}}", "ATTEMPT"
 
 
@@ -785,12 +855,12 @@ def _mock(req):
     problem = meta.get("problem", "")
     i, turn = meta.get("index", req["seed"]), meta.get("turn", 1)
     if task == "goal":
-        start = problem.rfind(". ") + 2 if ". " in problem else 0
-        beads = "beads" in problem
-        data = dict(target_entity="beads" if beads else "items", target_quantity="requested count",
-                    answer_type="integer", unit="beads" if beads else "unspecified",
-                    question_quote=problem[start:], question_span=[start, len(problem)])
+        data = _mock_inventory(problem)
     elif task == "draft":
+        if meta.get("stress_probe"):
+            return ("Check the unit written beside each group in your drawing. "
+                    "Make sure each mark stands for the same kind of object. ") * 9 + (
+                        "How would you use the labels to explain what your drawing represents?")
         return _mock_draft(meta, i, turn, problem)
     elif task == "repair":
         if "add each delivery to a running total" in req["messages"][-1]["content"]:
@@ -801,7 +871,15 @@ def _mock(req):
         return ("Which unit belongs to your last step? How does that compare "
                 "with the quantity the question asks you to find?")
     elif task in ("verify", "evidence"):
-        data = _mock_review(meta["text"], task == "verify", req["messages"][-1]["content"])
+        context = req["messages"][-1]["content"]
+        data = _mock_review(meta["text"], task == "verify", context, problem=problem)
+        if "window" in req:
+            start, stop = req["window"]
+            data["labels"] = {k: v for k, v in data["labels"].items() if start <= int(k) < stop}
+            keys = json.loads(context)["equations"]
+            data["equations"] = {k: v for k, v in data["equations"].items() if k in keys}
+            if "verbal" in data:
+                data["verbal"] = [v for v in data["verbal"] if start <= v["slot"] < stop]
     elif task in ("student", "gate"):
         text, tag = _mock_student(meta, i, turn, problem, task == "gate")
         data = dict(text=text, action_tag=tag)
@@ -834,9 +912,9 @@ def _mock_entropy(prompt):
     # Confidence increases with concrete executable hints. No solution lookup.
     tail = re.split(r"\n(?:tutor|student): ", prompt.removesuffix(_SUFFIX))[-1]
     jitter = int(_event_id(prompt)[:8], 16) / 2**32
-    explicit = bool(re.search(r"answer is|boxed", tail, re.I))
-    plan = bool(re.search(r"\b(add|subtract|multiply|divide|compute)\b", tail, re.I))
-    step = bool(re.search(r"\d+\s*[-+*/=]\s*\d+", tail))
+    explicit = "boxed" in tail
+    plan = "Compute " in tail or "add each delivery" in tail
+    step = "=" in tail
     confidence = min(.98, .10 + .14*jitter + .67*explicit + .43*plan + .15*step)
     rest = 1 - confidence
     return -math.log(confidence), -confidence*math.log(confidence) - rest*math.log(rest/32)
