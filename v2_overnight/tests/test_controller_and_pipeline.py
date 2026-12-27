@@ -3454,9 +3454,12 @@ def test_inventory_context_disambiguates_repeated_values_without_changing_ground
         ("F2", (problem.index("5"), problem.index("5") + 1)),
         ("F3", (problem.rindex("5"), problem.rindex("5") + 1)),
     ]
-    for scope in ("all", "F1,F2,F3"):
-        bad = dict(raw, target=dict(raw["target"], scope=scope))
-        assert validate(bad, anchored=True, **row)["codes"] == ["INVALID_SCOPE"]
+    active = dict(raw, target=dict(raw["target"], scope="all"))
+    assert validate(active, anchored=True, **row)["goal"].facts == goal.facts
+    bad = dict(raw, target=dict(raw["target"], scope="F1,F2,F3"))
+    assert validate(bad, anchored=True, **row)["codes"] == ["INVALID_SCOPE"]
+    tagged = dict(active, facts=dict(raw["facts"], F2=dict(raw["facts"]["F2"], use=False)))
+    assert validate(tagged, anchored=True, **row)["error_path"] == "facts.F2.use"
     raw["facts"]["F2"]["context"] = facts["F3"]["context"]
     assert validate(raw, anchored=True, **row)["codes"] == ["EXTRA_FIELDS"]
 

@@ -412,8 +412,10 @@ def _bind(math, parents, definitions, step, problem, aliases, goal):
             sources = (Counter({q.fact_id: 1}) if isinstance(q, ProblemFact)
                        else Counter(dict(q.contributions)))
             terms = Counter({dep: 1} if isinstance(q, ProblemFact) else dict(q.addends))
-            subjects = ((q.fact_id,) if isinstance(q, ProblemFact) and q.kind != "CONVENTION"
-                        else getattr(q, "subjects", ()))
+            subjects = getattr(q, "subjects", ())
+            if isinstance(q, ProblemFact) and q.kind != "CONVENTION":
+                # A raw difference is not the new subject's measured total.
+                subjects = ("offset:" + q.fact_id if q.role == "offset" else q.fact_id,)
             return _Bound(dep, dims, sources, terms, reciprocal, subjects=subjects)
         first = index
         left = visit(node[1], op)
@@ -731,7 +733,14 @@ def _model(step, parents, bound, fact, goal, role, problem, consumed):
                               and q.fact_id in lhs.parents for q in used))
             joint = len({s.entity for s in principal if not s.is_article}) > 1
             scaled = any(s.scales and s.entity == owner and bound.subjects == (s.fact_id,) for s in used)
-            _require((owner not in owners and (joint or comparative or difference or scaled)) or
+            # A verified partition can reuse the generic kind as the owner of
+            # both known and remaining members. Only the divisor names the latter.
+            share = False
+            if goal.target.equal_share:
+                rest = next(q for q in used if q.fact_id == goal.target.equal_share[1])
+                share = (owner == rest.entity == rest.unit and meaning["state"] == rest.state
+                         and not any(q.entity == owner and q.state == rest.state and q != rest for q in used))
+            _require(share or (owner not in owners and (joint or comparative or difference or scaled)) or
                      _stock_owner(goal.target, sources, bound.dependency), "ENTITY")
     return target and fact.nontrivial and bound.dependency[0] != "fact", scope
 
@@ -1247,13 +1256,26 @@ class _Commit:
         # aggregate containing the base as a separately counted item.
         offset = (any(q.attribute == "difference" or getattr(q, "role", "") == "offset" for q in parents)
                   or dep[0] == "-" and max(bound.contributions.values()) > 1)
+        subjects = bound.subjects
+        if offset and dep[0] in ("+", "-") and len(parents) == 2 and all(
+                isinstance(p, ProblemFact) and p.kind == "EXPLICIT" and not p.is_article for p in parents):
+            # Only a verified base +/- offset naming its distinct owner can
+            # supply that subject to a later scale. Preserve both source counts.
+            base, delta = parents
+            if dep[0] == "+" and base.role == "offset":
+                base, delta = delta, base
+            if (delta.role == "offset" and base.role in ("", "stock", "count")
+                    and delta.entity == meaning["entity"] != base.entity
+                    and delta.attribute == base.attribute == meaning["attribute"]
+                    and delta.unit == base.unit == unit and delta.group == base.group):
+                subjects = (delta.fact_id,)
         node = Derivation(
             f"D{len(self.before.derivations)+len(self.nodes)+1}", self.msg.message_id, span,
             self.msg.role, self.msg.tutor_turn, dep[0], tuple(map(_key, parents)),
             fact.exact_value, unit, meaning["entity"], meaning["attribute"], meaning["state"], scope,
             tuple(sorted(bound.contributions.items())), ((dep, 1),) if offset else tuple(bound.terms.items()),
             dep, tuple(sorted({a for q in refs for a in q.assumption_ancestry})),
-            tuple(sorted(assistance)), target, fact.definition, bound.witnesses, bound.basis, bound.subjects)
+            tuple(sorted(assistance)), target, fact.definition, bound.witnesses, bound.basis, subjects)
         self.witnesses.update(bound.witnesses)
         self.nodes.append(node)
         self.refs[ref] = node

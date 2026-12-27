@@ -911,12 +911,13 @@ def test_r4_anchored_3621_displayed_monthly_rates_with_numerator_annotations(hou
     assert proof["support"]["assumption_ancestry"] == ["wk/month"]
 
 
-def test_r5_payroll_articles_and_final_equation_do_not_discard_the_proof():
+@pytest.mark.parametrize("unit", ["USD/month", "USD"])
+def test_r5_payroll_articles_and_final_equation_do_not_discard_the_proof(unit):
     workers = ("Fiona", "John", "Jeremy")
     facts = [dict(_tag(name, "weekly", "hr", "hour"), per="wk") for name in workers]
     facts += [dict(_tag("employee", "hourly", "USD", "pay"), per="hr"), _tag("car", "total", "1"),
               _tag("hour", "weekly", "wk", "time")]
-    target = _tag("boss", "monthly", "USD/month", "cost")
+    target = _tag("boss", "monthly", unit, "cost")
     result = _anchored_attempt(_payroll().problem, facts, target, [
         (f"{n} hours/week * 4 weeks/month = {n * 4} hours/month", f"F{i} C2",
          _tag(name, "monthly", "hr/month", "hour"), "TARGET_WORK")
@@ -927,6 +928,20 @@ def test_r5_payroll_articles_and_final_equation_do_not_discard_the_proof():
     ], 7600, kinds={}, aggregate=["F1", "F2", "F3"])
     assert result["support"]["parents"] == ["D4", "F4"]
     assert result["support"]["assumption_ancestry"] == ["wk/month"]
+
+
+def test_factor_on_a_combined_quantity_counts_the_offset_subject_once():
+    text = "Ana has 8 books. Ben has 2 more. Jo has half their combined books. How many does Jo have?"
+    facts = [_tag("Ana", "total", "K1"), dict(_tag("Ben", "more", "K1"), role="offset"),
+             dict(_tag("Jo", "total", "1"), scales=["F1", "F2"])]
+    target = _tag("Jo", "total", "book")
+    work = [("8+2=10", "F1 F2", _tag("Ben", "total", "book")),
+            ("8+10=18", "F1 E0", _tag("both", "total", "book")), ("18/2=9", "E1 F3", target)]
+    proof = _anchored_attempt(text, facts, target, work, 9, kinds={"K1": "book"})
+    assert proof["support"]["contributions"] == {"F1": 2, "F2": 1, "F3": 1}
+    shortcut = [("8+2=10", "F1 F2", _tag("both", "total", "book")), ("10/2=5", "E0 F3", target)]
+    bad = _anchored_attempt(text, facts, target, shortcut, 5, kinds={"K1": "book"}, expected="CENSORED_EARLY_STOP")
+    assert "LEXICAL_SCOPE" in dict(bad["binding_failures"]).values()
 
 
 def test_r5_1543_relation_states_and_equivalent_scope_preserve_target_identity():
@@ -1228,6 +1243,21 @@ def test_missing_denominator_cannot_be_inferred_from_the_desired_result():
         assert goal.facts[1].unit == "oz"
 
 
+def test_quantity_before_a_unit_price_is_not_a_bundle_size():
+    facts = [_tag("Lee", "bought", "K1"), dict(_tag("Lee", "price", "USD"), per="K1")]
+    target = _tag("Lee", "total", "USD")
+    kinds = {"K1": "bun"}
+    for cue in (" each", " apiece", " per bun", "/bun"):
+        text = f"Lee buys 10 buns for $0.1{cue}. How many dollars did Lee spend?"
+        _anchored_attempt(text, facts, target, [("10 * 0.1 = 1", "F1 F2", target)], 1, kinds=kinds)
+    raw = dict(kinds=kinds, facts=dict(F1=facts[0], F2=facts[1]), target=dict(target, scope="all"))
+    for suffix in ("", " per pair", " each pair", ". Lee eats some each day"):
+        problem = f"Lee buys 10 buns for $8{suffix}. How many dollars?"
+        assert parse_and_validate_goal(raw, "p", "f", problem).target_status == "unresolved"
+    facts[1]["per_count"] = "F1"
+    assert parse_and_validate_goal(raw, "p", "f", text).target_status == "unresolved"
+
+
 def test_mixed_physical_aliases_keep_bundle_and_equal_share_obligations():
     text = "Lee sells 18 cups, two cups for $8. How many dollars?"
     kinds = {"K1": "cup"}
@@ -1241,9 +1271,10 @@ def test_mixed_physical_aliases_keep_bundle_and_equal_share_obligations():
     raw = dict(kinds=kinds, facts=dict(zip(("F1", "F2", "F3"), facts)), target=dict(total, scope="all"))
     assert parse_and_validate_goal(raw, "p", "f", text).target_status == "unresolved"
     raw["facts"]["F2"] = {"use": False}
-    raw["target"]["scope"] = "F1,F3"
-    for price in (text, text.replace("two cups", "two")):
-        assert parse_and_validate_goal(raw, "p", "f", price).target_status == "unresolved"
+    for scope in ("all", "F1,F3"):
+        raw["target"]["scope"] = scope
+        for price in (text, text.replace("two cups", "two")):
+            assert parse_and_validate_goal(raw, "p", "f", price).target_status == "unresolved"
 
     text = ("A set of 3 cups weighs 12 pounds. The first cup weighs 4 pounds. "
             "The remaining 2 cups have the same weight. How much does each weigh?")
@@ -1252,6 +1283,26 @@ def test_mixed_physical_aliases_keep_bundle_and_equal_share_obligations():
     target = _tag("cup", "final", "lb", "weight")
     work = [("12-4=8", "F2 F3", _tag("rest", "total", "lb", "weight")), ("8/2=4", "E0 F4", target)]
     _anchored_attempt(text, facts, target, work, 4, kinds=kinds, equal_share=["F1", "F4", "Q2"])
+
+
+def test_share_needs_a_full_balance_and_can_identify_members_by_printed_state():
+    from v2_overnight.schemas import build_schema_retry_instruction, validate_problem_inventory_detailed
+
+    text = ("Three blocks weigh 12 pounds. The first block weighs 4 pounds. "
+            "The remaining two blocks have equal weight. How much does each weigh?")
+    facts = [_tag("set", "total", "K1"), dict(_tag("set", "initial", "lb", "weight"), role="stock"),
+             dict(_tag("block", "first", "lb", "weight"), role="member"), _tag("block", "remaining", "K1")]
+    target = _tag("block", "remaining", "lb", "weight")
+    kinds, ids = {"K1": "block"}, ["F1", "F4", "Q2"]
+    work = [("12 - 4 = 8", "F2 F3", _tag("rest", "total", "lb", "weight")), ("8 / 2 = 4", "E0 F4", target)]
+    _anchored_attempt(text, facts, target, work, 4, kinds=kinds, equal_share=ids)
+    for scope, links in (("all", ids[1:]), ("F4", ids), ("F1,F4", ids)):
+        raw = dict(kinds=kinds, facts={f"F{i}": f for i, f in enumerate(facts, 1)},
+                   target=dict(target, scope=scope, equal_share=links))
+        error = validate_problem_inventory_detailed(raw, text)
+        assert error["error_path"] == "target.equal_share"
+    hint = build_schema_retry_instruction("problem_inventory", error["codes"], path=error["error_path"])
+    assert "total_count_F" in hint and "member" in hint and 'scope "all"' in hint
 
 
 def test_count_basis_requires_an_actual_partition_and_equal_shares():

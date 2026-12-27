@@ -538,6 +538,9 @@ def _member_id(fact, noun, sentences):
     words = re.findall(r"[a-z]+|[0-9]+", text.lower())
     parts = re.findall(r"[a-z]+|[0-9]+", fact.entity.lower())
     head = noun.split("_")
+    # A generic member entity may carry its printed ordinal in state.
+    if parts == head and fact.state.lower() in _ORDINALS and fact.state.lower() in words:
+        return _ORDINALS[fact.state.lower()]
     if parts[:len(head)] == head:
         del parts[:len(head)]
     elif parts[-len(head):] == head:
@@ -557,14 +560,28 @@ def _whole_count(q):
             and q.value.isdigit() and int(q.value) > 0)
 
 
-def _bundle_size(problem, anchor, price_start, units):
-    """A printed size remains binding even if the model omitted it from scope."""
-    gap = problem[anchor["span"][1]:price_start].rstrip("$ ").lower().split()
+def _check_price(problem, anchor, prior, refs, price):
+    """Distinguish a printed group price from a price explicitly quoted per item."""
+    a, b = price.span
+    gap = problem[anchor["span"][1]:a].rstrip("$ ").lower().split()
     if not gap or gap[-1] != "for" or not anchor["value"].isdigit() or int(anchor["value"]) < 2:
-        return False
+        return
+    item = price.unit.partition("/")[2]
+    count_unit = refs[prior].unit if prior in refs else ""
     noun = "_".join(gap[:-1])
-    return not noun or (len(noun) <= 32 and bool(re.fullmatch(r"[a-z]+(?:[-_][a-z]+)*", noun))
-                        and canonical_unit(noun) in units)
+    if noun and (len(noun) > 32 or not re.fullmatch(r"[a-z]+(?:[-_][a-z]+)*", noun)
+                 or canonical_unit(noun) not in (count_unit, item)):
+        return
+    # Only the adjacent qualifier can displace the bundle requirement.
+    suffix = re.match(r"\s*(?:(?:cents?|dollars?|USD|¢)\s*)?"
+                      r"(?:apiece\b|each\b(?=\s*(?:$|[.,;:!?)]|and\b|or\b))"
+                      r"|(?:(?:per|each)\s+|/\s*)([a-z]{1,32})\b)", problem[b:], re.I)
+    if suffix:
+        basis = canonical_unit(suffix[1]) if suffix[1] else item
+        if not item or item != count_unit or basis not in (item, "item"):
+            raise SchemaDefect("INVALID_UNIT", field="per")
+    if price.per_count != ("" if suffix else prior):
+        raise SchemaDefect("INVALID_UNIT", field="per_count")
 
 
 def _bound_inventory(problem, anchors, facts, raw, sentences, fields):
@@ -581,10 +598,8 @@ def _bound_inventory(problem, anchors, facts, raw, sentences, fields):
                     and q.sort_id != printed):
                 raise ValueError("INVALID_UNIT")
             prior = previous.get(q.fact_id)
-            if prior and printed in _MONEY and q.per_count != prior:
-                units = (refs[prior].unit if prior in refs else "", q.unit.partition("/")[2])
-                if _bundle_size(problem, anchors[prior], a, units):
-                    raise SchemaDefect("INVALID_UNIT", field="per_count")
+            if prior and printed in _MONEY:
+                _check_price(problem, anchors[prior], prior, refs, q)
             if q.per_count:
                 count = refs.get(q.per_count)
                 if not count or not _whole_count(count) or q.per != count.sort_id or int(count.value) < 2:
@@ -595,13 +610,15 @@ def _bound_inventory(problem, anchors, facts, raw, sentences, fields):
             annotation = raw["facts"][q.fact_id]
             basis = annotation.get("scales")
             if isinstance(basis, str):
-                basis = [basis] if basis in refs else [p.fact_id for p in facts if p.group and p.group == basis]
+                basis = [basis] if re.fullmatch(r"F[0-9]+", basis) else [
+                    p.fact_id for p in facts if p.group and p.group == basis]
             if q.role == "rate" and not q.per:
                 raise SchemaDefect("INVALID_UNIT", field="per")
             with _inventory_entry(f"facts.{q.fact_id}.scales"):
                 scales = _ids(basis, refs, signed=True) if "scales" in annotation else ()
-                if (scales and q.unit != "1" or not scales and (q.role in {"fill", "scale"} or
-                        q.unit == "1" and (q.kind == "LINGUISTIC" or q.quote.endswith("%") or "/" in q.value))):
+                factor = q.unit == "1" and (q.kind == "LINGUISTIC" or q.quote.endswith("%") or "/" in q.value)
+                if (scales and (q.unit != "1" or q.role == "offset")
+                        or not scales and (factor or q.role in {"fill", "scale"})):
                     raise ValueError("INVALID_SCOPE")
             edges[q.fact_id] = [k.removeprefix("-") for k in scales]
             facts[i] = replace(q, scales=scales)
@@ -631,6 +648,17 @@ def _bound_inventory(problem, anchors, facts, raw, sentences, fields):
                         or count.unit in PHYSICAL_UNITS and any(unit_after(problem, q) != q.unit for q in (count, rest))
                         or not a <= rest.span[0] < b or {"not", "different", "unequal"} & set(words)
                         or not any(x in {"same", "equal"} and y in measure for x, y in zip(words, words[1:]))):
+                    raise ValueError("INVALID_SCOPE")
+                # The count IDs alone cannot witness a balance. Require the
+                # partition's sources in scope before asking for evidence.
+                _, permitted = scope_bounds(target["scope"], facts, strict=True)
+                roles = {"stock", "member", "waste"}
+                measures = [f for f in facts if f.attribute == fields["attribute"]
+                            and f.unit == fields["unit"].partition("/")[0]
+                            and (f.fact_id in permitted or f.role in roles)]
+                if (not set(ids[:2]) <= permitted or sum(f.role == "stock" for f in measures) != 1
+                        or int(count.value) > int(rest.value) and not any(f.role == "member" for f in measures)
+                        or any(f.fact_id not in permitted or f.role not in roles for f in measures)):
                     raise ValueError("INVALID_SCOPE")
                 fields[field] = ids
                 for i, fact in enumerate(facts):
@@ -692,6 +720,10 @@ def _annotated_inventory(raw, problem, kinds):
             raise SchemaDefect("INVALID_PAYLOAD", path=path)
         quote, span = sentences[key]
         semantics = _signature(target, kinds, problem, target=True) if typed else _semantics(target, quote)
+        if typed and not semantics["per"]:
+            # Same shorthand as the ledger, licensed by the selected question.
+            unit = period_rate(semantics["unit"], semantics["state"], quote)
+            semantics.update(unit=unit, per=unit.partition("/")[2])
         fields = dict(quote=quote, span=span, **semantics)
     with _inventory_entry("target.scope"):
         scope = target["scope"]
@@ -714,7 +746,10 @@ def _annotated_inventory(raw, problem, kinds):
             if type(tag.get("use", True)) is not bool:
                 raise ValueError("INVALID_PAYLOAD")
             if not tag.get("use", True):
-                if not anchor["optional"] and (scope == "all" or key in selected):
+                # An explicit inactive marker is distinct from a missing
+                # annotation. Never discard a tagged quantity or a named ID.
+                if (key in selected or typed and set(tag) != {"use"} or
+                        not typed and scope == "all" and not anchor["optional"]):
                     raise SchemaDefect("INVALID_SCOPE", field="use")
                 continue
             require_keys(tag, tags, options)
