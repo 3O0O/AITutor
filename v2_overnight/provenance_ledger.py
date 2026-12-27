@@ -569,6 +569,32 @@ def _target_sources(goal, bound, needed, permitted, inputs):
         _require(1 in signs.values(), "STATE")
 
 
+def _joint_rate_sum(bound, sources):
+    """Witness distinct owners in a positive sum, ignoring only common factors."""
+    tree = bound.dependency
+    factors = tree[1:] if tree[0] == "*" else (tree,)
+    sums = [x for x in factors if x[0] == "+"]
+    if len(sums) != 1 or any(x[0] not in ("+", "fact") for x in factors):
+        return False
+    rates = {q.fact_id: q for q in sources if q.per and not q.is_article and not q.per_count}
+    members, common = [], None
+    for term in sums[0][1:]:
+        atoms = term[1:] if term[0] == "*" else (term,)
+        if any(a[0] != "fact" for a in atoms):
+            return False
+        counts = [a for a in atoms if a[1] in rates and bound.contributions[a[1]] == 1]
+        if len(counts) != 1:
+            return False
+        member, = counts
+        shared = tuple(a for a in atoms if a != member)
+        if common is not None and shared != common:
+            return False
+        common = shared
+        members.append(rates[member[1]])
+    return (len({q.entity for q in members}) == len(members) >= 2
+            and len({(q.unit, q.attribute, q.state, q.group) for q in members}) == 1)
+
+
 def _stock_owner(target, sources, dependency):
     """Allow named removals against a distinct owner's opening balance."""
     if target.state not in _BALANCE | {"final"} or dependency[0] != "-":
@@ -670,7 +696,11 @@ def _model(step, parents, bound, fact, goal, role, problem, consumed):
         named_result = bound.dependency[0] == "*" and any(
             getattr(p, "kind", "") == "LINGUISTIC" and p.unit == "1" and _names_result(p, output, parents)
             for p in parents)
-        intermediate = ((target and partial and consumed) or
+        # An ordered comparison can reuse the subject's exact labels. Its
+        # measured value is an operand, never the difference itself.
+        operand = (goal.target and goal.target.ordered_difference and not bound.comparison
+                   and bound.subjects == goal.target.ordered_difference[:1])
+        intermediate = ((target and consumed and (partial or operand)) or
                         (not same_type and (partial or consumed or named_result)))
     if role in _TARGET:
         _require(target or intermediate, "WRONG_TARGET")
@@ -732,6 +762,8 @@ def _model(step, parents, bound, fact, goal, role, problem, consumed):
                               q.kind == "LINGUISTIC" and q.entity == owner and q.attribute == lhs.attribute
                               and q.fact_id in lhs.parents for q in used))
             joint = len({s.entity for s in principal if not s.is_article}) > 1
+            if not principal and not goal.target.aggregate:
+                joint = _joint_rate_sum(bound, sources)
             scaled = any(s.scales and s.entity == owner and bound.subjects == (s.fact_id,) for s in used)
             # A verified partition can reuse the generic kind as the owner of
             # both known and remaining members. Only the divisor names the latter.
@@ -1157,6 +1189,31 @@ class _Commit:
                  "UNRELATED_CONDITION", UNRESOLVED)
         return math, bound, target, scope, conditions, step["unit"]
 
+    def _reciprocal_source(self, claim, idx, step, math):
+        """Reuse the cited factor in an adjacent (1/k)*x plan followed by x/k.
+
+        Match the operands, not the answer. Never search the inventory for
+        a convenient value or turn the unexecuted plan into a derivation.
+        """
+        if (self.tutor or not idx or claim["stance"] != "ASSERT" or claim["condition"] != "NONE"
+                or not math.evaluated or not math.tree or math.tree[0] != "/"
+                or len(step["inputs"]) != 2 or step["inputs"][1] != "UNKNOWN"):
+            return None
+        prior, plan = claim["steps"][idx - 1], self.observations[-1]
+        base = step["inputs"][0]
+        if (plan.state != PLAN or not plan.dependency or plan.span != tuple(prior["span"])
+                or "expr_quote" not in prior or prior["meaning"] != step["meaning"]
+                or prior["unit"] != step["unit"] or len(prior["inputs"]) != 2
+                or base not in self.refs or prior["inputs"].count(base) != 1):
+            return None
+        factor = self.refs.get(next(k for k in prior["inputs"] if k != base))
+        if isinstance(factor, ProblemFact) and factor.scales:
+            ratio = parse_number(factor.value)
+            if (ratio.p == 1 and ratio.q > 1 and math.tree[2] == ("num", str(ratio.q))
+                    and plan.dependency == _join("*", _dependency(factor), _dependency(self.refs[base]))):
+                return factor
+        return None
+
     def step(self, claim, step, idx):
         span = tuple(step["span"])
         ref = f'S{claim["slot"]}.{idx}'
@@ -1172,6 +1229,8 @@ class _Commit:
             math = analyze(expr, {k: d.value for k, d in self.definitions.items()})
             value = "" if math.exact_value is None else str(math.exact_value)
         try:
+            if math and parents and parents[-1] is None:
+                parents[-1] = self._reciprocal_source(claim, idx, step, math)
             fact, bound, target, scope, conditions, unit = self.check(claim, step, parents, math, ref)
         except (ValueError, ArithmeticError) as exc:
             state = getattr(exc, "state", UNRESOLVED)
@@ -1243,7 +1302,12 @@ class _Commit:
             self.observe(claim, span, EXPOSED, target=target, value=value, unit=unit, dep=dep)
             return
         if not fact.nontrivial and not fact.definition:
-            # A tautology cannot materialize an operation, even a target-labelled one.
+            # A checked variable restatement can only point back to its existing
+            # definition. It never creates a result, operation or new D ID.
+            if (not self.tutor and claim["stance"] == "ASSERT" and claim["condition"] == "NONE"
+                    and fact.tree[0] == "var" and len(parents) == 1 and isinstance(parents[0], Derivation)
+                    and parents[0].message_id == self.msg.message_id and parents[0].scope == scope):
+                self.refs[ref] = parents[0]
             self.observe(claim, span, PLAN, reason="IDENTITY")
             return
         self.own(self.quantities, key, span, not assistance)

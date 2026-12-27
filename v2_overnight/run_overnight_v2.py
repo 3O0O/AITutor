@@ -40,7 +40,7 @@ from v2_overnight.features import (
     CheapFeatureVectorizer, extract_cheap_features, within_prefix_shuffles, within_prefix_variance,
 )
 from v2_overnight.goal_spec import (
-    build_goal_prompt, build_goal_retry_instruction, parse_and_validate_goal, render_goal_for_tutor,
+    build_goal_prompt, build_goal_retry_instruction, inventory_unit_hint, parse_and_validate_goal, render_goal_for_tutor,
 )
 from v2_overnight.math_verifier import (
     canonical_expr_signature,
@@ -369,10 +369,8 @@ def retry_request(req, response, detail):
     if contract and detail["codes"] == ["INVALID_UNIT"]:
         path = detail["error_path"]
         for key, units in contract["allowed_units"].items():
-            if path == f"facts.{key}.unit":
-                instruction += f" For {path} use only " + " or ".join(map(json.dumps, units)) + "."
-                if any("/" in unit for unit in units):
-                    instruction += " Encode X/Y as separate unit and per fields, using K IDs for countable nouns."
+            if path in (f"facts.{key}.unit", f"facts.{key}.per"):
+                instruction += inventory_unit_hint(req["meta"]["problem"], parsed(response), key, units)
     messages[0]["content"] += "\n" + instruction
     repair = dict(locked=detail["guard"]["locked"], pending_slots=detail.get("pending", []),
                   missing_fields=detail.get("missing_fields", []))

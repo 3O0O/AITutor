@@ -911,23 +911,30 @@ def test_r4_anchored_3621_displayed_monthly_rates_with_numerator_annotations(hou
     assert proof["support"]["assumption_ancestry"] == ["wk/month"]
 
 
-@pytest.mark.parametrize("unit", ["USD/month", "USD"])
-def test_r5_payroll_articles_and_final_equation_do_not_discard_the_proof(unit):
+@pytest.mark.parametrize("unit,explicit", [("USD/month", True), ("USD", True), ("USD/month", False)])
+def test_r5_payroll_articles_and_final_equation_do_not_discard_the_proof(unit, explicit):
     workers = ("Fiona", "John", "Jeremy")
     facts = [dict(_tag(name, "weekly", "hr", "hour"), per="wk") for name in workers]
     facts += [dict(_tag("employee", "hourly", "USD", "pay"), per="hr"), _tag("car", "total", "1"),
               _tag("hour", "weekly", "wk", "time")]
     target = _tag("boss", "monthly", unit, "cost")
-    result = _anchored_attempt(_payroll().problem, facts, target, [
+    work = [
         (f"{n} hours/week * 4 weeks/month = {n * 4} hours/month", f"F{i} C2",
          _tag(name, "monthly", "hr/month", "hour"), "TARGET_WORK")
         for i, (name, n) in enumerate(zip(workers, (40, 30, 25)), 1)
     ] + [
         ("160 + 120 + 100 = 380 hours/month", "E0 E1 E2", _tag("employees", "monthly", "hr/month", "hour")),
         ("380 hours/month * $20/hour = $7600/month", "E3 F4", dict(target, scope="all"), "FINAL"),
-    ], 7600, kinds={}, aggregate=["F1", "F2", "F3"])
+    ]
+    constraints = dict(aggregate=["F1", "F2", "F3"]) if explicit else {}
+    result = _anchored_attempt(_payroll().problem, facts, target, work, 7600, kinds={}, **constraints)
     assert result["support"]["parents"] == ["D4", "F4"]
     assert result["support"]["assumption_ancestry"] == ["wk/month"]
+    if not explicit:
+        stolen = dict(target, entity=workers[0])
+        work[-1] = (*work[-1][:2], stolen, "FINAL")
+        bad = _anchored_attempt(_payroll().problem, facts, stolen, work, 7600, kinds={}, expected="CENSORED_EARLY_STOP")
+        assert "ENTITY" in dict(bad["binding_failures"]).values()
 
 
 def test_factor_on_a_combined_quantity_counts_the_offset_subject_once():
@@ -962,6 +969,38 @@ def test_r5_1543_relation_states_and_equivalent_scope_preserve_target_identity()
         ("30 - 20 = 10", "E2 F1", dict(target, scope="all"), "FINAL"),
     ], 10, scope="F1,F2,F3", boxed=False)
     assert proof["support"]["scope"] == "F1,F2,F3"
+
+
+def test_comparison_scope_includes_the_subjects_transitive_inputs():
+    text = ("Ken has 20 coins. Lee has twice as many. Jo has half their combined coins. "
+            "How many more coins does Jo have than Ken?")
+    facts = [_tag("Ken", "total", "K1"), dict(_tag("Lee", "total", "1"), scales="F1"),
+             dict(_tag("Jo", "total", "1"), scales=["F1", "F2"])]
+    target = _tag("Jo", "total", "coin")
+    work = [("20*2=40", "F1 F2", _tag("Lee", "total", "coin")),
+            ("20+40=60", "F1 E0", _tag("both", "combined", "coin")),
+            ("60/2=30", "E1 F3", target), ("30-20=10", "E2 F1", target)]
+    proof = _anchored_attempt(text, facts, target, work, 10, kinds={"K1": "coin"},
+                              scope="F1,F3", ordered_difference=["F3", "F1"])
+    assert proof["support"]["scope"] == "F1,F2,F3"
+
+
+def test_reciprocal_and_variable_restatements_reuse_only_exact_local_sources():
+    text = "Lee has 90 coins and spends one-third. How many coins remain?"
+    facts = dict(F1=_tag("Lee", "initial", "K1"), F2=dict(_tag("Lee", "spent", "1"), scales="F1"))
+    raw = dict(kinds={"K1": "coin"}, facts=facts, target=dict(_tag("Lee", "remaining", "K1"), scope="all"))
+    start = ProvenanceLedger.initialize("p", "f", text, parse_and_validate_goal(raw, "p", "f", text))
+    labels = {str(i): dict(stance="ASSERT", role="STEP" if i < 2 else "TARGET_WORK") for i in range(3)}
+    equations = {f"E{i}": dict(inputs=refs.split(), unit="coin", modeling="SUPPORTED",
+                                meaning=dict(entity="Lee", attribute="count", state="spent" if i < 3 else "remaining"))
+                 for i, refs in enumerate(["F2 F1", "F1 UNKNOWN", "E1", "F1 E2"])}
+    def submit(message):
+        return start.commit_message("student", message, dict(labels=labels, equations=equations))[0]
+
+    ok = submit("(1/3)*90, X=90/3=30. X=30. 90-30=60.")
+    assert [n.parents for n in ok.available] == [("F1", "F2"), ("F1", "D1")]
+    assert not submit("(1/3)*90, X=90/2=45. X=45. 90-45=45.").available
+    assert not submit("(1/3)*90, X=90/3=30. 30=30. 90-30=60.").last_support
 
 
 def test_r4_anchored_5376_substitutions_bind_to_the_correct_second_semester_facts():
@@ -1429,7 +1468,8 @@ def test_bundle_requires_the_printed_size_in_the_actual_derivation():
     for expr, refs, n, result in [("18/2*8=72", "F1 F2 F3", 72, "C"),
                                   ("18/2*8=72", "F1 C1 F3", 72, "C"),
                                   ("18*8=144", "F1 F3", 144, "CENSORED_EARLY_STOP")]:
-        _anchored_attempt(text, facts, target, [(expr, refs, target)], n, kinds={"K1": "bracelet"}, expected=result)
+        _anchored_attempt(text, facts, target, [(expr, refs, target)], n, kinds={"K1": "bracelet"},
+                          scope="F1,F3", expected=result)
 
 
 def test_same_answer_and_sources_do_not_reverse_a_comparison():

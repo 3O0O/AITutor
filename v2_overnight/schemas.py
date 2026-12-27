@@ -94,7 +94,7 @@ def build_schema_retry_instruction(kind: str, codes: list[str], *, path=None, un
                     "Merge duplicates, renumber K1,K2,... and update all references. "
                     "Write built-in units directly, using kinds={} if no local nouns remain.")
         elif path and path.endswith(".per"):
-            hint = "A rate needs a denominator in per. Use a K ID or physical unit distinct from unit."
+            hint = "A rate needs a denominator in per, distinct from its numerator unit."
         elif path and path.endswith(".per_count"):
             hint = ("For a group price set per_count to the printed size F ID and per to its kind. "
                     "For a price each or per item set per only, never per_count.")
@@ -106,6 +106,8 @@ def build_schema_retry_instruction(kind: str, codes: list[str], *, path=None, un
             hint = 'Write {"use":false} alone for a distractor. Do not cite inactive IDs in scope or facts.'
         elif path and path.endswith(".role"):
             hint = "Use one listed fact role or omit it when inapplicable."
+        elif path == "target.scope":
+            hint = 'Use "all" or list every required active F ID, including scales and per_count dependencies.'
         elif path == "target.equal_share":
             hint = ('Give exactly [total_count_F, remaining_count_F, equality_sentence_Q]. '
                     'The first two IDs count the same kind. Cite the sentence affirming equal amounts '
@@ -113,6 +115,9 @@ def build_schema_retry_instruction(kind: str, codes: list[str], *, path=None, un
                     'Set fact roles stock for the initial amount, member for each known share and waste for losses.')
         elif path in ("target.ordered_difference", "target.aggregate"):
             hint = "Check the order and grounding of the active F IDs."
+        if defects == ["INVALID_UNIT"]:
+            hint += (" Split X/Y in allowed_units into unit=X and per=Y. Use the K ID for each countable kind. "
+                     'Never put a slash in either field. Every scales fact needs unit "1" without per.')
         return (instruction + hint +
                 " Recheck all restricted units in output_contract.allowed_units. "
                 "Only target has scope. "
@@ -193,16 +198,17 @@ kinds maps K1,K2,... to distinct singular countable nouns from the text, includi
 Visit only output_contract.fact_keys through last_fact_id. Omit only optional anchors. Mark distractors like "In 2019" or counts used only as labels with {"use":false} alone.
 Active facts require entity, attribute, state, unit (short strings). Only per, per_count, scales, group, role, use are optional. Write entity, never owner.
 target requires entity, attribute, state, unit, scope. Only per, ordered_difference, aggregate, equal_share are optional. Never put use or role on target.
-Use scope "all" for all active inputs across owners. A subset like "F1,F3" must include every required input, never just the queried owner or divisor.
+Use scope "all" across owners. A subset like "F1,F3" must include every required input, including scales and per_count dependencies.
 Omit unused keys. Never echo question_quote, context, quote, value, span, kind, optional or other anchor metadata.
 unit and per each take a K ID or printed unit USD cent penny nickel dime quarter sec min hr day wk month yr in ft m km g kg oz lb ml L cup pint quart gal. Obey allowed_units.
+Split X/Y in allowed_units into unit=X and per=Y. Use the K ID for a countable kind. For K1 letter, day/letter is "unit":"day","per":"K1". Never write a slash in either field.
 Use per on facts AND target for rates and periodic totals even if state names the period. Monthly spend uses "unit":"USD","per":"month". Eggs per cake use "unit":"K2","per":"K1" for K2 egg and K1 cake.
-A single event duration is a total. Mark a printed 1 already encoded by per as {"use":false}.
+A single event duration is a total. Mark a printed 1 as {"use":false} only if already encoded by per.
 Prices each use per alone. Two for $8 uses "unit":"USD","per":"K1","per_count":"F2" if F2 counts the two K1 items.
-For multipliers, fractions and percentages use scales and name the resulting entity. With scales ALWAYS use "unit":"1", never K or USD. Cite the base F ID, a list for a sum or ["F1","-F2"] for a remainder. Half full scales capacity with role fill.
+For multipliers, fractions and percentages use scales and name the resulting entity. With scales ALWAYS use "unit":"1" without per, even when scaling a rate. Cite the base F ID, a list for a sum or ["F1","-F2"] for a remainder. Half full scales capacity with role fill.
 Absolute offsets like 70 more keep the measured unit and role offset, NEVER scales.
 group links members. role is stock, add, remove, member, waste, count, rate, fill, offset, share or scale.
-ordered_difference ["F3","F1"] means subject minus comparator. aggregate lists distinct positive contributors used once, never articles. Omit for overlapping sources.
+ordered_difference ["F3","F1"] means subject minus comparator. For joint totals aggregate lists each distinct positive contributor once, excluding shared rates, conversions and articles.
 equal_share ["F1","F4","Q2"] needs exactly the total count, remaining count and sentence affirming equality. Include the full balance in scope. Mark initial amount as stock, each known share as member and losses as waste.
 """
 

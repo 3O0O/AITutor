@@ -175,6 +175,27 @@ def source_scope(scope, facts, *, strict=False):
     return scope_bounds(scope, facts, strict=strict)[0]
 
 
+def _target_scope(scope, facts, anchored):
+    """Close restricted targets over declared inputs, leaving evidence scopes literal."""
+    selected = source_scope(scope, facts, strict=anchored)
+    scope = short_label(scope)
+    if not anchored or scope == "all":
+        return scope
+    by_id = {q.fact_id: q for q in facts}
+    pending = list(selected)
+    original_size = len(selected)
+    while pending:
+        q = by_id[pending.pop()]
+        for ref in (*q.scales, q.per_count):
+            key = ref.removeprefix("-")
+            if key and key not in selected:
+                selected.add(key)
+                pending.append(key)
+    if len(selected) == original_size:
+        return scope
+    return short_label(",".join(k for k in by_id if k in selected))
+
+
 def same_target_scope(goal, scope, used):
     """Compare only strict wire scopes. Legacy owner names are never aliases for all."""
     if scope == goal.target.scope:
@@ -482,6 +503,24 @@ def _kinds(problem, raw):
             raise SchemaDefect("INVALID_UNIT", field=key)
         names[key] = display
     return names
+
+
+def inventory_unit_hint(problem, raw, key, units):
+    """Render licensed alternatives using only compiler-validated kind IDs."""
+    if not any("/" in unit for unit in units):
+        return f" For facts.{key}.unit use only " + " or ".join(map(json.dumps, units)) + "."
+    kinds = _kinds(problem, raw.get("kinds", {}))
+    atoms = {v: k for k, v in kinds.items()} | {u: u for u in PHYSICAL_UNITS}
+    options = []
+    for unit in units:
+        x, _, y = unit.partition("/")
+        if not y:
+            options.append(f'unit="{x}" without per')
+        elif x in atoms and y in atoms:
+            options.append(f'{unit} as ' + json.dumps(dict(unit=atoms[x], per=atoms[y])))
+        else:
+            options.append(f"{unit} with K IDs for local kinds")
+    return f" For facts.{key} choose " + " or ".join(options) + "."
 
 
 def _signature(raw, kinds, problem, *, target=False):
@@ -792,8 +831,7 @@ def compile_inventory(raw, problem, problem_id, family_id, *, anchored=None):
     kinds = tuple((k, v) for k, v in (names or {}).items() if v not in PHYSICAL_UNITS)
     compiled, fields = _annotated_inventory(raw, problem, names) if anchored else _legacy_inventory(raw, problem)
     with _inventory_entry("target.scope"):
-        source_scope(target["scope"], compiled, strict=anchored)
-        t = TargetSpec(**fields, scope=short_label(target["scope"]))
+        t = TargetSpec(**fields, scope=_target_scope(target["scope"], compiled, anchored))
     digest = canonical_digest((problem_id, family_id, problem, [f.to_dict() for f in compiled], t.to_dict(), kinds))
     goal = GoalContract(digest, problem_id, family_id, t.entity, t.attribute, "integer", t.unit,
                         t.span, t.quote, "", facts=tuple(compiled), target=t, kinds=kinds)

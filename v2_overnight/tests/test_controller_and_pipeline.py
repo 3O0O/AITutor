@@ -3521,6 +3521,27 @@ def test_typed_inventory_optional_placeholders_do_not_erase_required_links_or_ex
     assert validate(raw)["error_path"] == "facts.F1.role"
 
 
+def test_rate_retry_splits_the_allowed_unit_and_protects_scalar_factors():
+    problem = "Lee writes a letter every third day. How many letters?"
+    row = dict(problem=problem, problem_id="p", family_id="f")
+    first = dict(pipeline.goal_request(row), attempt="ATTEMPT_0")
+    fact = dict(entity="Lee", attribute="frequency", state="regular", unit="1", per="day/letter", role="rate")
+    raw = dict(kinds={"K1": "letter"}, facts=dict(F1=fact),
+               target=dict(entity="Lee", attribute="count", state="total", unit="K1", scope="all"))
+    for per, field in (("day/letter", "per"), ("day", "unit")):
+        fact["per"] = per
+        response = backends._finish("a", json.dumps(raw), 1, 1, 0., "stop")
+        detail = pipeline._validate_request(first, response)
+        assert detail["error_path"] == f"facts.F1.{field}"
+        retry = pipeline.retry_request(first, response, detail)
+        instruction = retry["messages"][0]["content"]
+        assert "unit=X and per=Y" in instruction and "without per" in instruction
+        assert 'day/letter as {"unit": "day", "per": "K1"}' in instruction
+    fact.update(unit="day", per="K1")
+    fixed = pipeline._validate_request(retry, backends._finish("b", json.dumps(raw), 1, 1, 0., "stop"))
+    assert fixed["ok"] and fixed["goal"].facts[0].unit == "day/letter"
+
+
 def test_inventory_diagnostic_repeats_all_restricted_units_and_names_the_failing_one():
     problem = "Mia has 6 apples. Lee has twice as many. Kay has half as many. How many in all?"
     row = dict(problem=problem, problem_id="p", family_id="f")
