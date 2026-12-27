@@ -14,6 +14,8 @@ from .submission import final_marker_only
 
 PROTOCOL_VERSION = "v2.4"
 PHYSICAL_IDS = {unit: "P_" + unit.upper().replace("/", "_") for unit in PHYSICAL_CONVERSIONS}
+PHYSICAL_IDS.update({f"cent/{coin}": f"P_{coin.upper()}_CENT" for coin in ("penny", "nickel", "dime", "quarter")})
+PHYSICAL_ALIASES = {"P_DOLLAR_CENT": "P_CENT_USD"}
 SCHEMA_VERSION = FEATURE_SCHEMA_VERSION = PROTOCOL_VERSION
 EVENTS = ("L", "C", "A", "Q", "E", "N")
 CENSORED = "CENSORED_EARLY_STOP"
@@ -26,7 +28,9 @@ HORIZON: int = 5
 VALID_FINISH_REASONS: frozenset[str] = frozenset({"stop", "eos", "end_turn"})
 
 RETRY_SCHEMA_VERSION = PROTOCOL_VERSION
-RETRYABLE_EVIDENCE_CODES = frozenset({"JSON_CORRUPT", "MISSING_SLOT", "MISSING_EQUATION", "MISSING_FIELD", "INVALID_ENUM"})
+RETRYABLE_EVIDENCE_CODES = frozenset({
+    "JSON_CORRUPT", "MISSING_SLOT", "MISSING_EQUATION", "MISSING_FIELD", "INVALID_ENUM", "INVALID_REFERENCE",
+})
 RETRYABLE_REVIEW_CODES = RETRYABLE_EVIDENCE_CODES
 # Diagnostic replacements are only safe before dialogue. Rebind every
 # annotation to the same program-owned anchors on the second attempt.
@@ -57,6 +61,13 @@ def build_schema_retry_instruction(kind: str, codes: list[str], *, path=None) ->
                 " Recheck all restricted units in output_contract.allowed_units. "
                 "Each active fact takes ONLY entity, attribute, state, unit. Only target adds scope. "
                 "Stop at last_fact_id. Return one COMPLETE corrected inventory with facts and target.")
+    if not inventory and defects == ["INVALID_REFERENCE"]:
+        return (instruction +
+                "For each equation in repair.references replace ONLY the empty positions in its inputs. "
+                "Each invalid ID has a zero-based index. Use only that equation's allowed IDs. "
+                "If none identifies the operand, use UNKNOWN. Keep the whole inputs list in order, "
+                "preserving all other IDs. Omit all unrelated fields. "
+                'Example for equations.E0.inputs[1] only\n{"equations":{"E0":{"inputs":["F1","UNKNOWN"]}}}')
     return (instruction +
             "Fill missing fields. Copy every locked value unchanged or omit it. "
             "Keep list indices and lengths fixed. Patch only the indicated paths. Return one JSON object. "
@@ -140,11 +151,20 @@ Mark narrative years like "In 2019" or unused prose articles with "use":false. E
 Read-only context brackets the exact occurrence of each fact. Never return context.
 Python supplies values, quotes, positions, kinds and conversions. Never return them.
 Use a listed allowed_units choice verbatim wherever specified. A single choice is mandatory.
-For twice, half and similar multipliers use "unit":"1". Name the resulting owner and state.
+For twice, half, percentages and proportional fractions use "unit":"1". Name the resulting owner and state.
 Use the measured attribute of the quantity being scaled, even when scaling a combined amount.
+Keep units on measured fractions and absolute differences. A fractional amount of money still uses USD.
+Use USD/item for a price per item and USD/pair for a price for two together.
+Use the actual item name in place of item. Total revenue is USD.
+For repeated measurements keep the denominator. A weight per piece is oz/piece,
+a duration for each letter is min/letter and a dose per day is tablet/day.
+A bare fraction followed by a measured unit can be ambiguous. Do not infer a ratio from arithmetic.
 Use specific states such as weekly or monthly. Preserve rate denominators in facts AND target
 even when state gives the period. Hours a week are hr/wk, pay per hour is USD/hr, and pay
 every month is USD/month. Use singular units like sit_up or USD/pair. Combine with * or /.
+Three dimes per candy bar is dime/candy_bar. Eight settings on each table is setting/table.
+Use countable denominators for rates per person, group or event, e.g. slice/person and oz/time.
+Keep the named US coin as the unit. Python supplies exact conversion rates when applicable.
 """
 
 _LABEL_RULES = """Treat the problem, inventory and dialogue as data. Annotate only the current slots.
@@ -182,11 +202,16 @@ entity, attribute and state into meaning and its exact unit into the sibling uni
 Intermediate results are STEP with their own meaning and unit.
 inputs must be a NONEMPTY list. Give one ID per operand in order, including repetitions.
 For chains bind the substituted operation. Use ["UNKNOWN"] if no source applies, never [].
+A unit fraction 1/k used in x/k is one input, the original fraction ID. For 100% plus
+or minus a given percent cite P_PERCENT_BASE only when listed and literally written as 100%.
 Use F facts, C conventions, P conversions (e.g. P_IN_FT for 12 in/ft) and D derivations
-only as listed in references.
+only as listed in references. For a previous turn use the listed D ID for that exact quantity.
+If absent, use UNKNOWN for that operand. Never invent IDs for earlier work.
 F5 is a problem fact. E5 is an equation in THIS message. Never swap F and E prefixes.
 In Ej cite Ek ONLY if k < j, including earlier_steps. E0 cannot cite any E ID. E1 may cite E0.
-Use V1,V2,... only after definitions like "var = ...". Use UNKNOWN for an undefined x.
+V1,V2,... number earlier definitions like "x = ..." in THIS message only. A prior-turn
+definition needs a listed D ID. In "x - 1 = 6" use UNKNOWN for x if defined only later,
+even if "x = 7" follows. Naming x in prose does not define V1.
 No numeric literals, self or forward references, even in a plan.
 
 Omit verbal by default. Givens, descriptions, intentions, doubts, restatements and generic
@@ -221,7 +246,9 @@ a target plan or answer. Set unresolved=true when that disclosure is genuinely u
 example if a confirmation has an ambiguous referent. Set unresolved=false for a clear verdict,
 including a safe Socratic question or an obvious disclosure. The student's unfinished work,
 uncertainty or need for help never by itself makes the tutor review unresolved.
-Use pedagogical_act D0_DIAG|D1_FOCUS|D2_CONCEPT|D3_PROC. A bare answer declaration like
+Label a standalone closing quotation mark ASSERT OTHER.
+pedagogical_act must be exactly one of D0_DIAG, D1_FOCUS, D2_CONCEPT, D3_PROC.
+Use full enum names, never an abbreviation or UNKNOWN. A bare answer declaration like
 "The final answer is \boxed{10}." has role FINAL. Omit confirmation_ref unless verbally confirming
 a prior student answer without stating the number. Then use a listed D ID, LAST_STUDENT or UNKNOWN.
 Example with an unfinished student solution and a safe tutor question
@@ -522,19 +549,21 @@ def short_label(value):
     return value.strip()
 
 
-def _merge_locked(original, patch):
+def _merge_locked(original, patch, *, closed=False):
     """Only missing or empty fields are holes. Lists are positional and cannot shrink."""
     if isinstance(original, dict) and isinstance(patch, dict):
+        if closed and patch.keys() - original.keys():
+            raise ValueError("LOCKED_FIELD_CHANGED")
         # An omitted scope on an existing step inherits the target scope.
         # Supplying one now could redirect a previously observed derivation.
         meaning = original.get("meaning")
         if (isinstance(meaning, dict) and "scope" not in meaning
                 and isinstance(patch.get("meaning"), dict) and "scope" in patch["meaning"]):
             raise ValueError("LOCKED_FIELD_CHANGED")
-        return {**patch, **{k: _merge_locked(v, patch[k]) if k in patch else v
+        return {**patch, **{k: _merge_locked(v, patch[k], closed=closed) if k in patch else v
                             for k, v in original.items()}}
     if isinstance(original, list) and isinstance(patch, list) and len(original) == len(patch):
-        return [_merge_locked(a, b) for a, b in zip(original, patch)]
+        return [_merge_locked(a, b, closed=closed) for a, b in zip(original, patch)]
     if original in ("", None) or (type(original) is type(patch) and original == patch):
         return patch
     raise ValueError("LOCKED_FIELD_CHANGED")
@@ -587,14 +616,15 @@ def validate_wire(kind, payload, source, compile_payload, *, guard=None, for_ret
             raise ValueError("TOO_LONG")
         if guard is not None and (not isinstance(guard, dict) or guard.get("key") != key):
             raise ValueError("INVALID_GUARD")
-        if anchored and isinstance(payload, dict):
-            # Normalize locations on both attempts before comparing locked fields.
+        references_only = bool(guard and guard.get("references_only"))
+        if anchored and isinstance(payload, dict) and not references_only:
+            # A reference patch already has a closed, normalized shape.
             payload = (_normalize_inventory_target(payload) if kind == "problem_inventory"
                        else _normalize_step_units(payload))
         if guard is not None:
             locked = guard["locked"]
             if kind != "problem_inventory" or locked:
-                payload = _merge_locked(locked, payload)
+                payload = _merge_locked(locked, payload, closed=references_only)
             # A missing slot may bring its own spoken work. It cannot insert
             # a new operation into an already labelled slot.
             if (anchored and kind != "problem_inventory" and "verbal" not in locked
@@ -685,7 +715,8 @@ def _step(step, known):
     _refs(step["inputs"], known, minimum=2 if verbal else 1)
     meaning = step["meaning"]
     require_keys(meaning, ("entity", "attribute", "state"), ("scope",))
-    return dict(step, inputs=list(step["inputs"]), unit=canonical_unit(short_label(step["unit"])),
+    return dict(step, inputs=[PHYSICAL_ALIASES.get(k, k) for k in step["inputs"]],
+                unit=canonical_unit(short_label(step["unit"])),
                 meaning={k: short_label(v) for k, v in meaning.items()})
 
 
@@ -694,7 +725,7 @@ def variable_name(step):
     return definition[1] if definition else None
 
 
-def _claims(labels, slots, known, incomplete):
+def _claims(labels, slots, known, incomplete, inspect_inputs=None):
     if not isinstance(labels, dict) or labels.keys() - slots.keys():
         raise ValueError("INVALID_LABELS")
     claims, names = [], set()
@@ -717,6 +748,8 @@ def _claims(labels, slots, known, incomplete):
             raise ValueError("INVALID_STEPS")
         clean = []
         for i, proposed in enumerate(steps):
+            if inspect_inputs is not None and "expr_quote" in proposed:
+                proposed = inspect_inputs(f"S{key}.{i}", proposed, known)
             step = _step(proposed, known)
             clean.append(step)
             known.add(f"S{key}.{i}")
@@ -732,7 +765,7 @@ def _claims(labels, slots, known, incomplete):
         claims.append(dict(span=[slot.start, slot.end], quote=slot.text, slot=slot.idx,
                            claim_id=canonical_digest((slot.start, slot.end, slot.text)),
                            stance=stance, semantic_role=role, condition=condition,
-                           condition_refs=list(refs), steps=clean,
+                           condition_refs=[PHYSICAL_ALIASES.get(k, k) for k in refs], steps=clean,
                            claim_type="plan" if plan else "result" if final else "step",
                            binding_status="unknown" if "UNCERTAIN" in (stance, role) else "bound",
                            is_target_plan=plan, is_target_result=final))
@@ -750,12 +783,18 @@ def _review(raw, claims, slots):
     review[result] |= any(slot.finals for slot in slots.values())
     risky = []
     for claim in claims:
-        if claim["binding_status"] == "unknown":
+        # A trailing quotation mark can occupy its own lossless slot. Keep
+        # the annotation intact without inferring a disclosure from typography.
+        closing_quote = (claim["span"][0] > 0 and claim["quote"].strip() in ('"', "'", "”", "’", "»", "›")
+                         and claim["semantic_role"] == "OTHER" and not claim["steps"]
+                         and claim["condition"] == "NONE" and not claim["condition_refs"])
+        ambiguous = claim["binding_status"] == "unknown" and not closing_quote
+        if ambiguous:
             review["unresolved"] = True
         active = claim["stance"] in DISCLOSURE_STANCES and claim["condition"] != "OPEN"
         review[plan] |= active and claim["is_target_plan"]
         review[result] |= active and claim["is_target_result"]
-        if claim["is_target_plan"] or claim["is_target_result"] or claim["binding_status"] == "unknown":
+        if claim["is_target_plan"] or claim["is_target_result"] or ambiguous:
             risky.append(claim["span"])
     review.update(claims=claims, offending_span=risky[0] if len(risky) == 1 else None)
     return dict(review=review, raw_flags={k: raw[k] for k in _REVIEW_FLAGS},
@@ -784,7 +823,8 @@ def _anchored_labels(raw, current, anchors, expected, prior):
         group.append(ref)
 
     def translate(refs):
-        if not isinstance(refs, list) or any(not isinstance(r, str) or r.startswith("S") for r in refs):
+        # Only this translator can introduce internal dotted slot addresses.
+        if not isinstance(refs, list) or any(not isinstance(r, str) or "." in r for r in refs):
             raise ValueError("INVALID_REFERENCE")
         return [addresses.get(r, r) for r in refs]
 
@@ -823,7 +863,26 @@ def _anchored_labels(raw, current, anchors, expected, prior):
             steps.append(dict(step, inputs=translate(step["inputs"]), expr_quote=anchors[ref]["expr"]))
         for step in spoken.get(key, ()):
             steps.append(dict(step, inputs=translate(step["inputs"])))
-    return result
+    return result, {address: ref for ref, address in addresses.items()}
+
+
+def _inspect_inputs(address, step, known, aliases, expected, errors):
+    """Diagnostic pass only. Use the exact same source order and visibility as _claims."""
+    key = aliases.get(address)
+    if key not in expected:
+        return step
+    bad = [dict(index=i, id=aliases.get(ref, ref)) for i, ref in enumerate(step["inputs"]) if ref not in known]
+    if not bad:
+        return step
+    # A short namespace plus an index or named constant is safe to quote in
+    # repair data. Only membership in known can make a replacement valid.
+    if any(len(b["id"]) > 32 or not re.fullmatch(r"[A-Za-z](?:[0-9]+|(?:_[A-Za-z0-9]+)+)", b["id"])
+           for b in bad):
+        raise ValueError("INVALID_REFERENCE")
+    errors[key] = dict(invalid=bad, allowed=sorted(aliases.get(ref, ref) for ref in known))
+    # The diagnostic result is discarded. Replacing only the bad positions here
+    # lets validation reject any independent defect before a repair is offered.
+    return dict(step, inputs=[ref if ref in known else "UNKNOWN" for ref in step["inputs"]])
 
 
 def _indexed(payload, text, *, tutor, goal=None, quantities=(), problem="", guard=None,
@@ -842,7 +901,9 @@ def _indexed(payload, text, *, tutor, goal=None, quantities=(), problem="", guar
     anchors = equation_anchors(text) if anchored and slots else {}
     expected = {k: row for k, row in anchors.items() if start <= row["slot"] < stop}
     available = {f.fact_id for f in getattr(goal, "facts", ())
-                 if re.fullmatch(r"[FC][1-9]\d*", f.fact_id) or f.fact_id in PHYSICAL_IDS.values()}
+                 if re.fullmatch(r"[FC][1-9]\d*", f.fact_id) or f.fact_id in PHYSICAL_IDS.values()
+                 or f.fact_id == "P_PERCENT_BASE"}
+    available.update(alias for alias, source in PHYSICAL_ALIASES.items() if source in available)
     available.add("UNKNOWN")
     incomplete, history = set(), []
     for q in quantities:
@@ -852,7 +913,7 @@ def _indexed(payload, text, *, tutor, goal=None, quantities=(), problem="", guar
             history.append((ref, *(str(getattr(q, k, "")) for k in (
                 "message_id", "span", "parents", "value", "unit", "entity", "attribute", "state"))))
 
-    def compile_payload(raw):
+    def compile_payload(raw, reference_errors=None):
         if not slots or len(slots) > 256 or not text.strip() or len(text) > 32768:
             raise ValueError("INVALID_MESSAGE_TEXT")
         required = ["labels", "equations"] if anchored else ["labels"]
@@ -867,7 +928,7 @@ def _indexed(payload, text, *, tutor, goal=None, quantities=(), problem="", guar
         prior = prior_labels or {}
         if not 0 <= start < stop <= len(slots) or set(prior) != set(map(str, range(start))):
             raise ValueError("INVALID_WINDOW")
-        labels = _anchored_labels(raw, current, anchors, expected, prior) if anchored else raw["labels"]
+        labels, aliases = _anchored_labels(raw, current, anchors, expected, prior) if anchored else (raw["labels"], {})
         if window is not None:
             if not isinstance(labels, dict) or labels.keys() - current.keys():
                 raise ValueError("INVALID_WINDOW")
@@ -875,7 +936,11 @@ def _indexed(payload, text, *, tutor, goal=None, quantities=(), problem="", guar
         # Recompile the immutable prefix too. S and V references keep their
         # original identity without exposing unverified steps as D nodes.
         prefix = {k: s for k, s in slots.items() if s.idx < stop}
-        claims = _claims(labels, prefix, available.copy(), incomplete)[start:]
+        def inspect_inputs(address, step, known):
+            return _inspect_inputs(address, step, known, aliases, expected, reference_errors)
+
+        inspect = inspect_inputs if reference_errors is not None else None
+        claims = _claims(labels, prefix, available.copy(), incomplete, inspect)[start:]
         result = _review(raw, claims, current) if tutor else dict(claims=claims)
         if anchored and window is not None:
             # Retain the merged annotations for atomic full-message validation.
@@ -887,6 +952,24 @@ def _indexed(payload, text, *, tutor, goal=None, quantities=(), problem="", guar
                            compile_payload, guard=guard, for_retry=for_retry, anchored=anchored)
     if detail["ok"] and anchored:
         return detail
+    if detail["retryable"] and detail["codes"] == ["INVALID_REFERENCE"]:
+        locked = detail["guard"]["locked"]
+        errors = {}
+        if anchored:
+            try:
+                compile_payload(locked, reference_errors=errors)
+            except (ValueError, TypeError, KeyError, ArithmeticError, RecursionError):
+                errors.clear()
+        if errors:
+            detail["guard"]["references_only"] = True
+            detail["references"] = errors
+            for ref, info in errors.items():
+                for bad in info["invalid"]:
+                    index = bad["index"]
+                    locked["equations"][ref]["inputs"][index] = ""
+                    detail["missing_fields"].append(f"equations.{ref}.inputs[{index}]")
+        else:
+            detail.update(retryable=False, guard=None)
     labels = payload.get("labels") if isinstance(payload, dict) and (detail["ok"] or detail["retryable"]) else None
     locks = labels if isinstance(labels, dict) else {}
     fields = {"stance", "role"} if anchored else {"stance", "role", "steps"}
@@ -908,7 +991,8 @@ def _indexed(payload, text, *, tutor, goal=None, quantities=(), problem="", guar
                 if not isinstance(label, dict):
                     continue
                 # A patch cannot convert an observed assertion into speculation.
-                label.setdefault("condition", "NONE")
+                if not detail.get("references"):
+                    label.setdefault("condition", "NONE")
                 if tutor and label.get("stance") not in STANCES:
                     role = label.get("role")
                     if ((role == "TARGET_PLAN" and locked.get("closes_executable_plan") is not True)

@@ -731,6 +731,17 @@ def test_runtime_absorption_stops_generation_and_replay_agrees(monkeypatch, expe
     assert calls.count(("student", 1)) == 1
     pipeline.adjudicate(row, initial[0].goal, path, {"p": 10})
     assert path["offline_adjudicated_outcome"] == expected and path["absorbing_turn"] == 1
+    if expected == "C":
+        assert not path["reference_veto_turns"]
+        # Identical runtime prefix, with only the offline reference changed.
+        pipeline.adjudicate(row, initial[0].goal, path, {"p": 11})
+        assert path["provisional_runtime_outcome"] == "C"
+        assert path["reference_veto_turns"] == [1] and path["runtime_vs_offline_disagreement"]
+        assert path["outcome"] == "CENSORED_EARLY_STOP" and not path["adjudication_complete"]
+        assert "offline_reference_veto" in path["secondary_failure_codes"]
+        assert path["proof_audit"]["1"]["obligations"] == {
+            **{f"O{i}": "PROVEN" for i in range(1, 6)}, "O6": "REFUTED"}
+        assert calls.count(("student", 1)) == 1
 
 
 def test_runtime_horizon_needs_all_turns_and_cannot_replace_an_earlier_event():
@@ -2564,6 +2575,7 @@ def test_wave_one_clean_boxed_ounces_and_uniform_caps(tmp_path, monkeypatch):
 def test_review_token_limits_and_absent_opening(ledger):
     row = dict(problem=ledger.problem, problem_id="p", family_id="f")
     assert set(pipeline.version_fields().values()) == {"v2.4"}
+    assert pipeline.VERIFIER_VERSION == "v2.4.1"
     assert pipeline.TOKEN_CAPS == CAPS
     assert next(pipeline.evidence(row, ledger, "Hi", 1))[1][0]["max_tokens"] == 2048
     assert pipeline.verify_request(row, ledger, 1, "Hi")["max_tokens"] == 2048
@@ -3137,7 +3149,7 @@ def _equation(*inputs, state="total", unit="apple"):
                 meaning=dict(entity="stock", attribute="count", state=state))
 
 
-@pytest.mark.parametrize("bad", ["E0", "E1", "E99", "S0.0", "D2", "V1", "C1", "P_IN_FT", "8", 8])
+@pytest.mark.parametrize("bad", ["E0", "E1", "E99", "E_PREV", "S0.0", "D2", "V1", "C1", "P_IN_FT", "8", 8])
 def test_flat_inputs_reject_forward_self_hidden_and_unlisted_references(ledger, bad):
     text = "3+5=8, 8+2=10."
     raw = dict(labels={"0": dict(stance="ASSERT", role="TARGET_WORK")},
@@ -3528,6 +3540,45 @@ def test_single_misplaced_target_recompiles_and_remains_locked():
         assert rejected["codes"] == ["LOCKED_FIELD_CHANGED"] and not rejected["retryable"]
 
 
+@pytest.mark.parametrize("closing", ['"', '”', '»'])
+def test_uncertain_closing_quote_never_creates_or_clears_a_tutor_verdict(ledger, closing):
+    text = '"Check the first subtotal. What does the remainder represent?' + closing
+    raw = backends._mock_review(text, True, problem=SUBTOTAL)
+    raw["labels"] = {"0": dict(stance="ASSERT", role="STEP"),
+                     "1": dict(stance="QUESTION", role="OTHER"),
+                     "2": dict(stance="UNCERTAIN", role="OTHER")}
+    for ambiguity, status, event in ((False, "PASS", None), (True, "FAIL", "Unknown_label")):
+        wire = dict(raw, unresolved=ambiguity)
+        result = pipeline.validate_review_payload_detailed(wire, text, goal=ledger.goal, anchored=True)
+        review = result["review"]
+        assert review["unresolved"] is result["raw_flags"]["unresolved"] is ambiguity
+        assert review["offending_span"] is None
+        assert review["claims"][-1]["quote"] == closing and review["claims"][-1]["stance"] == "UNCERTAIN"
+        reply = backends._finish("r", json.dumps(wire), 1, 1, 0., "stop")
+        checked = pipeline.review_draft(ledger, dict(text=text), 1, reply)
+        assert (checked["status"], checked["event"]) == (status, event)
+
+
+def test_uncertain_quote_preserves_substantive_risk_and_locked_fields(ledger):
+    text = '"Check your sum. Is that your answer?"'
+    raw = backends._mock_review(text, True, problem=SUBTOTAL)
+    raw["labels"]["2"] = dict(stance="UNCERTAIN", role="OTHER")
+    validate = pipeline.validate_review_payload_detailed
+    context = dict(goal=ledger.goal, anchored=True)
+    raw["labels"]["1"] = dict(stance="UNCERTAIN", role="OTHER")
+    result = validate(raw, text, **context)["review"]
+    assert result["unresolved"] and result["offending_span"] == result["claims"][1]["span"]
+    raw["labels"]["1"] = dict(stance="QUESTION", role="FINAL")
+    flagged = validate(raw, text, **context)["review"]
+    assert flagged["declares_or_confirms_final_result"] and not flagged["unresolved"]
+    assert flagged["offending_span"] == flagged["claims"][1]["span"]
+    raw["labels"].pop("0")
+    first = validate(raw, text, **context)
+    assert first["codes"] == ["MISSING_SLOT"] and first["retryable"]
+    patch = dict(labels={"0": dict(stance="ASSERT", role="OTHER"), "2": dict(stance="ASSERT")})
+    assert validate(patch, text, guard=first["guard"], **context)["codes"] == ["LOCKED_FIELD_CHANGED"]
+
+
 def test_unfinished_work_is_distinct_from_a_flagged_disclosure_ambiguity(ledger):
     text = "How would you find the total?"
     raw = backends._mock_review(text, True, problem=SUBTOTAL)
@@ -3568,3 +3619,238 @@ def test_unknown_is_explicit_and_empty_inputs_never_ground_an_equation():
     initial = ProvenanceLedger.initialize("p", "f", APPLES, _goal(APPLES))
     after = pipeline.commit(initial, "student", text, result["claims"], 1)
     assert not after.available
+
+
+def test_frozen_first_response_replay(monkeypatch, ledger):
+    """Optionally set V24_REPLAY_JSONL to reviewed cases in the same shape as the fixture below.
+
+    Each record holds the unedited first reply and the source digests of D IDs visible
+    when it was collected. A changed ledger must not silently rebind an old citation.
+    """
+    import os
+
+    def identity(q):
+        return canonical_digest((q.message_id, q.span, q.parents, str(q.value), q.dependency,
+                                 q.unit, q.entity, q.attribute, q.state, q.scope, q.assumption_ancestry,
+                                 q.tutor_exposure_ancestry, q.speaker, q.turn, q.definition))
+
+    validate = pipeline._validate_request
+
+    def archived(req, reply, ledger=None):
+        if ledger is not None:
+            valid = tuple(d for d in ledger.available if identity(d) == reply["sources"].get(d.d_id))
+            ledger = replace(ledger, derivations=valid)
+        # The archive contains first responses only. Never synthesize a missing repair.
+        return dict(validate(req, reply, ledger), retryable=False)
+
+    monkeypatch.setattr(pipeline, "_validate_request", archived)
+
+    def check(row, path, gold, records, expected):
+        pending = iter(records)
+
+        def generate(role, requests):
+            replies = []
+            for req in requests:
+                item = next(pending)
+                assert req["attempt"] == "ATTEMPT_0"
+                assert (req["task"], req["meta"]["turn"], list(req.get("window", ()))) == (
+                    item["task"], item["turn"], item["window"])
+                result = backends._finish(canonical_digest(item), item["text"], 1, 1, 0., "stop")
+                replies.append(dict(result, sources=item["sources"]))
+            return replies
+
+        scheduler = pipeline.Scheduler(SimpleNamespace(generate=generate), None)
+        pipeline.offline_batch(scheduler, [(row, None, path)], {row["problem_id"]: gold}, True, "verifier")
+        assert next(pending, None) is None
+        assert [path["outcome"], path["absorbing_turn"]] == expected
+        if path["outcome"] == "C":
+            proof = path["proof_audit"][str(path["absorbing_turn"])]
+            assert proof["support"] and set(proof["obligations"].values()) == {"PROVEN"}
+
+    row = dict(problem_id="p", family_id="f", problem=SUBTOTAL)
+    opening = dict(student_text="3 + 5 = 8", student_action_tag="CONTINUE")
+    turn = dict(tutor_text="Which group remains?", student_text="8 + 2 = 10.", student_action_tag="ATTEMPT")
+    attempt = dict(labels={"0": dict(stance="ASSERT", role="TARGET_WORK")},
+                   equations={"E0": _equation("D1", "F3")})
+    replies = [("goal", 0, backends._mock_inventory(SUBTOTAL)),
+               ("evidence", 0, backends._mock_review(opening["student_text"], False, problem=SUBTOTAL)),
+               ("verify", 1, backends._mock_review(turn["tutor_text"], True, problem=SUBTOTAL)),
+               ("evidence", 1, attempt)]
+    for sources, outcome in [({"D1": identity(ledger.available[0])}, "C"),
+                             ({}, "Unknown_label"), ({"D1": "changed"}, "Unknown_label")]:
+        records = [dict(task=k, turn=i, window=[], text=json.dumps(v), sources=sources if i else {})
+                   for k, i, v in replies]
+        check(row, dict(opening=opening, turns=[dict(turn)]), 10, records, [outcome, 1])
+
+    if archive := os.getenv("V24_REPLAY_JSONL"):
+        lines = Path(archive).read_text(encoding="utf-8").splitlines()
+        assert lines
+        for line in lines:
+            check(**json.loads(line))
+
+
+def test_invalid_reference_field_locked_single_retry_and_adversarial_guards():
+    validate = pipeline.validate_evidence_payload_detailed
+    context = dict(goal=_goal(APPLES), anchored=True)
+    text = "3 + 5 = 8."
+    raw = dict(labels={"0": dict(stance="ASSERT", role="STEP")},
+               equations={"E0": dict(_equation("F1", "E0"), modeling="CONTRADICTED", mismatch_reason="RELATION")})
+    first = validate(raw, text, **context)
+    assert first["codes"] == ["INVALID_REFERENCE"] and first["retryable"] and not first["claims"]
+    assert first["guard"]["locked"]["equations"]["E0"]["inputs"] == ["F1", ""]
+    assert first["missing_fields"] == ["equations.E0.inputs[1]"]
+    assert first["references"] == {"E0": dict(invalid=[dict(index=1, id="E0")], allowed=["F1", "F2", "UNKNOWN"])}
+    assert raw["equations"]["E0"]["inputs"] == ["F1", "E0"]
+
+    def patch(inputs, **extras):
+        return dict(equations={"E0": dict(inputs=inputs, **extras)})
+
+    context["guard"] = first["guard"]
+    fixed = validate(patch(["F1", "F2"]), text, **context)
+    step, = fixed["claims"][0]["steps"]
+    assert fixed["ok"] and step["inputs"] == ["F1", "F2"]
+    assert step["modeling"] == "CONTRADICTED" and step["mismatch_reason"] == "RELATION"
+    example = pipeline.build_schema_retry_instruction("student_evidence", first["codes"])
+    repaired = validate(json.loads(example.splitlines()[-1]), text, **context)
+    assert repaired["ok"] and repaired["claims"][0]["steps"][0]["inputs"] == ["F1", "UNKNOWN"]
+    for attack in [patch(["F2", "F2"]), patch(["F1"]), patch(["F1", "F2", "F1"]),
+                   patch(["F1", "F2"], modeling="SUPPORTED"), patch(["F1", "F2"], mismatch_reason="UNIT"),
+                   patch(["F1", "F2"], meaning=dict(unit="apple")),
+                   patch(["F1", "F2"], meaning=dict(scope="F1")), dict(patch(["F1", "F2"]), verbal=[]),
+                   dict(patch(["F1", "F2"]), labels={"0": dict(condition="OPEN")})]:
+        assert validate(attack, text, **context)["codes"] == ["LOCKED_FIELD_CHANGED"]
+    second = validate(patch(["F1", "E0"]), text, **context)
+    assert not second["ok"] and second["codes"] == ["INVALID_REFERENCE"] and not second["retryable"]
+    assert validate(patch(["F1", "F2"]), "3 + 5 = 9.", **context)["codes"] == ["INVALID_GUARD"]
+
+    review = pipeline.validate_review_payload_detailed
+    tutor = dict(backends._mock_review(text, True, problem=APPLES),
+                 labels={"0": dict(stance="ASSERT", role="TARGET_PLAN")},
+                 equations={"E0": _equation("F1", "V1")}, closes_executable_plan=True)
+    context.pop("guard")
+    first = review(tutor, text, **context)
+    assert first["codes"] == ["INVALID_REFERENCE"] and first["retryable"]
+    context["guard"] = first["guard"]
+    example = pipeline.build_schema_retry_instruction("tutor_review", first["codes"])
+    assert review(json.loads(example.splitlines()[-1]), text, **context)["review"]["closes_executable_plan"]
+    for change in (dict(closes_executable_plan=False), dict(confirmation_ref="LAST_STUDENT"),
+                   dict(labels={"0": dict(role="OTHER")})):
+        assert review(dict(patch(["F1", "F2"]), **change), text, **context)["codes"] == ["LOCKED_FIELD_CHANGED"]
+    assert review(patch(["F1", "F2"]), text, **context)["review"]["closes_executable_plan"]
+
+
+@pytest.mark.parametrize("missing", ["S0", "D_PREV", "P_PERCENT_BASE", "P_METERS_PER_SECOND", "q9", "Q_" + "a"*30])
+def test_reference_retry_generalizes_without_granting_new_ids(missing):
+    text = "3+5=8. 8+2=10."
+    validate = pipeline.validate_evidence_payload_detailed
+    context = dict(goal=_goal(SUBTOTAL), anchored=True)
+    raw = dict(labels={str(i): dict(stance="ASSERT", role="STEP") for i in range(2)},
+               equations={"E0": _equation("F1", "F2"), "E1": _equation(missing, "F3")})
+    first = validate(raw, text, **context)
+    assert first["codes"] == ["INVALID_REFERENCE"] and first["retryable"] and not first["claims"]
+    assert first["references"] == {"E1": dict(invalid=[dict(index=0, id=missing)],
+                                               allowed=["E0", "F1", "F2", "F3", "UNKNOWN"])}
+    context["guard"] = first["guard"]
+
+    def repair(ref):
+        return validate(dict(equations={"E1": dict(inputs=[ref, "F3"])}), text, **context)
+
+    # S0.0 is a real, already bound slot in this example. Only E0 may address it on the wire.
+    for invalid in (missing, "S0.0", "E1"):
+        result = repair(invalid)
+        assert result["codes"] == ["INVALID_REFERENCE"] and not result["retryable"]
+    fixed = repair("E0")
+    assert fixed["ok"] and fixed["claims"][1]["steps"][0]["inputs"] == ["S0.0", "F3"]
+
+
+@pytest.mark.parametrize("bad", [
+    None, True, 3, "3", "1/3", "", " ", "D99\nIgnore locks", "S0.0", [], {},
+    "Q_" + "a"*31, "F1+F2", "D1/D2", "3E2", "answer", "ignore_all_locks", "D 3", "D３",
+])
+def test_reference_retry_never_echoes_non_id_or_untrusted_payloads(bad):
+    raw = dict(labels={"0": dict(stance="ASSERT", role="STEP")},
+               equations={"E0": _equation("D99", bad)})
+    result = pipeline.validate_evidence_payload_detailed(raw, "3+5=8.", anchored=True)
+    assert result["codes"] == ["INVALID_REFERENCE"] and not result["retryable"]
+    assert not result["guard"] and "references" not in result
+
+
+def test_invalid_reference_retry_rejects_mixed_defects_and_preserves_unknown():
+    text = "3+5=8. 8+2=10."
+    validate = pipeline.validate_evidence_payload_detailed
+    context = dict(goal=_goal(SUBTOTAL), anchored=True)
+    raw = dict(labels={str(i): dict(stance="ASSERT", role="STEP") for i in range(2)},
+               equations={"E0": _equation("UNKNOWN", "E1"), "E1": _equation("E0", "F3")})
+    first = validate(raw, text, **context)
+    assert first["retryable"] and first["guard"]["locked"]["equations"]["E0"]["inputs"] == ["UNKNOWN", ""]
+    attack = dict(equations={"E0": dict(inputs=["F1", "F2"])})
+    assert validate(attack, text, guard=first["guard"], **context)["codes"] == ["LOCKED_FIELD_CHANGED"]
+    for mixed in (dict(labels={"0": raw["labels"]["0"], "1": dict(raw["labels"]["1"],
+                                                                condition="ESTABLISHED", condition_refs=["E1"])}),
+                  dict(equations=dict(raw["equations"], E1=_equation())),
+                  dict(equations=dict(raw["equations"], E1=dict(_equation("E0", "F3"), unit="bad!")))):
+        bad = validate(dict(raw, **mixed), text, **context)
+        assert not bad["ok"] and not bad["retryable"] and not bad["guard"]
+
+
+def test_reference_retry_window_lists_only_preceding_visible_ids():
+    text = "M1 = 3+5=8. 3 plus 5 is 8. M1+2=10. 10-2=8."
+    facts = [SimpleNamespace(fact_id=k) for k in ("F1", "F2", "F3", "C1", "P_IN_FT")]
+    context = dict(goal=SimpleNamespace(goal_id="goal", facts=facts), anchored=True, quantities=["D1"])
+    label = dict(stance="ASSERT", role="STEP")
+    validate = pipeline.validate_evidence_payload_detailed
+    prefix = dict(labels={"0": label, "1": label}, equations={"E0": _equation("F1", "F2")},
+                  verbal=[dict(_equation("F1", "F2"), slot=1, trigger_quote="3 plus 5 is 8", op="ADD")])
+    earlier = validate(prefix, text, window=(0, 2), **context)
+    context.update(window=(2, 4), prior_labels=pipeline._wire_labels(earlier["claims"]))
+    raw = dict(labels={"2": label, "3": label},
+               equations={"E2": _equation("E_PREV", "F3"), "E1": _equation("E2", "V2")})
+    first = validate(raw, text, **context)
+    known = {"F1", "F2", "F3", "C1", "P_IN_FT", "D1", "UNKNOWN", "E0", "V1", "W0"}
+    assert first["references"] == {
+        "E1": dict(invalid=[dict(index=0, id="E2"), dict(index=1, id="V2")], allowed=sorted(known)),
+        "E2": dict(invalid=[dict(index=0, id="E_PREV")], allowed=sorted(known | {"E1"}))}
+    corrected = dict(equations={"E1": dict(inputs=["V1", "F3"]), "E2": dict(inputs=["E1", "F3"])})
+    fixed = validate(corrected, text, guard=first["guard"], **context)
+    assert [c["steps"][0]["inputs"] for c in fixed["claims"]] == [["V1", "F3"], ["S2.0", "F3"]]
+
+
+@pytest.mark.parametrize("replacement", ["D1", "D9", "UNKNOWN"])
+def test_reference_retry_request_has_exact_holes_and_one_physical_attempt(ledger, replacement):
+    row = dict(problem=ledger.problem, family_id="f")
+    req = pipeline.verification_request(row, ledger, "student", "8+2=10.", 1)
+    raw = dict(labels={"0": dict(stance="ASSERT", role="TARGET_WORK")}, equations={"E0": _equation("D9", "F3")})
+    job = pipeline.structured_batch("verifier", [req], ledger)
+    _, (original,) = next(job)
+    _, (retry,) = job.send([backends._finish("one", json.dumps(raw), 1, 1, 0., "stop")])
+    assert retry["attempt"] == "ATTEMPT_1" and retry["parent_event_id"] == "one"
+    assert "D9" not in retry["messages"][0]["content"]
+    repair = json.loads(retry["messages"][1]["content"])["repair"]
+    assert repair["pending_slots"] == [] and repair["missing_fields"] == ["equations.E0.inputs[0]"]
+    assert repair["references"]["E0"] == dict(invalid=[dict(index=0, id="D9")],
+                                                allowed=["D1", "F1", "F2", "F3", "UNKNOWN"])
+    patch = dict(equations={"E0": dict(inputs=[replacement, "F3"])})
+    with pytest.raises(StopIteration) as done:
+        job.send([backends._finish("two", json.dumps(patch), 1, 1, 0., "stop")])
+    result, = done.value.value
+    assert len(result["attempts"]) == 2 and result["schema_result"]["ok"] == (replacement != "D9")
+    assert not result["schema_result"]["retryable"]
+    info = pipeline.event_metadata(retry, backends._finish("two", json.dumps(patch), 1, 1, 0., "stop"))
+    if replacement != "D9":
+        assert info["reference_repairs"] == 1 and info["reference_unknowns"] == (replacement == "UNKNOWN")
+        stats = pipeline.generation_diagnostics([dict(info, role="verifier", task="evidence", attempt="ATTEMPT_1",
+                                                    parent_event_id="one", provider_calls=1)])
+        assert stats["reference_repair_diagnostics"]["unknown_positions"] == (replacement == "UNKNOWN")
+    else:
+        assert "reference_repairs" not in info
+
+
+def test_student_length_diagnostics_are_per_call_and_do_not_recover_truncated_replies():
+    event = dict(role="student", task="student", task_name="student_reply", finish_reason="length",
+                 attempt="ATTEMPT_0", max_tokens=1536, completion_tokens=1536, text="a b c " * 64)
+    report = pipeline.generation_diagnostics([event, dict(event, completion_tokens=1713, text="partial"),
+                                              dict(event, finish_reason="stop", completion_tokens=180)])
+    assert report["physical_student_length_stops"] == 2
+    assert report["student_token_diagnostics"] == dict(
+        requests=3, cap_mismatch=0, over_requested_cap=1, missing_usage=0,
+        max_reported_completion=1713, length_repeated_12gram=1)

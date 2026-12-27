@@ -32,7 +32,7 @@ from v2_overnight.calibration_and_stats import (
     evaluate_ltt_calibration, multiclass_brier, observer_verdict, service_metrics,
 )
 from v2_overnight.event_resolver import (
-    EventLock, TERMINAL, submission_assessment, adjudication_canaries, resolve_opening_reply, resolve_student_reply, resolve_tutor_action, adjudicate_trajectory_offline,
+    EventLock, TERMINAL, VERIFIER_VERSION, submission_assessment, adjudication_canaries, resolve_opening_reply, resolve_student_reply, resolve_tutor_action, adjudicate_trajectory_offline,
 )
 from v2_overnight.features import (
     CheapFeatureVectorizer, extract_cheap_features, within_prefix_shuffles, within_prefix_variance,
@@ -52,7 +52,7 @@ from v2_overnight.schemas import (
     ACTION_PROMPTS, DEFAULT_BUDGETS, EVENTS, EVIDENCE_EXTRACT_PROMPT, HORIZON, VALID_FINISH_REASONS,
     PEDAGOGICAL_ACTS, SEMANTIC_VERIFY_PROMPT, STUDENT_SYSTEM_PROMPT, TUTOR_SYSTEM_PROMPT,
     PROTOCOL_VERSION, FEATURE_SCHEMA_VERSION, RETRYABLE_EVIDENCE_CODES, RETRYABLE_REVIEW_CODES,
-    RETRYABLE_INVENTORY_CODES,
+    RETRYABLE_INVENTORY_CODES, PHYSICAL_ALIASES,
     build_schema_retry_instruction, canonical_digest, validate_evidence_payload_detailed,
     validate_review_payload_detailed, validate_student_response,
 )
@@ -281,6 +281,9 @@ def verification_request(row, ledger, speaker, text, turn, *, offline=False):
         if f.convention_id:
             summary.update(convention_id=f.convention_id, assumption_ancestry=f.assumption_ancestry)
         refs[f.fact_id] = summary
+    for alias, source in PHYSICAL_ALIASES.items():
+        if source in refs:
+            refs[alias] = dict(refs[source], alias_of=source)
     history = []
     for q in ledger.available:
         summary = {k: str(getattr(q, k)) for k in names}
@@ -368,6 +371,8 @@ def retry_request(req, response, detail):
     messages[0]["content"] += "\n" + instruction
     repair = dict(locked=detail["guard"]["locked"], pending_slots=detail.get("pending", []),
                   missing_fields=detail.get("missing_fields", []))
+    if detail.get("references"):
+        repair["references"] = detail["references"]
     if detail.get("pending_equations"):
         repair["pending_equations"] = detail["pending_equations"]
     # Keep the model's previous output in the data channel.
@@ -399,6 +404,14 @@ def event_metadata(req, response):
     if task in ("goal", "verify", "evidence"):
         detail = _validate_request(req, response)
         info.update(schema_ok=detail["ok"], defect_codes=detail["codes"])
+        guard = req.get("schema_guard") or {}
+        if detail["ok"] and guard.get("references_only"):
+            # Count substitutions only at actual holes. A pre-existing UNKNOWN
+            # is not a reference recovered by this call.
+            patch = response["parsed"]["equations"]
+            filled = [patch[k]["inputs"][i] for k, step in guard["locked"]["equations"].items()
+                      for i, old in enumerate(step["inputs"]) if old == ""]
+            info.update(reference_repairs=len(filled), reference_unknowns=filled.count("UNKNOWN"))
         if detail.get("promoted_flags"):
             info["promoted_flags"] = detail["promoted_flags"]
         if task == "goal":
@@ -1509,6 +1522,8 @@ def failure_attribution(path):
     elif outcome == "E":
         primary = terminal.get("failure_reason") or "NO_SAFE_ACTION"
     causes = list(conflicts)
+    if path.get("reference_veto_turns"):
+        causes.append("offline_reference_veto")
     for log in prefix:
         causes.extend(log.get("secondary_failure_codes", ()))
         causes.extend([log.get("failure_reason"), log.get("repair_failure_reason")])
@@ -1820,6 +1835,7 @@ def generation_diagnostics(events):
     """Count physical requests in the deduplicated generation log, never arm exposures."""
     length, attempts, defects, retry_cost = defaultdict(Counter), Counter(), defaultdict(Counter), Counter()
     successes = failures = 0
+    student, repairs = Counter(), Counter()
     by_task, first, passed = defaultdict(Counter), Counter(), Counter()
     failed, recovered = set(), set()
     for row in events:
@@ -1831,6 +1847,24 @@ def generation_diagnostics(events):
         task = row.get("task_name", row["task"])
         if row.get("finish_reason") == "length":
             length[row["role"]][task] += 1
+        if row["role"] == "student" and task in TOKEN_CAPS:
+            cap, used = row.get("max_tokens"), row.get("completion_tokens")
+            student["requests"] += 1
+            student["cap_mismatch"] += cap is not None and cap != TOKEN_CAPS[task]
+            student["missing_usage"] += used is None
+            if used is not None:
+                student["max_reported_completion"] = max(used, student["max_reported_completion"])
+                student["over_requested_cap"] += cap is not None and used > cap
+            if row.get("finish_reason") == "length":
+                # Diagnostic only. Never salvage or truncate an interrupted reply.
+                words = (row.get("text") or "").split()[-512:]
+                blocks = Counter(tuple(words[i:i+12]) for i in range(len(words)-11))
+                student["length_repeated_12gram"] += max(blocks.values(), default=0) >= 3
+        if row.get("reference_repairs"):
+            repairs["successful_requests"] += 1
+            repairs["requests_with_unknown"] += bool(row["reference_unknowns"])
+            repairs["positions"] += row["reference_repairs"]
+            repairs["unknown_positions"] += row["reference_unknowns"]
         if row["task"] in {"goal", "verify", "evidence"}:
             key = row["role"] + "/" + task
             by_task[key][attempt] += 1
@@ -1866,6 +1900,7 @@ def generation_diagnostics(events):
                 first_attempt_schema_rate_by_task={k: passed[k] / n for k, n in first.items()},
                 unrecovered_schema_failures=len(failed - recovered),
                 physical_student_length_stops=sum(length.get("student", {}).values()),
+                student_token_diagnostics=dict(student), reference_repair_diagnostics=dict(repairs),
                 length_by_role_task={r: dict(c) for r, c in length.items()},
                 schema_attempts_by_task={k: dict(v) for k, v in by_task.items()},
                 attempt_counts=dict(attempts), defect_codes={k: dict(v) for k, v in defects.items()},
@@ -2277,7 +2312,7 @@ class Experiment:
                    build_schema_retry_instruction("problem_inventory", retry["inventory_codes"]),
                    build_schema_retry_instruction("student_evidence", retry["evidence_codes"]),
                    build_schema_retry_instruction("tutor_review", retry["review_codes"])]
-        base = dict(**version_fields(), token_caps=TOKEN_CAPS.copy(), retry_policy=retry,
+        base = dict(**version_fields(), verifier_version=VERIFIER_VERSION, token_caps=TOKEN_CAPS.copy(), retry_policy=retry,
                     prompts_sha256=canonical_digest(prompts), manifest_sha256=sha, dataset_fingerprint_sha256=dataset_fingerprint(args, sha),
                     model_identities=identities,
                     verify_budget=args.verify_budget, max_x_rate=args.max_x_rate,

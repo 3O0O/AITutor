@@ -10,6 +10,7 @@ _MODULES = (
 )
 _EXPORTS = {
     "PROTOCOL_VERSION": "schemas",
+    "VERIFIER_VERSION": "event_resolver",
     "SCHEMA_VERSION": "schemas",
     "RETRY_SCHEMA_VERSION": "schemas",
     "validate_problem_inventory": "schemas",

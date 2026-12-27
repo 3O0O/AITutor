@@ -854,7 +854,10 @@ def _anchored_attempt(problem, facts, target, work, answer, *, scope="all", boxe
         independent_student_claims={1: dict(labels=labels, equations=equations)})
     proof = result["proof_audit"].get("1", {})
     assert result["outcome"] == expected, (proof.get("binding_failures"), result["conflict_reasons"])
-    assert result["judge_mode"] == "independent" and result["adjudication_complete"]
+    if expected == "CENSORED_EARLY_STOP":
+        assert not result["adjudication_complete"] and result["per_turn_events"][-1]["event"] == "N"
+    else:
+        assert result["judge_mode"] == "independent" and result["adjudication_complete"]
     assert proof["submission_valid"]
     if expected == "C":
         assert set(proof["obligations"].values()) == {"PROVEN"} and not proof["binding_failures"]
@@ -1011,3 +1014,284 @@ def test_r4_anchored_5224_correct_answer_requires_the_subtotal(subtotal):
     ], 15, scope="F2,F3,F4,F5,F6", expected="C" if subtotal else "Unknown_label")
     if not subtotal:
         assert any(reason == "UNRESOLVED_INPUT" for _, reason in proof["binding_failures"])
+
+
+def _price_inventory():
+    return dict(facts=dict(
+        F1=_tag("bracelet", "single", "USD", "price"), F2=_tag("bracelet", "bundle", "bracelet"),
+        F3=_tag("bracelet", "bundle", "USD", "price"), F4=_tag("Zayne", "initial", "bracelet"),
+        F5=_tag("Zayne", "single_price_sales", "USD", "revenue"), F6=_tag("bracelet", "single", "USD", "price"),
+    ), target=dict(_tag("Zayne", "total", "USD", "revenue"), scope="all"))
+
+
+def test_explicit_price_bases_preserve_repeated_anchors_and_bundle_provenance():
+    problem, wire = _bracelets().problem, _price_inventory()
+    goal = parse_and_validate_goal(wire, "p", "f", problem)
+    assert wire == _price_inventory()
+    assert [q.unit for q in goal.facts] == [
+        "USD/bracelet", "bracelet", "USD/pair", "bracelet", "USD", "USD/bracelet", "bracelet/pair"]
+    first, second = goal.facts[0], goal.facts[5]
+    assert first.span != second.span and first.quote == second.quote == "5"
+    assert all(problem[slice(*q.span)] == q.quote for q in goal.facts)
+    assert goal.facts[-1].assumption_ancestry == ("bracelet/pair",)
+    assert not any(q.assumption_ancestry for q in goal.facts[:-1])
+
+
+@pytest.mark.parametrize("key,unit", [("F1", "USD/pair"), ("F3", "USD/bracelet"), ("F6", "USD/bottle")])
+def test_explicit_price_basis_cannot_be_overridden(key, unit):
+    from v2_overnight.schemas import validate_problem_inventory_detailed
+
+    wire = _price_inventory()
+    wire["facts"][key]["unit"] = unit
+    error = validate_problem_inventory_detailed(wire, _bracelets().problem)
+    assert error["codes"] == ["INVALID_UNIT"] and error["error_path"] == f"facts.{key}.unit"
+
+
+@pytest.mark.parametrize("old,new,key", [
+    ("$5 each and", "$5 each month and", "F1"), ("$8.", "$8 each.", "F3"),
+    ("two for", "two sold for", "F3"), ("selling bracelets", "selling bottles", "F6"),
+])
+def test_price_shorthand_abstains_on_ambiguous_or_unrelated_units(old, new, key):
+    problem = _bracelets().problem.replace(old, new)
+    goal = parse_and_validate_goal(_price_inventory(), "p", "f", problem)
+    assert next(q for q in goal.facts if q.fact_id == key).unit == "USD"
+
+
+def test_explicit_proportions_are_dimensionless_and_diagnose_wrong_units():
+    from v2_overnight.goal_spec import problem_anchors
+    from v2_overnight.schemas import validate_problem_inventory_detailed
+
+    problem = "Lee counts 30 crows and 60% more hawks than crows. How many birds?"
+    raw = dict(facts=dict(F1=_tag("Lee", "crows", "bird"), F2=_tag("Lee", "more", "bird")),
+               target=dict(_tag("Lee", "total", "bird"), scope="all"))
+    anchors = problem_anchors(problem)
+    assert anchors["facts"]["F2"]["allowed_units"] == ["1"]
+    assert anchors["facts"]["F2"]["value"] == "3/5"
+    rejected = validate_problem_inventory_detailed(raw, problem, anchored=True)
+    assert rejected["retryable"] and rejected["codes"] == ["INVALID_UNIT"]
+    assert rejected["error_path"] == "facts.F2.unit"
+    raw["facts"]["F2"]["unit"] = "1"
+    assert validate_problem_inventory_detailed(raw, problem, anchored=True)["ok"]
+    text = "Lee paid 3/5 as much for food, 2/5 of savings for rent and 1/4 less for books."
+    assert all(f["allowed_units"] == ["1"] for f in problem_anchors(text)["facts"].values())
+
+
+@pytest.mark.parametrize("phrase", [
+    "1/2 cup", "3/4 mile", "3/4 of a gallon", "1/3 marks less", "$1/2 more", "$0.50 each", "0.2 more",
+])
+def test_measured_fractions_and_decimals_do_not_gain_free_scalar_units(phrase):
+    from v2_overnight.goal_spec import problem_anchors
+
+    assert "allowed_units" not in problem_anchors(f"Lee used {phrase}.")["facts"]["F1"]
+
+
+def test_compound_cardinals_are_single_anchors_and_no_partial_multiplier_is_licensed():
+    from v2_overnight.goal_spec import problem_anchors, word_number_spans
+
+    text = "Thirteen, nineteen, twenty, thirty-one, FORTY two, fifty-three times, ninety-nine."
+    readings = [(text[a:b], value) for a, b, value in word_number_spans(text)]
+    assert readings == [("Thirteen", "13"), ("nineteen", "19"), ("twenty", "20"),
+                        ("thirty-one", "31"), ("FORTY two", "42"), ("fifty-three", "53"),
+                        ("ninety-nine", "99")]
+    anchors = problem_anchors(text)["facts"].values()
+    assert [(f["quote"], f["value"]) for f in anchors if f["kind"] == "EXPLICIT"] == readings
+    assert not any(f["kind"] == "LINGUISTIC" for f in anchors)
+    assert not list(word_number_spans("minus twenty-one, three hundred and forty-two, one-third."))
+
+
+@pytest.mark.parametrize("coin,plural,amount", [
+    ("penny", "pennies", 1), ("nickel", "nickels", 5), ("dime", "dimes", 10), ("quarter", "quarters", 25),
+])
+def test_coin_counts_are_not_cash_until_converted(coin, plural, amount):
+    from v2_overnight.math_core import convert
+
+    fact, target = _tag("Lee", "initial", coin), _tag("Lee", "total", "cent")
+    conversion = f"P_{coin.upper()}_CENT"
+    answer = 20 * amount
+    proof = _anchored_attempt(f"Lee has twenty {plural}. How many cents?", [fact], target,
+                              [(f"20*{amount}={answer}", f"F1 {conversion}", target)], answer)
+    assert convert(20, plural, "cent") == answer
+    assert proof["support"]["parents"] == ["F1", conversion]
+    assert not proof["support"]["assumption_ancestry"]
+
+
+def test_coin_to_dollar_bridge_alias_uses_a_single_conversion_source():
+    from v2_overnight.goal_spec import problem_anchors
+
+    problem = "Lee has twenty dimes. How many dollars?"
+    assert set(problem_anchors(problem)["physical"]) == {"P_DIME_CENT", "P_CENT_USD"}
+    target = _tag("Lee", "total", "USD")
+    proof = _anchored_attempt(problem, [_tag("Lee", "initial", "dime")], target, [
+        ("20*10=200", "F1 P_DIME_CENT", _tag("Lee", "converted", "cent")),
+        ("200/100=2", "E0 P_DOLLAR_CENT", target),
+    ], 2)
+    assert proof["support"]["contributions"] == {"F1": 1, "P_DIME_CENT": 1, "P_CENT_USD": 1}
+    for text in ("One-quarter of $60.", "A quarter of the money.", "A quarter hour costs $10."):
+        assert "P_QUARTER_CENT" not in problem_anchors(text)["physical"]
+
+
+@pytest.mark.parametrize("word,n,k", [("half", 20, 2), ("one-third", 12, 3), ("1/3", 12, 3)])
+def test_unit_fraction_is_a_scoped_reciprocal_not_an_addend(word, n, k):
+    target = _tag("Lee", "share", "egg")
+    proof = _anchored_attempt(f"Lee takes {word} of {n} eggs. How many does Lee take?",
+                              [_tag("Lee", "ratio", "1"), _tag("Lee", "stock", "egg")], target,
+                              [(f"{n} / {k} = {n//k}", "F2 F1", target)], n//k)
+    assert proof["support"]["operation"] == "*" and proof["support"]["parents"] == ["F2", "F1"]
+
+
+def test_percentage_baseline_requires_literal_whole_and_percentage():
+    target = _tag("Lee", "raised", "USD", "price")
+    rate = _tag("Lee", "new_factor", "1", "price")
+    proof = _anchored_attempt("Lee increases $20 by 15%. What is the new price?",
+                              [_tag("Lee", "base", "USD", "price"), _tag("Lee", "raise", "1", "price")],
+                              target, [("100% + 15% = 115%", "P_PERCENT_BASE F2", rate),
+                                       ("20 * 115% = 23", "F1 E0", target)], 23)
+    assert proof["support"]["contributions"] == {"F1": 1, "F2": 1, "P_PERCENT_BASE": 1}
+
+
+@pytest.mark.parametrize("expr", ["1 + 15% = 115%", "100% + 0.15 = 115%", "100% * 15% = 15%"])
+def test_percent_whole_is_not_a_free_one(expr):
+    target = _tag("Lee", "total", "1")
+    inventory = dict(facts={"F1": _tag("Lee", "factor", "1")}, target=dict(target, scope="all"))
+    text = "Lee gets 15% more. What percentage?"
+    goal = parse_and_validate_goal(inventory, "p", "f", text)
+    ledger = ProvenanceLedger.initialize("p", "f", text, goal)
+    child, _ = ledger.commit_message("student", expr, dict(
+        labels={"0": dict(stance="ASSERT", role="STEP")},
+        equations={"E0": dict(inputs=["P_PERCENT_BASE", "F1"], modeling="SUPPORTED", unit="1",
+                              meaning=dict(entity="Lee", attribute="count", state="total"))}))
+    assert child.binding_failures == ((0, "UNSCOPED_CONSTANT"),) and not child.available
+
+
+@pytest.mark.parametrize("problem,left,right,result,expr,answer", [
+    ("Lee uses 5 packs at $2 each. How much?", "pack", "USD/pack", "USD",
+     "5 packs * $2 each = 5 * 2 = $10", 10),
+    ("Lee takes 3 tablets per day, 5 days per week. How many per week?", "tablet/day", "day/wk", "tablet/wk",
+     "3 * 5 = 15", 15),
+    ("Lee uses 5 oz per minute for 120 minutes. How many ounces?", "oz/min", "min", "oz",
+     "5 oz/min * 120 min = 600", 600),
+    ("Lee uses 4 pieces per setting. Each piece weighs 3 ounces. How many ounces per setting?",
+     "piece/setting", "oz", "oz/setting", "4 * 3 = 12", 12),
+    ("Lee uses 4 pieces per setting at 3 ounces per piece. How many ounces per setting?",
+     "piece/setting", "oz", "oz/setting", "4 * 3 = 12", 12),
+    ("Lee earns forty cents for each label and sells 3 labels. How many cents?",
+     "cent/label", "label", "cent", "40 * 3 = 120", 120),
+])
+def test_complete_typed_rate_products(problem, left, right, result, expr, answer):
+    target = _tag("Lee", "total", result)
+    _anchored_attempt(problem, [_tag("Lee", "first", left), _tag("Lee", "second", right)],
+                      target, [(expr, "F1 F2", target)], answer)
+
+
+def test_missing_denominator_cannot_be_inferred_from_the_desired_result():
+    facts = {"F1": _tag("Lee", "first", "piece/setting"), "F2": _tag("Lee", "second", "oz")}
+    raw = dict(facts=facts, target=dict(_tag("Lee", "total", "oz/setting"), scope="all"))
+    for sentence in ("The packet weighs 3 ounces.", "Each tray weighs 3 ounces."):
+        goal = parse_and_validate_goal(raw, "p", "f", f"Lee uses 4 pieces per setting. {sentence} How heavy?")
+        assert goal.facts[1].unit == "oz"
+
+
+def test_count_basis_requires_an_actual_partition_and_equal_shares():
+    facts = [_tag("blocks", "total", "block"), _tag("stone", "initial", "lb", "weight"),
+             _tag("block_1", "final", "lb", "weight"), _tag("remaining_blocks", "total", "block")]
+    target = _tag("remaining_block", "final", "lb", "weight")
+    for count, relation, ok in [(3, "same weight", True), (4, "same weight", False),
+                                (3, "different weights", False), (3, "same color", False)]:
+        problem = (f"A set of {count} blocks weighs 12 pounds. The first weighs 4 pounds. "
+                   f"The remaining 2 blocks have the {relation}. How much does each weigh?")
+        work = [("12 - 4 = 8", "F2 F3", _tag("remaining_blocks", "total", "lb", "weight")),
+                ("8 / 2 = 4", "E0 F4", target)]
+        proof = _anchored_attempt(problem, facts, target, work, 4, expected="C" if ok else "CENSORED_EARLY_STOP")
+        if ok:
+            assert proof["support"]["basis_links"] == [["F1", "F4"]]
+        else:
+            assert "UNIT" in dict(proof["binding_failures"]).values()
+
+
+@pytest.mark.parametrize("measurement,cue,licensed", [
+    ("writing the letters", "Each regular letter takes 20 minutes", True),
+    ("writing all the letters", "Each regular letter takes 20 minutes", False),
+    ("writing the letters", "Each regular letter takes 10 minutes", False),
+    ("writing the letters", "Each regular postcard takes 20 minutes", False),
+    ("writing the letters", "Since each regular letter takes 20 minutes", True),
+    ("writing the letters", "Because each regular letter takes 20min", True),
+    ("writing the letters", "Given that each regular letter takes 20 minutes", True),
+    ("writing the letters", "Not each regular letter takes 20 minutes", False),
+    ("writing the letters", "If each regular letter takes 20 minutes", False),
+    ("writing the letters", "Since each long letter takes 20 minutes", False),
+    ("writing the letters", "Since each regular letter takes 20 hours", False),
+    ("writing the letters", "Since each regular letter takes 10 minutes", False),
+    ("writing all the letters", "Since each regular letter takes 20 minutes", False),
+])
+def test_one_period_and_per_item_shorthand_needs_matching_source_and_statement(measurement, cue, licensed):
+    _recurring_letters(measurement, cue, "regular_letters", "pages_per_regular_letter", licensed)
+
+
+@pytest.mark.parametrize("duration_state,step_state,licensed", [
+    ("regular letter", "pages per regular letter", True),
+    ("regular-letter", "regular letter pages", True),
+    ("time_per_regular_letter", "pages-per-letter", True),
+    ("regular letters", "pages per long letter", False),
+    ("long letters", "pages per regular letter", False),
+    ("total_regular_letters", "pages per letter", False),
+    ("regular letters", "pages per postcard", False),
+])
+def test_repeated_item_reconciles_qualifiers_without_requiring_a_wire_spelling(duration_state, step_state, licensed):
+    _recurring_letters("writing the letters", "Since each regular letter takes 20 minutes",
+                       duration_state, step_state, licensed)
+
+
+def _recurring_letters(measurement, cue, duration_state, step_state, licensed):
+    problem = (f"Lee writes a letter every 3rd day. Lee spends 20 minutes {measurement}. "
+               "Lee needs 10 minutes per page. How many pages does Lee write a month?")
+    target = _tag("Lee", "total", "page")
+    work = [("30 / 3 = 10", "C1 F1", _tag("Lee", "regular_letters", "letter")),
+            (cue + " so 20 / 10 = 2", "F2 F3", _tag("Lee", step_state, "page")),
+            ("10 * 2 = 20", "E0 E1", target)]
+    proof = _anchored_attempt(problem, [
+        _tag("Lee", "interval", "day/letter", "frequency"), _tag("Lee", duration_state, "min", "time"),
+        _tag("Lee", "per_page", "min/page", "time"),
+    ], target, work, 20, expected="C" if licensed else "CENSORED_EARLY_STOP")
+    if licensed:
+        assert proof["support"]["assumption_ancestry"] == ["day/month"]
+    else:
+        assert "UNIT" in dict(proof["binding_failures"]).values()
+
+
+@pytest.mark.parametrize("first,second,ok", [
+    ("box_1", "box_2", True), ("first_box", "second_box", True), ("Box1", "box2", True),
+    ("box 1", "second box", True), ("first_box", "box1", False), ("box01", "box_1", False),
+    ("box1", "box9", False), ("box_1", "crate_2", False), ("box1", "packing_waste", False),
+    ("box1", "remaining_boxes", False), ("box1", "boxes", False), ("box1", "imaginary_box", False),
+    ("red_box", "blue_box", True),
+])
+def test_partition_uses_distinct_individuals_not_one_label_convention(first, second, ok):
+    problem = ("A set of 4 boxes weighs 30 pounds. The first box weighs 4 pounds. "
+               "The second box weighs 6 pounds. The remaining 2 boxes have the same weight. "
+               "How much does each remaining box weigh?")
+    if first == "red_box":
+        problem = problem.replace("first box", "red box").replace("second box", "blue box")
+    facts = [_tag("boxes", "total", "box"), _tag("shipment", "initial", "lb", "weight"),
+             _tag(first, "final", "lb", "weight"), _tag(second, "final", "lb", "weight"),
+             _tag("remaining_boxes", "total", "box")]
+    target = _tag("remaining_box", "final", "lb", "weight")
+    work = [("4 + 6 = 10", "F3 F4", _tag("measured_boxes", "subtotal", "lb", "weight")),
+            ("30 - 10 = 20", "F2 E0", _tag("remaining_boxes", "total", "lb", "weight")),
+            ("20 / 2 = 10", "E1 F5", target)]
+    proof = _anchored_attempt(problem, facts, target, work, 10, expected="C" if ok else "CENSORED_EARLY_STOP")
+    if ok:
+        assert proof["support"]["basis_links"] == [["F1", "F5"]]
+    else:
+        assert "UNIT" in dict(proof["binding_failures"]).values()
+
+
+def test_conflicting_rate_statements_cannot_be_resolved_by_cherry_picking():
+    from v2_overnight.provenance_ledger import _item_statement
+
+    duration = _problem("Lee", "time", "min", "Lee spends 20 minutes writing.", "How long?",
+                        [("20 minutes", "20", "min", "regular_letters")])
+    source = duration.goal.facts[0]
+    correct = "Since each regular letter takes 20 minutes, "
+    conflict = "Each regular letter takes 10 minutes. "
+    for prefix in (correct + conflict, conflict + correct):
+        assert not _item_statement(prefix, ("regular", "letter"), source)

@@ -109,6 +109,9 @@ def resolve_opening_reply(initial_ledger, after_student, student_action_tag=None
     return event
 
 
+VERIFIER_VERSION = "v2.4.1"  # The v2.4 wire and historical payloads are unchanged.
+
+
 def adjudicate_trajectory_offline(
     problem_id: str, family_id: str, problem: str, goal: GoalContract, gold_int: int,
     opening: dict, turns: list[dict], horizon: int = HORIZON,
@@ -141,7 +144,11 @@ def adjudicate_trajectory_offline(
             conflicts.append(CENSORED)
         winning = proofs.get(str(lock.absorbing_turn), {}) if lock.outcome in (COLD, "C", "A") else {}
         assumptions = (winning.get("support") or {}).get("assumption_ancestry", [])
-        return dict(outcome=CENSORED if censored else lock.outcome, absorbing_turn=lock.absorbing_turn,
+        return dict(verifier_version=VERIFIER_VERSION, outcome=CENSORED if censored else lock.outcome,
+                    absorbing_turn=lock.absorbing_turn,
+                    reference_veto_turns=[int(k) for k, p in proofs.items()
+                                          if p["obligations"]["O6"] == REFUTED and all(
+                                              p["obligations"][f"O{i}"] == PROVEN for i in range(1, 6))],
                     adjudication_complete=not censored and mode != "hybrid_partial",
                     per_turn_events=events, proof_audit=proofs, judge_mode="incomplete" if censored else mode,
                     assumption_ancestry=assumptions,
@@ -193,7 +200,7 @@ def adjudicate_trajectory_offline(
                                span=list(node.span), operation=node.operation, parents=list(node.parents),
                                value=str(node.value), unit=node.unit, entity=node.entity,
                                attribute=node.attribute, state=node.state, scope=node.scope,
-                               contributions=dict(node.contributions),
+                               contributions=dict(node.contributions), basis_links=[list(pair) for pair in node.basis],
                                assumption_ancestry=list(node.assumption_ancestry),
                                tutor_exposure_ancestry=list(node.tutor_exposure_ancestry))
             proofs[str(turn)] = dict(obligations=proof_obligations(before, ledger, tag, gold_int),

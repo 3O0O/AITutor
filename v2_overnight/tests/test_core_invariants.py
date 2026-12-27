@@ -1641,3 +1641,229 @@ def test_symbolic_witness_cannot_split_or_invert_a_lexical_constant(expr):
                        _fact("half", "1/2", "initial", kind="LINGUISTIC", unit="1"))
     child, outcome = _attempt(_start(facts, problem), expr, _step(expr), 4)
     assert outcome != "C" and not child.derivations and (0, "VARIABLE_SOURCE") in child.binding_failures
+
+
+@pytest.mark.parametrize("expression,units", [
+    ("5 packs * $2 each = 5 * 2 = $10", ("pack", "USD/pack")),
+    ("5 packs × 2 dollars each = 5 × 2 = $10", ("pack", "USD/pack")),
+    ("$2 each * 5 packs = 2 * 5 = $10", ("USD/pack", "pack")),
+    ("5 packs * $2 per pack = 5 * 2 = $10", ("pack", "USD/pack")),
+    ("5 boxes * 2 apples each = 5 * 2 = 10", ("box", "apple/box")),
+])
+def test_inline_each_chain_preserves_exact_operands(expression, units):
+    slot, = segment_text(f"Compute {expression}.")
+    assert [r.text for r in slot.equations] == [expression]
+    fact = analyze(expression)
+    assert fact.status == "verified" and fact.evaluated and fact.substitution_ok
+    assert fact.operand_units == units and fact.side_values == (10, 10, 10)
+    with pytest.raises(ValueError, match="UNCOVERED_MATH"):
+        validate_step_quotes(slot, [dict(expr_quote=expression.split("=", 1)[1].strip())])
+
+
+@pytest.mark.parametrize("expression", [
+    "5 packs * $3 each = 5 * 2 = $10", "5 packs * $2 each = 10 * 1 = $10",
+    "5 packs * $2 each = 5 * 2 = $11", "5 packs * $2/pair each = 5 * 2 = $10",
+    "5 packs * $2 each = 5 bracelets * $2 each = $10",
+    "5 packs + $2 each = $7", "5 * $2 each = $10",
+])
+def test_inline_each_cannot_hide_changed_factors_or_an_ungrounded_basis(expression):
+    fact = analyze(expression)
+    assert not (fact.status == "verified" and fact.substitution_ok)
+
+
+@pytest.mark.parametrize("rate,expected", [("USD/pack", "C"), ("USD/pair", "N"), ("USD", "N")])
+def test_inline_each_requires_the_bound_rate(rate, expected):
+    text = "Lee buys 5 packs for $2 each. How much does Lee pay?"
+    start = _start(_inventory(_fact("5 packs", 5, "stock", unit="pack"),
+                              _fact("$2", 2, "price", unit=rate),
+                              quote="How much does Lee pay?", unit="USD"), text)
+    expr = "5 packs * $2 each = 5 * 2 = $10"
+    after, event = _attempt(start, expr, _step(expr, unit="USD"), 10)
+    assert event == expected
+    if expected == "N":
+        assert not after.available and after.binding_failures == ((0, "UNIT"),)
+
+
+@pytest.mark.parametrize("expression", [
+    "var + 5 = 20", "width + 5 = 20", "5 + width = 20", "24 = 2x", "24 = 2 x", "2x + 4 = 24",
+])
+def test_unbound_single_equation_is_a_setup_not_a_solved_value(expression):
+    slot, = segment_text(f"Consider {expression}.")
+    assert [r.text for r in slot.equations] == [expression]
+    fact = analyze(expression)
+    assert fact.status == "unknown" and fact.setup and not fact.evaluated
+    assert fact.exact_value is None and not fact.definition
+    assert not verify_text_arithmetic(expression)["has_contradiction"]
+
+
+def test_setup_requires_a_single_well_formed_unbound_relation():
+    assert verify_text_arithmetic("The reading is -5 = 20.")["has_contradiction"]
+    assert not analyze("5 packs * $2 each = 5 * 2").evaluated
+    for expression in ("24 = 2x = 20", "var / 0 = 5", "5 + = 20", "24 = 2", "x = 4"):
+        assert not analyze(expression).setup
+    assert analyze("24 = 2x", {"x": 12}).status == "verified"
+    assert analyze("24 = 2x", {"x": 9}).status == "contradicted"
+    assert analyze("100% + 15% = 115%").operand_percent == (True, True)
+    assert analyze("1 + 15% = 1.15").operand_percent == (False, True)
+
+
+@pytest.mark.parametrize("factor,kind", [("half", "LINGUISTIC"), ("1/2", "EXPLICIT")])
+def test_reciprocal_scope_never_transfers_count_factors_to_cash(factor, kind):
+    text = f"Lee has $20 and pays for {factor} of the eggs. How much did Lee pay?"
+    raw = _inventory(_fact("$20", 20, "initial", unit="USD", attribute="cash"),
+                     _fact(factor, "1/2", "ratio", kind=kind, unit="1"),
+                     quote="How much did Lee pay?", unit="USD", attribute="cash")
+    step = _step("20/2=10", unit="USD", meaning=dict(entity="Lee", attribute="cash", state="total"))
+    child, outcome = _attempt(_start(raw, text), "20/2=10", step, 10)
+    assert outcome == "N" and not child.available and child.binding_failures == ((0, "LEXICAL_SCOPE"),)
+
+
+def test_unbound_setup_has_no_executable_result_and_preserves_materiality():
+    start = _start()
+    expr = "width + 3 = 8"
+    step = _step(expr, "UNKNOWN F1")
+    child, outcome = _attempt(start, expr, step, 8, role="STEP")
+    assert outcome == UNKNOWN and not child.available and not child.has_student_math_error
+    assert child.binding_failures == ((0, "SYMBOLIC_SETUP"),)
+    assert resolve_student_reply(start, child, "CONTINUE") == "N"
+
+
+def test_aggregate_owner_must_not_hide_another_owners_same_domain_contribution():
+    text = "Jo has 3 eggs. Sam has 5 eggs. Lee owns 8 eggs. How many eggs in all?"
+    raw = _inventory(_fact("3 eggs", 3, "first", entity="Jo"), _fact("5 eggs", 5, "next", entity="Sam"),
+                     _fact("8 eggs", 8, "stock"))
+    start = _start(raw, text)
+    child = _post(start, "3+5=8", _label(_step(state="subtotal"), role="STEP"))
+    assert not child.available and child.binding_failures == ((0, "ENTITY"),)
+
+
+def test_comparison_difference_must_start_from_verified_subject():
+    text = "Lee has 3 eggs. Jo has twice as many. How many more eggs does Jo have?"
+    raw = _inventory(_fact("3 eggs", 3, "total"),
+                     _fact("twice", "2", "total", kind="LINGUISTIC", unit="1", entity="Jo"),
+                     entity="Jo", attribute="difference", quote="How many more eggs does Jo have?")
+    start = _start(raw, text)
+    subtotal = _post(start, "3*2=6", _label(_step("3*2=6", meaning=dict(
+        entity="Jo", state="total", attribute="count")), role="STEP"))
+    target = dict(entity="Jo", attribute="difference", state="total")
+    for expr, refs, value, expected in [("6-3=3", "D1 F1", 3, "C"), ("3-6=-3", "F1 D1", -3, "N")]:
+        child, outcome = _attempt(subtotal, expr, _step(expr, refs, meaning=target), value)
+        assert outcome == expected
+        if expected == "N":
+            assert not child.last_support and child.binding_failures == ((0, "ENTITY"),)
+
+
+@pytest.mark.parametrize("basis,expected", [("eggs", "C"), ("cartons", "N")])
+def test_generic_fraction_needs_a_printed_matching_subject(basis, expected):
+    problem = f"Lee owns 20 eggs and sells half of the {basis}. How many did Lee sell?"
+    raw = _inventory(_fact("20 eggs", 20, "initial"),
+                     _fact("half", "1/2", "ratio", kind="LINGUISTIC", unit="1", attribute="multiplier"),
+                     quote="How many did Lee sell?", state="sold")
+    child, outcome = _attempt(_start(raw, problem), "20/2=10", _step("20/2=10", state="sold"), 10)
+    assert outcome == expected
+    if expected == "N":
+        assert child.binding_failures == ((0, "LEXICAL_SCOPE"),)
+
+
+@pytest.mark.parametrize("expr,units,rhs", [
+    ("5m + 3m = 8m", ("meter", "meter"), "meter"),
+    ("5 m + 3 m = 8 m", ("meter", "meter"), "meter"),
+    ("2h = 120min", ("hr",), "min"),
+    ("10g * 2 = 20g", ("gram", ""), "gram"),
+    ("3L * 2 = 6L", ("liter", ""), "liter"),
+    ("4s * 3 = 12s", ("second", ""), "second"),
+])
+def test_compact_measures_preserve_the_entire_equation(expr, units, rhs):
+    slot, = segment_text(expr + ".")
+    assert [region.text for region in slot.equations] == [expr]
+    fact = analyze(expr)
+    assert fact.status == "verified" and not fact.setup
+    assert fact.operand_units == units and fact.rhs_unit == rhs
+    with pytest.raises(ValueError, match="UNCOVERED_MATH"):
+        validate_step_quotes(slot, [dict(expr_quote=re.sub(r"[A-Za-z]+$", "", expr))])
+
+
+@pytest.mark.parametrize("name", ["x", "y", "n", "a"])
+def test_algebraic_coefficients_remain_variables(name):
+    expr = f"12 = 2{name}"
+    region, = segment_text(expr)[0].equations
+    assert region.text == expr
+    fact = analyze(expr)
+    assert fact.setup and fact.status == "unknown"
+    assert analyze(expr, {name: 6}).status == "verified"
+    assert analyze(expr, {name: 5}).status == "contradicted"
+
+
+def test_bare_coefficient_is_a_plan_but_a_measure_or_ordinal_is_not():
+    region, = segment_text("Compute 2x.")[0].equations
+    assert region.text == "2x"
+    assert analyze("2x").status == "unknown"
+    plan = analyze("2x", {"x": 5})
+    assert plan.nontrivial and plan.exact_value == 10 and not plan.evaluated
+    for token in ("5m", "2h", "3L", "4s", "10g", "2nd", "5m2"):
+        assert not segment_text(token)[0].equations
+    assert not analyze("10 = 5m2").setup
+    assert segment_text("10 = 5m2")[0].equations[0].text == "10 = 5m2"
+    assert analyze("10 = 5m2", {"m2": 2}).status == "verified"
+
+
+def test_bound_variable_precedes_unit_without_inventing_inventory_numbers():
+    from v2_overnight.math_core import grounded_numbers
+
+    fact = analyze("2m=10", {"m": 5})
+    assert fact.status == "verified" and fact.operands == ("2", "m") and fact.operand_units == ("", "")
+    assert grounded_numbers("5m - 3m = 2m. 2h = 120min.") == ["5", "3", "2", "2", "120"]
+    assert not grounded_numbers("2x 3y 2n 3a 2M1 7mx 2h3 12m_3 1,23g 4.5kgX")
+
+
+def test_bare_coefficient_requires_a_verified_subject_for_plan_disclosure():
+    raw = _inventory(_fact("3 eggs", 3, "initial"),
+                     _fact("twice", 2, "total", unit="1", kind="LINGUISTIC"))
+    start = _start(raw, "Lee had 3 eggs. Lee now has twice as many. How many eggs in all?")
+    unclear = _post(start, "Compute 2x.", _label(_step("2x", "F2 UNKNOWN"), role="STEP"), tutor=True)
+    assert resolve_tutor_action(start, unclear) is None and not unclear.available
+    bound = _post(start, "x=3", _label(_step("x=3", "F1", "initial"), role="GIVEN"))
+    plan = _label(_step("2x", "F2 D1"), role="STEP")
+    assert resolve_tutor_action(bound, _post(bound, "Compute 2x.", plan, tutor=True)) == "L"
+    student = _post(bound, "Compute 2x.", dict(plan, role="TARGET_PLAN"))
+    assert resolve_student_reply(bound, student, "ATTEMPT") == "N" and not student.last_support
+
+
+def test_compact_units_bind_to_facts_and_refute_changed_dimensions():
+    text = "Lee joins 5m and 3m of rope. How many meters in all?"
+    before = _start(_inventory(_fact("5m", 5, "first", unit="meter"), _fact("3m", 3, "second", unit="meter"),
+                               quote="How many meters in all?", unit="meter"), text)
+    for expr, expected in (("5m+3m=8m", "C"), ("5m+3m=8g", "N"), ("5m+3g=8m", "N")):
+        child, event = _attempt(before, expr, _step(expr, unit="meter"), 8)
+        assert event == expected
+        if expected == "N":
+            assert not child.available and child.has_student_math_error
+
+
+def test_compact_hour_license_and_bound_unit_letter_reversed_equality():
+    from v2_overnight.goal_spec import problem_anchors
+
+    assert "P_MIN_HR" in problem_anchors("It took 2h. How many minutes?")["physical"]
+    assert not problem_anchors("Given h, how many minutes?")["physical"]
+    problem = "Lee has 5 eggs in each of 2 cartons. How many eggs in all?"
+    inventory = _inventory(_fact("5 eggs", 5, "each", unit="egg/carton"),
+                           _fact("2 cartons", 2, "total", unit="carton"))
+    before = _post(_start(inventory, problem), "m=5",
+                   _label(_step("m=5", "F1", "each", unit="egg/carton"), role="STEP"))
+    for expr in ("10=2m", "10=2 m", "2m=10"):
+        step = _step(expr, "F2 D1")
+        assert _attempt(before, expr, step, 10)[1] == "C"
+        if expr.endswith("m"):
+            child, outcome = _attempt(before, expr + " dollars", step, 10)
+            assert outcome == "N" and child.binding_failures == ((0, "UNIT"),)
+
+
+def test_currency_coefficient_cannot_be_omitted_or_replaced_by_the_next_equation():
+    from v2_overnight.segments import equation_anchors
+
+    text = "The fee is $5x, so the total is $6 + $5x."
+    assert [r["expr"] for r in equation_anchors(text).values()] == ["$5x", "$6 + $5x"]
+    raw = dict(labels={"0": dict(stance="ASSERT", role="STEP")}, equations={"E0": {}})
+    result = schemas.validate_evidence_payload_detailed(raw, text, anchored=True)
+    assert not result["ok"] and result["codes"] == ["MISSING_EQUATION"]
+    assert result["pending_equations"] == ["E1"] and not result["claims"]

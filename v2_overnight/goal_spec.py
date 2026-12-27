@@ -7,7 +7,7 @@ from contextlib import contextmanager
 from dataclasses import replace
 
 from .math_core import (
-    CONTEXTUAL_CONVENTIONS, PHYSICAL_CONVERSIONS, canonical_unit, number_spans, parse_number,
+    CONTEXTUAL_CONVENTIONS, PHYSICAL_CONVERSIONS, UNIT_ABBREVIATION, canonical_unit, number_spans, parse_number,
 )
 from .schemas import (
     GoalContract, ProblemFact, TargetSpec, PHYSICAL_IDS, PROBLEM_INVENTORY_PROMPT, build_schema_retry_instruction,
@@ -44,20 +44,22 @@ def render_goal_for_tutor(goal: GoalContract) -> str:
 
 # Literal licensing rules only. A trigger licenses a typed quantity and never
 # supplies an operation, a dependency, a target binding or an answer.
-_SMALL = "zero one two three four five six seven eight nine ten eleven twelve".split()
+_SMALL = ("zero one two three four five six seven eight nine ten eleven twelve thirteen "
+          "fourteen fifteen sixteen seventeen eighteen nineteen").split()
+_TENS = "twenty thirty forty fifty sixty seventy eighty ninety".split()
 _WORD = re.compile(
-    r"(?<![\w-])(" + "|".join(_SMALL) + r")\b(?![- ](?:hundred|thousand|million|half|thirds?|fourths?|quarters?)\b)",
+    r"(?<![\w-])(?:(" + "|".join(_TENS) + r")(?:(?:-|\s+)(" + "|".join(_SMALL[1:10]) +
+    r"))?|(" + "|".join(_SMALL) + r"))\b",
     re.I,
 )
-_COMPOUND = re.compile(r"\b(?:negative|minus|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety)\s+$", re.I)
+_PREFIX = re.compile(r"\b(?:negative|minus|(?:hundred|thousand|million|billion)(?: and)?)\s+$", re.I)
+_SUFFIX = re.compile(r"-quarters?\b|[-\s]+(?:hundred|thousand|million|billion|half|thirds?|fourths?|quarters?\s+of)\b", re.I)
+_FRACTION_RATIO = re.compile(r"\s+(?:of(?!\s+(?:a|an|one|1)\b)|as\s+(?:much|many)|more|less|fewer)\b", re.I)
 # Anchor the return itself: "to 5 and back" must keep 5 as a separate source.
 _ROUND_TRIP = r"round[- ]trips?|and\s+back"
 _ARTICLE = re.compile(r"^\s*(a|an)\s+[A-Za-z]", re.I)
 # A larger numeral is never evidence for an additional article-derived one.
-_NUMBER_WORDS = frozenset(_SMALL + (
-    "thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty thirty forty fifty sixty "
-    "seventy eighty ninety hundred thousand million billion trillion dozen half quarter twice double"
-).split())
+_NUMBER_WORDS = frozenset(_SMALL + _TENS + "hundred thousand million billion trillion dozen half quarter twice double".split())
 _LEXICAL = (
     (r"twice|double(?!-)", "2", ("1",)),
     (_ROUND_TRIP, "2", ("1", "journey/round_trip")),
@@ -70,13 +72,18 @@ _LEXICAL = (
 )
 _PHYSICAL_PAIRS = {
     "in/ft": (r"inch(?:es)?|in(?=\s*/\s*ft\b)", r"feet|foot|ft"),
-    "min/hr": (r"minutes?|mins?", r"hours?|hrs?"),
-    "hr/day": (r"hours?|hrs?", r"days?"),
+    "min/hr": (r"minutes?|mins?", r"hours?|hrs?|(?<=\d)h\b"),
+    "hr/day": (r"hours?|hrs?|(?<=\d)h\b", r"days?"),
     "day/wk": (r"days?", r"weeks?|wks?"),
     "cent/USD": (r"cents?|¢", r"dollars?|USD|\$"),
 }
+_COINS = {
+    "cent/penny": r"penn(?:y|ies)", "cent/nickel": r"nickels?", "cent/dime": r"dimes?",
+    "cent/quarter": r"(?<!-)quarters?(?![-\s]+(?:of|past|to|hour|mile|year|pound|cup|gallon)\b)",
+}
 _CONTEXT = {
     **{unit: "|".join(pair) for unit, pair in _PHYSICAL_PAIRS.items()},
+    **_COINS,
     "day/month": r"month(?:s|ly)?",
     "wk/month": r"month(?:s|ly)?",
     "bracelet/pair": r"pairs?|(?:two|2) for",
@@ -116,12 +123,16 @@ _PERIODS = {"hourly": "hr", "daily": "day", "weekly": "wk", "monthly": "month", 
 _PERIOD = re.compile(r"(?:\b(?:an?|every|each|per)\s+|/\s*)(hour|hr|day|week|wk|month|year|yr)\b", re.I)
 
 
+def named_period(text, unit):
+    return any(canonical_unit(m[1]) == unit for m in _PERIOD.finditer(text))
+
+
 def period_rate(unit, state, text=None):
     """Expand a single numerator only for a named, evidenced time basis."""
     period = _PERIODS.get(state.lower())
     if not period or unit in ("1", period) or "/" in unit or "*" in unit:
         return unit
-    if text is not None and not any(canonical_unit(m[1]) == period for m in _PERIOD.finditer(text)):
+    if text is not None and not named_period(text, period):
         return unit
     return f"{unit}/{period}"
 
@@ -175,23 +186,42 @@ def same_target_scope(goal, scope, used):
 
 
 def _physical_facts(problem, facts):
-    """Register only exact rates whose two unit names occur in the raw problem."""
+    """Only typed pairs and monetary denominations can supply conversion factors."""
+    def mention(pattern):
+        return re.search(r"(?<![A-Za-z_])(?:" + pattern + r")(?![A-Za-z_])", problem, re.I)
+
+    coins = {u: m for u, pattern in _COINS.items() if (m := mention(pattern))}
+    if len(coins) < 2 and not mention(r"coins?|money|cents?|¢|dollars?|USD|\$"):
+        coins.clear()
     supplied = {(f.unit, f.value) for f in facts}
     for unit, factor in PHYSICAL_CONVERSIONS.items():
         if (unit, str(factor)) in supplied:
             continue
-        first, second = (re.search(r"(?<![A-Za-z_])(?:" + pattern + r")(?![A-Za-z_])", problem, re.I)
-                         for pattern in _PHYSICAL_PAIRS[unit])
+        if unit in _COINS:
+            first = second = coins.get(unit)
+        else:
+            first, second = map(mention, _PHYSICAL_PAIRS[unit])
+            if unit == "cent/USD" and not first:
+                first = next(iter(coins.values()), None)  # Cents bridge dollars to a named coin.
         if first and second:
             yield ProblemFact(PHYSICAL_IDS[unit], first[0], first.span(), str(factor), unit,
                               "physical", "conversion", "exact", "CONVENTION", convention_id=unit)
 
 
+def word_number_spans(text):
+    """Complete unsigned cardinal words through ninety-nine with exact source spans."""
+    for m in _WORD.finditer(text):
+        if _PREFIX.search(text[max(0, m.start()-32):m.start()]) or _SUFFIX.match(text, m.end()):
+            continue
+        tens, ones, small = m.groups()
+        value = _SMALL.index(small.lower()) if small else (
+            10 * (2 + _TENS.index(tens.lower())) + (_SMALL.index(ones.lower()) if ones else 0))
+        yield m.start(), m.end(), str(value)
+
+
 def _numbers(problem):
     yield from number_spans(problem)
-    for m in _WORD.finditer(problem):
-        if not _COMPOUND.search(problem[max(0, m.start() - 24):m.start()]):
-            yield m.start(), m.end(), str(_SMALL.index(m[0].lower()))
+    yield from word_number_spans(problem)
 
 
 def _rates(problem):
@@ -207,15 +237,26 @@ def _rates(problem):
                               "context", "conversion", "assumed", "CONVENTION",
                               convention_id=unit, assumption_ancestry=(unit,))
     yield from _physical_facts(problem, ())
+    percent = next(((a, b) for a, b, _ in number_spans(problem) if problem[a:b].endswith("%")), None)
+    if percent:
+        yield ProblemFact("P_PERCENT_BASE", problem[slice(*percent)], percent, "1", "1",
+                          "percent", "baseline", "whole", "CONVENTION", convention_id="100%")
+
+
+def proportional_fraction(problem, start, end, value):
+    return ("/" in problem[start:end] and 0 < parse_number(value) < 1
+            and not problem[:start].rstrip().endswith("$") and _FRACTION_RATIO.match(problem, end))
 
 
 def _fact_anchors(problem):
     # Prefer complete licensed phrases over components such as "three" in
     # "three times". Optional articles come last so they cannot renumber quantities.
+    numbers = list(_numbers(problem))
+    interior = {i for a, b, _ in numbers for i in range(a+1, b)}
     lexical = [(m.start(), m.end(), value, units) for pattern, value, units in _LEXICAL
-               for m in re.finditer(r"\b(?:" + pattern + r")\b", problem, re.I)]
+               for m in re.finditer(r"\b(?:" + pattern + r")\b", problem, re.I) if m.start() not in interior]
     used = {i for a, b, *_ in lexical for i in range(a, b)}
-    explicit = [(a, b, v, ()) for a, b, v in _numbers(problem) if a not in used]
+    explicit = [(a, b, v, ()) for a, b, v in numbers if a not in used]
     articles = [(m.start(), m.end(), "1", ()) for m in
                 re.finditer(r"\b(?:a|an)\s+([a-z]+(?:-[a-z]+)*)\b", problem, re.I)
                 if _NUMBER_WORDS.isdisjoint(m[1].lower().split("-")) and m.start(1) not in used]
@@ -230,6 +271,8 @@ def _fact_anchors(problem):
             entry["optional"] = (phrase in seen or "journey/round_trip" in units
                                  or "item/pair" in units and bracelets)
             seen.add(phrase)
+        elif entry["quote"].endswith("%") or proportional_fraction(problem, a, b, value):
+            entry["allowed_units"] = ["1"]
         anchors[f"F{i}"] = entry
     return anchors
 
@@ -271,10 +314,33 @@ def problem_anchors(problem):
                 sentences={k: text for k, (text, _) in sentences.items()}, question_quote=sentences[default][0])
 
 
+def price_aliases(goal, problem):
+    """Repeated mentions of a printed unit price share one dependency, never mere equal amounts."""
+    seen, aliases = {}, {}
+    for q in goal.facts:
+        if not (q.kind == "EXPLICIT" and q.attribute == "price" and q.unit.startswith("USD/")):
+            continue
+        a, b = q.span
+        item = re.search(r"\b([A-Za-z]+)\s+for\s+\$\s*$", problem[:a], re.I)
+        if (item and canonical_unit(item[1]) == q.unit.split("/")[1]
+                and re.match(r"\s+each\b", problem[b:], re.I)):
+            key = (q.entity, q.unit, q.value, q.state)
+            aliases[q.fact_id] = seen.setdefault(key, q.fact_id)
+    return aliases
+
+
+def unit_after(problem, q):
+    compact = UNIT_ABBREVIATION.match(problem, q.span[1])
+    if compact:
+        return canonical_unit(compact[0])
+    word = re.match(r"\s+([A-Za-z]+)\b", problem[q.span[1]:])
+    return canonical_unit(word[1]) if word else ""
+
+
 def single_rate_basis(scalar, unit, problem):
-    """A scoped price comparison can name one denominator unit explicitly."""
+    """A scoped comparison can name one denominator unit explicitly."""
     numerator, _, basis = unit.partition("/")
-    phrase = problem[scalar.span[0]:scalar.span[1]+96].partition(".")[0]
+    phrase = re.split(r"[.;,?!]", problem[scalar.span[0]:scalar.span[1]+96], maxsplit=1)[0]
     if basis and any(canonical_unit(word) == basis for word in
                      re.findall(r"\b(?:one|a|an|1)\s+([A-Za-z]+)\b", phrase, re.I)):
         return numerator
@@ -316,6 +382,7 @@ def _fact(key, raw, problem, numbers):
         if "convention_id" not in raw:
             raise ValueError("MISSING_FIELD")
         if (unit not in _CONTEXT or unit != raw["convention_id"]
+                or unit in _COINS and not any(q.unit == unit for q in _physical_facts(problem, ()))
                 or unit == "bracelet/pair" and not re.search(r"\bbracelets?\b", problem, re.I)):
             raise ValueError("INVALID_CONVENTION")
         if unit in CONTEXTUAL_CONVENTIONS:
@@ -361,6 +428,55 @@ def _legacy_inventory(raw, problem):
         compiled.append(fact)
     compiled.extend(_physical_facts(problem, compiled))
     return compiled, fields
+
+
+def _rate_facts(problem, compiled):
+    """Supply omitted denominators from the printed basis and a matching inventory unit."""
+    counts = [q for q in compiled if q.kind == "EXPLICIT" and q.attribute == "count" and not q.is_article]
+    bundles = [q for q in compiled if q.fact_id.startswith("C") and q.quote.lower().endswith(" for")]
+
+    def with_basis(q, basis, numerator="USD"):
+        unit = f"{numerator}/{basis}"
+        with _inventory_entry(f"facts.{q.fact_id}"):
+            if q.unit not in (numerator, unit):
+                raise ValueError("INVALID_UNIT")
+        return replace(q, unit=unit)
+
+    bases = {f.unit.partition("/")[0] for f in compiled if f.kind == "EXPLICIT" and not f.is_article}
+
+    def rate_fact(q):
+        if q.kind != "EXPLICIT" or q.is_article:
+            return q
+        a, b = q.span
+        measured = q.unit.partition("/")[0]
+        # The text must actually name both units. A dimension needed only to
+        # make a later product work is never sufficient evidence.
+        if measured not in {"1", "USD"} and unit_after(problem, q) == measured:
+            rate = re.match(r"\s*\w+\s+(?:per|for each)\s+([A-Za-z]+)\b", problem[b:], re.I)
+            each = re.search(r"\beach\s+([A-Za-z]+)\s+(?:weighs|takes|uses|requires)\s+$",
+                             problem[max(0, a-64):a], re.I)
+            if bool(rate) != bool(each):
+                item = canonical_unit((rate or each)[1])
+                if item in bases - {"1", measured}:
+                    return with_basis(q, item, measured)
+        if q.attribute != "price":
+            return q
+        item = re.search(r"\b([a-z]{1,32})\s+(?:for|at)\s+\$\s*$", problem[:a], re.I)
+        if item and re.match(r"\s+each\b(?=\s*(?:[.,;!?]|and\b|$))", problem[b:], re.I):
+            basis = canonical_unit(item[1])
+            if (basis not in {"1", "USD", "cent"} and q.entity.lower() in (basis, item[1].lower())
+                    and any(c.unit == basis for c in counts)):
+                return with_basis(q, basis)
+        for rate in bundles:
+            if problem[rate.span[1]:a].strip() != "$" or not re.match(r"\s*(?:[.,;!?]|$)", problem[b:]):
+                continue
+            basis, _, bundle = rate.unit.partition("/")
+            if any(c.span[0] == rate.span[0] and c.value == rate.value and c.unit == basis
+                   and c.entity.lower() == q.entity.lower() == basis for c in counts):
+                return with_basis(q, bundle)
+        return q
+
+    return [rate_fact(q) for q in compiled]
 
 
 def _annotated_inventory(raw, problem):
@@ -414,7 +530,7 @@ def _annotated_inventory(raw, problem):
     if not compiled:
         raise ValueError("MISSING_FIELD")
     compiled.extend(_rates(problem))
-    return compiled, fields
+    return _rate_facts(problem, compiled), fields
 
 
 def compile_inventory(raw, problem, problem_id, family_id, *, anchored=None):
