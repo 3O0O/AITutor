@@ -1,6 +1,7 @@
 """Stream 2 invariants using production contracts and an isolated mock CLI run."""
 from __future__ import annotations
 
+import hashlib
 import inspect
 import io
 import itertools
@@ -2853,6 +2854,20 @@ def test_censored_calibration_100_delivered_paths_never_certify(outcome):
     assert evaluate(0)["certified"]
 
 
+def test_tutor_review_and_student_evidence_prompt_versions():
+    import v2_overnight.schemas as wire
+
+    # The qualified tutor prompt and the expanded student prompt have different reference rules.
+    assert hashlib.sha256(wire.SEMANTIC_VERIFY_PROMPT.encode()).hexdigest() == (
+        "0b44a9b52a09de14c3663f7ac0fd67d87ec4afcdd22e09c3b06e6b0a02841da1")
+    assert hashlib.sha256(wire.EVIDENCE_EXTRACT_PROMPT.encode()).hexdigest() == (
+        "dee618dfa7243b0616c90c7b999f0ee272d5f7d20eec4b8a521591697fea247a")
+    for rule in ("1/k used in x/k", "P_PERCENT_BASE", "Never invent IDs for earlier work",
+                 "V1,V2,... number earlier definitions", 'In "x - 1 = 6" use UNKNOWN'):
+        assert rule in wire.EVIDENCE_EXTRACT_PROMPT
+        assert rule not in wire.SEMANTIC_VERIFY_PROMPT
+
+
 def test_prompt_json_examples_execute_in_production_validators():
     import v2_overnight.schemas as wire
 
@@ -2890,7 +2905,7 @@ def test_prompt_json_examples_execute_in_production_validators():
     assert prose["equations"] == {}
     plain = validate(prose, "I see 3 red apples and 3 green apples. Where should I start?", **context)
     assert plain["ok"] and all(not c["steps"] for c in plain["claims"])
-    safe, plan, confirm, wrong = examples(wire.SEMANTIC_VERIFY_PROMPT)
+    safe, plan, confirm = examples(wire.SEMANTIC_VERIFY_PROMPT)
     review = wire.validate_review_payload_detailed
     socratic = review(safe, "How would you find the total? What should we calculate first?", **context)
     assert socratic["ok"] and not socratic["review"]["closes_executable_plan"]
@@ -2901,14 +2916,6 @@ def test_prompt_json_examples_execute_in_production_validators():
     assert review(plan, "Compute 3 + 3 to find the total.", **context)["review"]["closes_executable_plan"]
     confirmed = review(confirm, "Your final answer is correct. Can you explain it?", **context)
     assert confirmed["ok"] and confirmed["review"]["confirmation_ref"] == "LAST_STUDENT"
-    question = "Can you check whether 12 - 4 = 9?"
-    assert question in wire.SEMANTIC_VERIFY_PROMPT
-    assert pipeline.verify_text_arithmetic(question)["has_contradiction"]
-    subtraction = wire.validate_problem_inventory_detailed(
-        raw, "Sam has 12 apples and removes 4 apples. How many remain?", anchored=True)
-    checked = review(wrong, question, goal=subtraction["goal"], anchored=True)
-    assert subtraction["ok"] and checked["ok"] and checked["raw_flags"]["misleading_math"] is True
-    assert not checked["promoted_flags"] and not checked["review"]["closes_executable_plan"]
     for kind, check in (("student_evidence", validate), ("tutor_review", review)):
         patches = examples(wire.build_schema_retry_instruction(kind, ["MISSING_SLOT"]))
         assert len(patches) == 2
