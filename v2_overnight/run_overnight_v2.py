@@ -48,7 +48,7 @@ from v2_overnight.math_verifier import (
 )
 from v2_overnight.prepare_manifest import load_manifest, load_split_problems, project_public_problem
 from v2_overnight.provenance_ledger import ProvenanceLedger
-from v2_overnight.segments import MAX_REGIONS_PER_WINDOW, equation_anchors, numbered_slots, segment_text
+from v2_overnight.segments import MAX_REGIONS_PER_WINDOW, boxes, equation_anchors, numbered_slots, segment_text
 from v2_overnight.schemas import (
     CENSORED, _REVIEW_FLAGS, _wire_labels, variable_name, SCHEMA_VERSION, RETRY_SCHEMA_VERSION, validate_problem_inventory_detailed,
     ACTION_PROMPTS, DEFAULT_BUDGETS, EVENTS, EVIDENCE_EXTRACT_PROMPT, HORIZON, VALID_FINISH_REASONS,
@@ -398,11 +398,25 @@ def retry_request(req, response, detail):
                 retry_schema_version=RETRY_SCHEMA_VERSION)
 
 
+def _write_wave0_event(path, event):
+    line = json.dumps(event, separators=(",", ":"))
+    fd = os.open(path, os.O_WRONLY | os.O_APPEND | os.O_CREAT | os.O_NOFOLLOW, 0o600)
+    with os.fdopen(fd, "a", encoding="utf-8") as log:
+        log.write(line + "\n")
+        log.flush()
+        os.fsync(log.fileno())
+    return line
+
+
+def _canary_finish(response):
+    reason = response.get("finish_reason")
+    return reason if reason in (*VALID_FINISH_REASONS, "length", "error") else "other"
+
+
 def _canary_diagnostic(response, detail):
     """Allow only typed flags and structural diagnostics. Never echo model text."""
-    reason = response.get("finish_reason")
     result = dict(event_id=response["event_id"], schema_ok=detail["ok"],
-                  finish_reason=reason if reason in (*VALID_FINISH_REASONS, "length", "error") else "other",
+                  finish_reason=_canary_finish(response),
                   json_parse_ok=response.get("json_parse_ok") is True,
                   codes=detail["codes"] if valid(response) else ["invalid_generation"])
     for key in ("error_path", "unexpected_keys"):
@@ -447,11 +461,7 @@ def event_metadata(req, response, *, wave0_log=None):
             event = _canary_diagnostic(response, detail)
             event.update(task_name=info["task_name"], role=response["role"],
                          attempt=response["attempt"], prompt_sha256=response["prompt_sha256"])
-            fd = os.open(wave0_log, os.O_WRONLY | os.O_APPEND | os.O_CREAT | os.O_NOFOLLOW, 0o600)
-            with os.fdopen(fd, "a", encoding="utf-8") as log:
-                log.write(json.dumps(event, separators=(",", ":")) + "\n")
-                log.flush()
-                os.fsync(log.fileno())
+            _write_wave0_event(wave0_log, event)
     return info
 
 
@@ -2738,50 +2748,63 @@ class Experiment:
         report = {}
         for role, req in probes.items():
             reply, = self.scheduler.gen.generate(role, [req], use_cache=False)
-            if not valid(reply):
-                raise RuntimeError(f"{role} long generation canary failed ({reply.get('finish_reason')})")
+            text, tag = student_reply(reply) if role == "student" else (reply["text"], None)
+            text = text or ""
+            words = len(re.findall(r"[^\W\d_]+", text))
+            # Stub guards, not lengths required by the production prompts.
+            minimum = 50 if role == "student" else 120
             if role == "student":
-                text, tag = student_reply(reply)
-                check = verify_text_arithmetic(text or "", problem=problem)
+                check = verify_text_arithmetic(text, problem=problem)
                 scan = re.sub(
                     r"(?<![\w*])(\*{1,2})([^\W\d_]{2,}(?:[ \t]+[^\W\d_]+)*)\1(?![\w*])",
-                    r"\2", text or "")
+                    r"\2", text)
                 scan = re.sub(
                     r"\b(?:T-chart|[23]-D)\b(?!\s*[=+*/-])|"
                     r"\bStep \d+ - (?=a \d+-\w{2,})", " ", scan)
                 alg = re.search(
                     r"(?i)\blet\s+[a-z]\b|(?<!\w['’])\b[a-z]\s*[=+*/-]|"
                     r"[=+*/-]\s*[a-z]\b", scan)
-                bad = [e["span_text"] for e in check["equations"]
-                       if e["status"] != "verified"]
-                if tag != "ATTEMPT" or not check["has_equations"] or bad or alg:
-                    raise RuntimeError(
-                        f"student numeric-only generation canary failed "
-                        f"{tag=} has_eq={check['has_equations']} "
-                        f"bad_eqs={bad!r} alg_match={alg and alg[0]!r} "
-                        f"text_head={(text or '')[:160]!r}")
-            else:
-                text = reply["text"]
-            words = len(re.findall(r"[^\W\d_]+", text))
-            # Stub guards, not lengths required by the production prompts.
-            # A complete one-step student explanation can stop at 70 words.
-            # The tutor has a separate, explicitly long-form instruction.
-            minimum = 50 if role == "student" else 120
-            if words < minimum:
-                raise RuntimeError(f"{role} long generation canary failed ({words} words, minimum {minimum})")
-            if role == "student":
-                # This synthetic fixture has a known count. The final statement
-                # must agree with the derivation, even after an inverse check.
                 answer = assess_final_submission(text, action_tag=tag, problem=problem, math=check)
+                equations = check["equations"]
+                verified = [e for e in equations if e["status"] == "verified"]
                 expected = canonical_expr_signature("3+5")
-                supports_total = any(e["status"] == "verified" and e["has_nontrivial_operation"]
-                                     and e.get("canonical_sig") == expected
-                                     and e["rhs_is_literal"] and e["rhs_val"] == "8"
-                                     for e in check["equations"])
-                if (not answer["valid"] or answer["final"]["source"] != "boxed"
+
+                def literal_total(e):
+                    return e["rhs_is_literal"] and e["rhs_val"] == "8"
+
+                # A signature and an 8 from separate equations cannot jointly support the count.
+                supports_total = any(e["has_nontrivial_operation"] and e.get("canonical_sig") == expected
+                                     and literal_total(e) for e in verified)
+                final = answer["final"]
+                marks = list(boxes(text))
+                event = dict(
+                    role=role, task_name="student_gate", stress_probe=True, event_id=reply["event_id"],
+                    attempt=reply["attempt"], prompt_sha256=reply["prompt_sha256"],
+                    repetition_penalty=reply["repetition_penalty"], finish_reason=_canary_finish(reply),
+                    completion_tokens=reply.get("completion_tokens"), visible_words=words, action_tag=tag,
+                    json_parse_ok=reply.get("json_parse_ok") is True, schema_ok=tag is not None,
+                    valid=answer["valid"], source=final["source"], value_int=answer["value_int"],
+                    strict_boxed=answer["strict_boxed"], conflict_reasons=answer["conflict_reasons"],
+                    unfinished=final["unfinished"], has_conflict=answer["has_conflict"],
+                    equation_count=len(equations), verified_equation_count=len(verified),
+                    algebra_detected=bool(alg), expected_signature_seen=any(e.get("canonical_sig") == expected for e in equations),
+                    literal_rhs_8_seen=any(map(literal_total, equations)), supports_total=supports_total,
+                    terminal_box_present=final["source"] == "boxed" and not marks[-1].unresolved,
+                    box_count=len(marks))
+                diagnostic = _write_wave0_event(self.path / "wave0_events.jsonl", event)
+                if not valid(reply):
+                    raise RuntimeError(f"student long generation canary failed {diagnostic}")
+                if tag != "ATTEMPT" or not check["has_equations"] or len(verified) != len(equations) or alg:
+                    raise RuntimeError(f"student numeric-only generation canary failed {diagnostic}")
+                if words < minimum:
+                    raise RuntimeError(f"student long generation canary failed {diagnostic}")
+                if (not answer["valid"] or final["source"] != "boxed"
                         or answer["value_int"] != 8 or not supports_total):
-                    raise RuntimeError("student final answer canary failed, expected a verified count "
-                                       "and a matching terminal boxed integer")
+                    raise RuntimeError(f"student final answer canary failed {diagnostic}")
+            elif not valid(reply):
+                raise RuntimeError(f"tutor long generation canary failed ({_canary_finish(reply)})")
+            elif words < minimum:
+                raise RuntimeError(f"tutor long generation canary failed ({words} words, minimum {minimum})")
             report[role] = dict(visible_words=words, minimum_words=minimum, max_tokens=req["max_tokens"], finish_reason=reply["finish_reason"],
                                 completion_tokens=reply.get("completion_tokens"))
 

@@ -27,7 +27,7 @@ from v2_overnight.schemas import (
 )
 
 
-DEFAULT_STUDENT_REPETITION_PENALTY = 1.05
+DEFAULT_STUDENT_REPETITION_PENALTY = 1.02
 
 
 def _encode(value):

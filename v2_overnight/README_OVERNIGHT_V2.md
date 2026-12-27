@@ -63,7 +63,7 @@ run=(--backend hf --require-device npu --batch-size 2
   fallback. Keep credentials in the environment. Use `--no-disable-thinking`
   for services rejecting the Qwen template option.
 - Student decoding remains greedy with a 1,536-token cap for openings, replies
-  and gate submissions. The default `--student-repetition-penalty 1.05` applies
+  and gate submissions. The default `--student-repetition-penalty 1.02` applies
   to the student in every arm. For the paired control use `1.0` in a fresh
   directory and repeat Waves 0–2. Native HF passes the value to `generate`.
   The vLLM-Ascend client sends a top-level `repetition_penalty` only when

@@ -510,7 +510,7 @@ def test_student_repetition_penalty_is_role_scoped_and_cache_bound(monkeypatch):
         gen.generate(role, req)
     control = GenerationBackend("openai", models, workers=1, student_repetition_penalty=1.)
     baseline, = control.generate("student", req)
-    assert sent == [("student", 0., 1.05), ("tutor", 0., None), ("verifier", 0., None), ("student", 0., None)]
+    assert sent == [("student", 0., 1.02), ("tutor", 0., None), ("verifier", 0., None), ("student", 0., None)]
     assert student["event_id"] != baseline["event_id"]
     assert student["repetition_penalty"] == pipeline.arguments(["--backend", "mock"]).student_repetition_penalty
 
@@ -2417,7 +2417,31 @@ def test_stress_canary_requests_attempt_inside_dialogue_and_diagnoses_continue(t
     monkeypatch.setattr(backends, "_mock", respond)
     with pytest.raises(RuntimeError) as exc:
         exp.qualify_stress()
-    assert f"tag='CONTINUE' has_eq=False bad_eqs=[] alg_match=None text_head={text!r}" in str(exc.value)
+    event, = _json_lines(tmp_path, "wave0_events")
+    assert event == json.loads(str(exc.value).split("canary failed ")[1])
+    assert event["action_tag"] == "CONTINUE" and event["equation_count"] == 0
+    assert not event["algebra_detected"] and "recount" not in str(exc.value)
+
+
+def test_stress_reports_verified_arithmetic_and_box_separately(tmp_path, monkeypatch):
+    exp = _smoke_experiment(tmp_path)
+    original = backends._mock_student
+
+    def reversed_equation(*args):
+        text, tag = original(*args)
+        return text.replace("3 + 5 = 8", "8 = 3 + 5"), tag
+
+    monkeypatch.setattr(backends, "_mock_student", reversed_equation)
+    with pytest.raises(RuntimeError, match="student final answer canary failed") as exc:
+        exp.qualify_stress()
+    event, = _json_lines(tmp_path, "wave0_events")
+    assert event == json.loads(str(exc.value).split("canary failed ")[1])
+    assert event["valid"] and event["source"] == "boxed" and event["value_int"] == 8
+    assert event["strict_boxed"] and event["terminal_box_present"] and event["box_count"] == 1
+    assert event["equation_count"] == event["verified_equation_count"] == 1
+    assert not event["literal_rhs_8_seen"] and not event["supports_total"]
+    assert event["repetition_penalty"] == 1.02 and event["finish_reason"] == "stop"
+    assert "cups" not in str(exc.value) and "8 = 3 + 5" not in str(exc.value)
 
 
 def test_stress_canary_distinguishes_formatting_from_algebra(tmp_path, monkeypatch):
@@ -2428,7 +2452,7 @@ def test_stress_canary_distinguishes_formatting_from_algebra(tmp_path, monkeypat
                    "2-D", "Step 1 - a 3-cup group"):
         assert exp.qualify_stress()["numeric_only"] == "PASS", prefix
     for prefix in ("let x", "x-4", "4-y", "3*x*4", "4 * x", "2-D=1"):
-        with pytest.raises(RuntimeError, match="alg_match='"):
+        with pytest.raises(RuntimeError, match='"algebra_detected":true'):
             exp.qualify_stress()
 
 
