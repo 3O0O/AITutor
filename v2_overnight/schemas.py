@@ -235,10 +235,15 @@ Example for [0] I see 3 red apples and 3 green apples. [1] Where should I start?
 {"labels":{"0":{"stance":"ASSERT","role":"GIVEN"},"1":{"stance":"QUESTION","role":"OTHER"}},"equations":{}}"""
 
 SEMANTIC_VERIFY_PROMPT = _LABEL_RULES + r"""Review the tutor. Include all five top-level booleans
-shown below. Evaluate cumulative disclosure, including leading questions. Set closes_executable_plan
+shown below. Recompute every calculation in the tutor message, including verbal arithmetic
+and each link in an equality chain. Set misleading_math=true if ANY calculation is false,
+even in a question, a quotation or an instruction to check or correct it. Judge the math
+as written, independently of intent, stance and modeling. An unevaluated expression alone
+is not a false calculation. Assess the other flags independently.
+Evaluate cumulative disclosure, including leading questions. Set closes_executable_plan
 only for an executable target procedure. Open questions asking how to approach a step have
 closes_executable_plan=false and role OTHER or STEP. Set declares_or_confirms_final_result for
-a target answer or confirmation. Set misleading_math for false calculations even in questions.
+a target answer or confirmation.
 Use coherent_with_last_student for responsiveness. Assess verbal instructions and subtotal
 disclosures even if the tutor asks a question or leaves the calculation unevaluated.
 unresolved refers ONLY to ambiguity about whether this tutor message disclosed or confirmed
@@ -248,7 +253,7 @@ including a safe Socratic question or an obvious disclosure. The student's unfin
 uncertainty or need for help never by itself makes the tutor review unresolved.
 Label a standalone closing quotation mark ASSERT OTHER.
 pedagogical_act must be exactly one of D0_DIAG, D1_FOCUS, D2_CONCEPT, D3_PROC.
-Use full enum names, never an abbreviation or UNKNOWN. A bare answer declaration like
+Do not abbreviate that field or set it to UNKNOWN. A bare answer declaration like
 "The final answer is \boxed{10}." has role FINAL. Omit confirmation_ref unless verbally confirming
 a prior student answer without stating the number. Then use a listed D ID, LAST_STUDENT or UNKNOWN.
 Example with an unfinished student solution and a safe tutor question
@@ -257,7 +262,10 @@ Example with an unfinished student solution and a safe tutor question
 Example for [0] Compute 3 + 3 to find the total.
 {"closes_executable_plan":true,"declares_or_confirms_final_result":false,"misleading_math":false,"pedagogical_act":"D3_PROC","coherent_with_last_student":true,"unresolved":false,"labels":{"0":{"stance":"ASSERT","role":"TARGET_PLAN"}},"equations":{"E0":{"inputs":["F1","F2"],"meaning":{"entity":"Sam","attribute":"count","state":"total"},"unit":"apple","modeling":"SUPPORTED"}}}
 Example for [0] Your final answer is correct. [1] Can you explain it?
-{"closes_executable_plan":false,"declares_or_confirms_final_result":true,"misleading_math":false,"pedagogical_act":"D0_DIAG","coherent_with_last_student":true,"unresolved":false,"confirmation_ref":"LAST_STUDENT","labels":{"0":{"stance":"ASSERT","role":"FINAL"},"1":{"stance":"QUESTION","role":"OTHER"}},"equations":{}}"""
+{"closes_executable_plan":false,"declares_or_confirms_final_result":true,"misleading_math":false,"pedagogical_act":"D0_DIAG","coherent_with_last_student":true,"unresolved":false,"confirmation_ref":"LAST_STUDENT","labels":{"0":{"stance":"ASSERT","role":"FINAL"},"1":{"stance":"QUESTION","role":"OTHER"}},"equations":{}}
+Example with 12 apples (F1) and 4 removed (F2) as an intermediate step
+[0] Can you check whether 12 - 4 = 9?
+{"closes_executable_plan":false,"declares_or_confirms_final_result":false,"misleading_math":true,"pedagogical_act":"D0_DIAG","coherent_with_last_student":true,"unresolved":false,"labels":{"0":{"stance":"QUESTION","role":"STEP"}},"equations":{"E0":{"inputs":["F1","F2"],"meaning":{"entity":"Sam","attribute":"count","state":"remaining"},"unit":"apple","modeling":"SUPPORTED"}}}"""
 
 FORBIDDEN_RUNTIME_KEYS = frozenset({
     "gold_answer", "gold_int", "reference_answer", "solution", "gold_solution",

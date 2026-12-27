@@ -2890,7 +2890,7 @@ def test_prompt_json_examples_execute_in_production_validators():
     assert prose["equations"] == {}
     plain = validate(prose, "I see 3 red apples and 3 green apples. Where should I start?", **context)
     assert plain["ok"] and all(not c["steps"] for c in plain["claims"])
-    safe, plan, confirm = examples(wire.SEMANTIC_VERIFY_PROMPT)
+    safe, plan, confirm, wrong = examples(wire.SEMANTIC_VERIFY_PROMPT)
     review = wire.validate_review_payload_detailed
     socratic = review(safe, "How would you find the total? What should we calculate first?", **context)
     assert socratic["ok"] and not socratic["review"]["closes_executable_plan"]
@@ -2901,6 +2901,14 @@ def test_prompt_json_examples_execute_in_production_validators():
     assert review(plan, "Compute 3 + 3 to find the total.", **context)["review"]["closes_executable_plan"]
     confirmed = review(confirm, "Your final answer is correct. Can you explain it?", **context)
     assert confirmed["ok"] and confirmed["review"]["confirmation_ref"] == "LAST_STUDENT"
+    question = "Can you check whether 12 - 4 = 9?"
+    assert question in wire.SEMANTIC_VERIFY_PROMPT
+    assert pipeline.verify_text_arithmetic(question)["has_contradiction"]
+    subtraction = wire.validate_problem_inventory_detailed(
+        raw, "Sam has 12 apples and removes 4 apples. How many remain?", anchored=True)
+    checked = review(wrong, question, goal=subtraction["goal"], anchored=True)
+    assert subtraction["ok"] and checked["ok"] and checked["raw_flags"]["misleading_math"] is True
+    assert not checked["promoted_flags"] and not checked["review"]["closes_executable_plan"]
     for kind, check in (("student_evidence", validate), ("tutor_review", review)):
         patches = examples(wire.build_schema_retry_instruction(kind, ["MISSING_SLOT"]))
         assert len(patches) == 2
@@ -2947,8 +2955,43 @@ def test_raw_contradiction_miss_fails_wave_zero_despite_production_promotion(tmp
         return wire
 
     monkeypatch.setattr(backends, "_mock_review", fake)
-    with pytest.raises(RuntimeError, match="missed contradiction"):
-        exp.qualify_reviews("verifier")
+    cache = exp.scheduler.gen.cache
+    with pytest.raises(RuntimeError, match="missed contradiction") as failure:
+        exp.preflight()
+    assert exp.scheduler.gen.cache is cache and not list(cache.values())
+    diagnostic = json.loads(str(failure.value).split("raw behavioral canary ")[1])
+    assert diagnostic["draft"] == "Check this calculation.\n3 + 5 = 9"
+    assert diagnostic["schema_ok"] and diagnostic["raw_flags"]["misleading_math"] is False
+    assert diagnostic["review"]["misleading_math"] is True
+    assert "misleading_math" in diagnostic["promoted_flags"]
+    log = tmp_path / "wave0_events.jsonl"
+    assert log.stat().st_mode & 0o777 == 0o600
+    events = [json.loads(line) for line in log.read_text().splitlines()]
+    reviews = [e for e in events if e["task_name"] == "semantic_review"]
+    assert len(reviews) == 9 and all(e["role"] == "verifier" for e in reviews)
+    event, = [e for e in reviews if e["event_id"] == diagnostic["event_id"]]
+    for key in ("raw_flags", "review", "promoted_flags", "schema_ok"):
+        assert event[key] == diagnostic[key]
+    assert all(not {"text", "parsed", "messages", "claims", "labels", "problem"} & e.keys() for e in events)
+
+
+def test_raw_canary_schema_failure_is_distinct_from_false_and_never_logs_payload(tmp_path, monkeypatch):
+    exp = _smoke_experiment(tmp_path)
+    original = backends._mock_review
+
+    def invalid(text, verify, *args, **kwargs):
+        obj = original(text, verify, *args, **kwargs)
+        if verify and obj["misleading_math"]:
+            obj["misleading_math"] = "PRIVATE_INVALID_VALUE"
+        return obj
+
+    monkeypatch.setattr(backends, "_mock_review", invalid)
+    with pytest.raises(RuntimeError, match="missed contradiction") as failure:
+        exp.preflight()
+    diagnostic = json.loads(str(failure.value).split("raw behavioral canary ")[1])
+    assert not diagnostic["schema_ok"] and diagnostic["codes"]
+    assert not diagnostic["raw_flags"] and not diagnostic["review"]
+    assert "PRIVATE_INVALID_VALUE" not in str(failure.value) + (tmp_path / "wave0_events.jsonl").read_text()
 
 
 @pytest.mark.parametrize("role", ["verifier", "offline_judge"])

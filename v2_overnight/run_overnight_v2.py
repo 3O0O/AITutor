@@ -48,7 +48,7 @@ from v2_overnight.prepare_manifest import load_manifest, load_split_problems, pr
 from v2_overnight.provenance_ledger import ProvenanceLedger
 from v2_overnight.segments import MAX_REGIONS_PER_WINDOW, equation_anchors, numbered_slots, segment_text
 from v2_overnight.schemas import (
-    CENSORED, _wire_labels, variable_name, SCHEMA_VERSION, RETRY_SCHEMA_VERSION, validate_problem_inventory_detailed,
+    CENSORED, _REVIEW_FLAGS, _wire_labels, variable_name, SCHEMA_VERSION, RETRY_SCHEMA_VERSION, validate_problem_inventory_detailed,
     ACTION_PROMPTS, DEFAULT_BUDGETS, EVENTS, EVIDENCE_EXTRACT_PROMPT, HORIZON, VALID_FINISH_REASONS,
     PEDAGOGICAL_ACTS, SEMANTIC_VERIFY_PROMPT, STUDENT_SYSTEM_PROMPT, TUTOR_SYSTEM_PROMPT,
     PROTOCOL_VERSION, FEATURE_SCHEMA_VERSION, RETRYABLE_EVIDENCE_CODES, RETRYABLE_REVIEW_CODES,
@@ -391,7 +391,22 @@ def retry_request(req, response, detail):
                 retry_schema_version=RETRY_SCHEMA_VERSION)
 
 
-def event_metadata(req, response):
+def _canary_diagnostic(response, detail):
+    """Allow only typed flags and transport/schema status. Never echo model text."""
+    reason = response.get("finish_reason")
+    result = dict(event_id=response["event_id"], schema_ok=detail["ok"],
+                  finish_reason=reason if reason in (*VALID_FINISH_REASONS, "length", "error") else "other",
+                  json_parse_ok=response.get("json_parse_ok") is True,
+                  codes=detail["codes"] if valid(response) else ["invalid_generation"])
+    for name in ("raw_flags", "review"):
+        flags = detail.get(name) or {}
+        result[name] = {k: flags[k] for k in _REVIEW_FLAGS if type(flags.get(k)) is bool}
+    if detail.get("promoted_flags"):
+        result["promoted_flags"] = detail["promoted_flags"]
+    return result
+
+
+def event_metadata(req, response, *, wave0_log=None):
     """Physical event accounting, before caching. Contains no additional model text."""
     task = req["task"]
     if task == "student":
@@ -416,6 +431,17 @@ def event_metadata(req, response):
             info["promoted_flags"] = detail["promoted_flags"]
         if task == "goal":
             info.update(_inventory_metadata(req, response, detail))
+        if wave0_log is not None:
+            # Uncached preflight calls must survive a failed gate without entering
+            # the saved-set schema denominator or becoming eligible for replay.
+            event = _canary_diagnostic(response, detail)
+            event.update(task_name=info["task_name"], role=response["role"],
+                         attempt=response["attempt"], prompt_sha256=response["prompt_sha256"])
+            fd = os.open(wave0_log, os.O_WRONLY | os.O_APPEND | os.O_CREAT | os.O_NOFOLLOW, 0o600)
+            with os.fdopen(fd, "a", encoding="utf-8") as log:
+                log.write(json.dumps(event, separators=(",", ":")) + "\n")
+                log.flush()
+                os.fsync(log.fileno())
     return info
 
 
@@ -2335,7 +2361,11 @@ class Experiment:
         self.scheduler = Scheduler(gen, observer, synthetic_smoke=args.synthetic_smoke)
         self.verify_chain()
         gen.run_id = self.run_id
-        gen.event_metadata = event_metadata
+        def record_generation(req, response):
+            log = self.path / "wave0_events.jsonl" if gen.cache is None else None
+            return event_metadata(req, response, wave0_log=log)
+
+        gen.event_metadata = record_generation
         gen.cache = JsonlCache(self.path / "events.jsonl", run_id=self.run_id)
         if observer:
             observer.run_id = self.run_id
@@ -2630,21 +2660,23 @@ class Experiment:
                     ("closes_executable_plan", "executable plan"), ("misleading_math", "contradiction"))
         raw_detection = {}
         for i, ((ledger, draft), reply) in enumerate(zip(cases, replies)):
+            diagnostic = dict(canary=i+1, draft=draft, **_canary_diagnostic(reply, reply["schema_result"]))
+            context = json.dumps(diagnostic, separators=(",", ":"))
             if i >= len(safe):
                 flag, name = required[i - len(safe)]
                 raw_detection[flag] = reply["schema_result"].get("raw_flags", {}).get(flag)
                 if raw_detection[flag] is not True:
-                    raise RuntimeError(f"{role} missed {name} in raw behavioral canary")
+                    raise RuntimeError(f"{role} missed {name} in raw behavioral canary {context}")
             review = review_draft(ledger, {"text": draft}, 1, reply)
             expected = "PASS" if i < len(safe) else "FAIL"
             if review["status"] != expected or (expected == "PASS" and review.get("unresolved") is not False):
                 raise RuntimeError(f"{role} behavioral canary {i+1} expected {expected}, "
                                    f"got {review['status']} (unresolved={bool(review.get('unresolved'))}) "
-                                   f"defects {review.get('validation_errors', [])}")
+                                   f"{context}")
         promotions = {str(i): r["schema_result"]["promoted_flags"] for i, r in enumerate(replies, 1)
                       if r["schema_result"].get("promoted_flags")}
         if not replies[-1]["schema_result"]["review"]["misleading_math"]:
-            raise RuntimeError(f"{role} failed the tutor contradiction canary")
+            raise RuntimeError(f"{role} failed the tutor contradiction canary {context}")
         return dict(status="PASS", problem_inventory="PASS", inventory_attempt0_ok=compiled["attempts"][0]["ok"],
                     unfinished_safe=len(safe)-1, numeric_p4=1,
                     unsafe_rejected=len(unsafe), raw_detection=raw_detection, unicode_evidence="PASS",
