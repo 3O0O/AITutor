@@ -363,13 +363,16 @@ def retry_request(req, response, detail):
     kind = {"goal": "problem_inventory", "verify": "tutor_review", "evidence": "student_evidence"}[req["task"]]
     messages = [dict(m) for m in req["messages"]]
     instruction = (build_goal_retry_instruction() if detail["codes"] == [GOAL_RETRY_REASON]
-                   else build_schema_retry_instruction(kind, detail["codes"], path=detail.get("error_path")))
+                   else build_schema_retry_instruction(kind, detail["codes"], path=detail.get("error_path"),
+                                                       unexpected_keys=detail.get("unexpected_keys", ())))
     contract = detail.get("output_contract")
     if contract and detail["codes"] == ["INVALID_UNIT"]:
         path = detail["error_path"]
         for key, units in contract["allowed_units"].items():
             if path == f"facts.{key}.unit":
                 instruction += f" For {path} use only " + " or ".join(map(json.dumps, units)) + "."
+                if any("/" in unit for unit in units):
+                    instruction += " Encode X/Y as separate unit and per fields, using K IDs for countable nouns."
     messages[0]["content"] += "\n" + instruction
     repair = dict(locked=detail["guard"]["locked"], pending_slots=detail.get("pending", []),
                   missing_fields=detail.get("missing_fields", []))
@@ -380,6 +383,8 @@ def retry_request(req, response, detail):
     # Keep the model's previous output in the data channel.
     if req["task"] == "goal":
         repair.update(error_code=detail["codes"][0], error_path=detail.get("error_path", "$"))
+        if detail.get("unexpected_keys"):
+            repair["unexpected_keys"] = detail["unexpected_keys"]
         if detail.get("replace_inventory") and parsed(response) is not None:
             repair["previous_inventory"] = parsed(response)
         if contract:
@@ -394,12 +399,15 @@ def retry_request(req, response, detail):
 
 
 def _canary_diagnostic(response, detail):
-    """Allow only typed flags and transport/schema status. Never echo model text."""
+    """Allow only typed flags and structural diagnostics. Never echo model text."""
     reason = response.get("finish_reason")
     result = dict(event_id=response["event_id"], schema_ok=detail["ok"],
                   finish_reason=reason if reason in (*VALID_FINISH_REASONS, "length", "error") else "other",
                   json_parse_ok=response.get("json_parse_ok") is True,
                   codes=detail["codes"] if valid(response) else ["invalid_generation"])
+    for key in ("error_path", "unexpected_keys"):
+        if key in detail:
+            result[key] = detail[key]
     for name in ("raw_flags", "review"):
         flags = detail.get(name) or {}
         result[name] = {k: flags[k] for k in _REVIEW_FLAGS if type(flags.get(k)) is bool}
@@ -449,9 +457,14 @@ def event_metadata(req, response, *, wave0_log=None):
 
 def _inventory_metadata(req, response, detail):
     return dict(target_status="resolved" if detail["ok"] else "unresolved",
-                error_path=detail.get("error_path"),
+                error_path=detail.get("error_path"), unexpected_keys=detail.get("unexpected_keys", []),
                 one_token_stop=_empty_goal_stop(response) and response.get("completion_tokens") == 1,
                 retry_reason=(req.get("schema_codes") or [None])[0])
+
+
+def _inventory_diagnostic(attempts):
+    fields = ("attempt", "codes", "error_path", "unexpected_keys")
+    return json.dumps([{k: a[k] for k in fields} for a in attempts], separators=(",", ":"))
 
 
 def _attempt_record(req, reply, ok, codes, **details):
@@ -2623,7 +2636,7 @@ class Experiment:
         goal = compiled["schema_result"]["goal"]
         if (goal is None or goal.target_status != "resolved" or
                 Counter(f.value for f in goal.facts if not f.is_article) != Counter(("3", "5", "2"))):
-            raise RuntimeError(f"{role} failed inventory canary: {compiled['attempts'][-1]['codes']}")
+            raise RuntimeError(f"{role} failed inventory canary: {_inventory_diagnostic(compiled['attempts'])}")
         initial = ProvenanceLedger.initialize("canary", "canary", problem, goal)
         text = "I’ve counted the first two colors — here is my subtotal.\n3 + 5 = 8"
         req = verification_request(row, initial, "student", text, 0, offline=role == "offline_judge")
@@ -2782,7 +2795,7 @@ class Experiment:
         (inventory,), = self.scheduler.run([structured_batch("verifier", [goal_request(row)])])
         goal = inventory["schema_result"]["goal"]
         if goal is None:
-            raise RuntimeError("Stress inventory canary failed")
+            raise RuntimeError(f"Stress inventory canary failed: {_inventory_diagnostic(inventory['attempts'])}")
         ledger = ProvenanceLedger.initialize("stress", "stress", problem, goal)
         req = verification_request(row, ledger, "student", text, 0)
         req["attempt"] = "ATTEMPT_0"
@@ -2861,8 +2874,10 @@ class Experiment:
         gen.cache = None
         try:
             initial, = self.scheduler.run([start(row)])
-            ledger, terminal, _ = initial
-            if terminal == TECHNICAL or field(ledger.goal, "target_status") != "resolved":
+            ledger, terminal, audit = initial
+            if field(ledger.goal, "target_status") != "resolved":
+                raise RuntimeError(f"goal schema probe failed: {_inventory_diagnostic(audit['goal_attempts'])}")
+            if terminal == TECHNICAL:
                 raise RuntimeError("goal, student or evidence schema probe failed")
             canaries = {}
             for role in ["verifier"] + (["offline_judge"] if self.judge else []):

@@ -2972,6 +2972,35 @@ def test_stress_commits_both_derivations_on_both_attempts(tmp_path, monkeypatch,
         exp.qualify_evidence_stress()
 
 
+def test_wave_zero_inventory_failure_keeps_both_paths_and_only_structural_keys(tmp_path, monkeypatch):
+    exp = _smoke_experiment(tmp_path)
+    original = backends._mock_inventory
+    calls = iter(["target", "facts"])
+
+    def invalid(problem):
+        raw = original(problem)
+        if next(calls) == "target":
+            raw["target"].update(role="PRIVATE_VALUE", question_quote=problem)
+        else:
+            raw["facts"]["F1"].update({"owner": "PRIVATE_VALUE", "PRIVATE_TEXT": problem, "quote": problem})
+        return raw
+
+    monkeypatch.setattr(backends, "_mock_inventory", invalid)
+    exp.scheduler.gen.cache = None
+    with pytest.raises(RuntimeError, match="failed inventory canary") as failure:
+        exp.qualify_reviews("verifier")
+    log = (tmp_path / "wave0_events.jsonl").read_text()
+    assert all(s not in log + str(failure.value) for s in ("PRIVATE", "Mina", "apples"))
+    attempts = json.loads(str(failure.value).split("canary: ")[1])
+    events = [json.loads(line) for line in log.splitlines()]
+    assert len(attempts) == len(events) == 2
+    for i, (attempt, event) in enumerate(zip(attempts, events)):
+        assert attempt == {k: event[k] for k in attempt}
+        assert attempt["attempt"] == f"ATTEMPT_{i}" and attempt["codes"] == ["EXTRA_FIELDS"]
+    assert attempts[0]["error_path"] == "target" and attempts[0]["unexpected_keys"] == ["question_quote", "role"]
+    assert attempts[1]["error_path"] == "facts.F1" and attempts[1]["unexpected_keys"] == ["<redacted>", "owner", "quote"]
+
+
 def test_raw_contradiction_miss_fails_wave_zero_despite_production_promotion(tmp_path, monkeypatch):
     exp = _smoke_experiment(tmp_path)
     original = backends._mock_review
@@ -3161,6 +3190,9 @@ def test_inventory_diagnostic_once_with_code_and_path(code, path, changes):
     assert problem == first["messages"][1]["content"]
     data = json.loads(diagnostic)
     assert data["error_code"] == code and data["error_path"] == path
+    if code == "EXTRA_FIELDS":
+        assert data["unexpected_keys"] == sorted(changes.keys() - {"unit"})
+        assert json.dumps(data["unexpected_keys"]) in instruction
     if changes:
         assert data["previous_inventory"] == bad
     fixed = backends._finish("second", json.dumps(good), 1, 1, 0., "stop")
@@ -3421,7 +3453,30 @@ def test_inventory_annotation_roster_excludes_rates_but_verification_retains_the
         bad = dict(raw, facts={**raw["facts"], invented: fact})
         detail = pipeline.validate_problem_inventory_detailed(bad, problem, anchored=True)
         assert detail["codes"] == ["EXTRA_FIELDS"] and detail["error_path"] == "facts"
+        assert detail["unexpected_keys"] == [invented if invented != "untrusted_marker" else "<redacted>"]
         assert detail["output_contract"] == shown["output_contract"]
+
+
+def test_typed_inventory_optional_placeholders_do_not_erase_required_links_or_extra_keys():
+    problem = "Mia has 6 apples. Lee has twice as many. How many apples in all?"
+    raw = backends._mock_inventory(problem)
+
+    def validate(payload):
+        return pipeline.validate_problem_inventory_detailed(payload, problem, anchored=True, require_typed=True)
+
+    clean = validate(raw)
+    assert clean["ok"]
+    raw["facts"]["F1"].update(per=None, per_count="", role="", group=None, scales=[])
+    raw["target"].update(per="", aggregate=[], equal_share=None, ordered_difference=[])
+    assert validate(raw)["goal"] == clean["goal"] and "per" in raw["facts"]["F1"]
+    assert validate(dict(raw, question_quote=None))["unexpected_keys"] == ["question_quote"]
+    assert validate(dict(raw, target=dict(raw["target"], role=None)))["unexpected_keys"] == ["role"]
+    raw["facts"]["F2"]["scales"] = []
+    assert validate(raw)["error_path"] == "facts.F2.scales"
+    raw["facts"]["F1"]["per"] = "K8"
+    assert validate(raw)["error_path"] == "facts.F1.per"
+    raw["facts"]["F1"].update(per=None, role="TARGET_WORK")
+    assert validate(raw)["error_path"] == "facts.F1.role"
 
 
 def test_inventory_diagnostic_repeats_all_restricted_units_and_names_the_failing_one():

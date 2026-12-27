@@ -13,8 +13,9 @@ from .math_core import (
     NUMBER_WORDS as _NUMBER_WORDS, SMALL_NUMBERS as _SMALL, TENS as _TENS,
 )
 from .schemas import (
-    GoalContract, ProblemFact, TargetSpec, PHYSICAL_IDS, PROBLEM_INVENTORY_PROMPT, build_schema_retry_instruction,
-    canonical_digest, require_keys, short_label, validate_problem_inventory, validate_problem_inventory_detailed,
+    GoalContract, ProblemFact, SchemaDefect, TargetSpec, PHYSICAL_IDS, PROBLEM_INVENTORY_PROMPT,
+    build_schema_retry_instruction, canonical_digest, require_keys, short_label,
+    validate_problem_inventory, validate_problem_inventory_detailed,
 )
 
 
@@ -111,9 +112,12 @@ def _inventory_entry(path):
     try:
         yield
     except (ValueError, TypeError, ArithmeticError) as exc:
-        field = {"AMBIGUOUS_QUOTE": ".quote", "INVALID_UNIT": ".unit",
-                 "INVALID_CONVENTION": ".convention_id", "INVALID_ENUM": ".kind"}.get(str(exc), "")
-        exc.inventory_path = path + field
+        field = getattr(exc, "field", None) or {
+            "AMBIGUOUS_QUOTE": "quote", "INVALID_UNIT": "unit",
+            "INVALID_CONVENTION": "convention_id", "INVALID_ENUM": "kind",
+        }.get(str(exc))
+        if not getattr(exc, "inventory_path", None):
+            exc.inventory_path = f"{path}.{field}" if field else path
         raise
 
 
@@ -336,10 +340,10 @@ def _source_role(problem, end, unit, value, role=""):
         marker = re.match(r"[-\s]+(\w+)", problem[end:])
         if marker and marker[1].lower() in {"full", "filled"}:
             if role not in {"", "fill"}:
-                raise ValueError("INVALID_SCOPE")
+                raise SchemaDefect("INVALID_SCOPE", field="role")
             return "fill"
     if role == "fill":
-        raise ValueError("INVALID_SCOPE")
+        raise SchemaDefect("INVALID_SCOPE", field="role")
     return role
 
 
@@ -434,6 +438,13 @@ _MONEY = {"USD", "cent", "penny", "nickel", "dime", "quarter"}
 _CONSTRAINTS = ("ordered_difference", "equal_share", "aggregate")
 
 
+def _tag(raw, field):
+    try:
+        return short_label(raw[field])
+    except ValueError as exc:
+        raise SchemaDefect("INVALID_PAYLOAD", field=field) from exc
+
+
 def _kinds(problem, raw):
     if not isinstance(raw, dict) or len(raw) > 64 or set(raw) != {f"K{i+1}" for i in range(len(raw))}:
         raise ValueError("INVALID_PAYLOAD")
@@ -451,50 +462,48 @@ def _kinds(problem, raw):
 
     names = {}
     for key in sorted(raw, key=lambda k: int(k[1:])):
-        name = short_label(raw[key])
+        name = _tag(raw, key)
         if not re.fullmatch(r"[A-Za-z]+(?:[ _-][A-Za-z]+)*", name) or len(name) > 32:
-            raise ValueError("INVALID_UNIT")
+            raise SchemaDefect("INVALID_UNIT", field=key)
         parts = re.split(r"[ _-]", name.lower())
         head = "_".join(parts).partition("_of_")[0]
         display = canonical_unit(head)
         if (not grounded(parts) or canonical_unit(head.split("_")[-1]) in PHYSICAL_UNITS
                 or display in names.values() or canonical_unit(display) != display):
-            raise ValueError("INVALID_UNIT")
+            raise SchemaDefect("INVALID_UNIT", field=key)
         names[key] = display
     return names
 
 
 def _signature(raw, kinds, *, target=False):
-    def atom(token):
-        name = short_label(token)
+    def atom(field):
+        name = _tag(raw, field)
         if name in kinds:
             return name
         unit = canonical_unit(name) if re.fullmatch(r"[a-zA-Z]+|1|[$¢]", name) else ""
         if unit not in PHYSICAL_UNITS:
-            raise ValueError("INVALID_UNIT")
+            raise SchemaDefect("INVALID_UNIT", field=field)
         return unit
 
-    if "owner" in raw and "entity" in raw:
-        raise ValueError("EXTRA_FIELDS")
     if "owner" not in raw and "entity" not in raw:
-        raise ValueError("MISSING_FIELD")
-    sort = atom(raw["unit"])
-    per = atom(raw["per"]) if "per" in raw else ""
+        raise SchemaDefect("MISSING_FIELD", field="entity")
+    sort = atom("unit")
+    per = atom("per") if "per" in raw else ""
     if per in ("1", sort):
-        raise ValueError("INVALID_UNIT")
-    values = dict(entity=short_label(raw.get("owner", raw.get("entity"))),
-                  attribute=short_label(raw["attribute"]), state=short_label(raw["state"]),
+        raise SchemaDefect("INVALID_UNIT", field="per")
+    values = dict(entity=_tag(raw, "owner" if "owner" in raw else "entity"),
+                  attribute=_tag(raw, "attribute"), state=_tag(raw, "state"),
                   unit=kinds.get(sort, sort), sort_id=sort, per=per)
     if per:
         values["unit"] += "/" + kinds.get(per, per)
     if not target:
         role = raw.get("role", "")
-        if role not in _ROLES:
-            raise ValueError("INVALID_ENUM")
+        if not isinstance(role, str) or role not in _ROLES:
+            raise SchemaDefect("INVALID_ENUM", field="role")
         values["role"] = role
         for key in ("per_count", "group"):
             if key in raw:
-                values[key] = short_label(raw[key])
+                values[key] = _tag(raw, key)
     return values
 
 
@@ -548,7 +557,7 @@ def _bound_inventory(problem, facts, raw, sentences, fields):
                 count = refs.get(q.per_count)
                 if (not count or count.kind != "EXPLICIT" or count.per or count.is_article
                         or q.per != count.sort_id or not count.value.isdigit() or int(count.value) < 2):
-                    raise ValueError("INVALID_UNIT")
+                    raise SchemaDefect("INVALID_UNIT", field="per_count")
                 basis = "pair" if count.value == "2" else "bundle"
                 q = replace(q, unit=q.unit.split("/")[0] + "/" + basis)
             # A printed bundle size cannot be relabelled as a single-item price.
@@ -557,17 +566,19 @@ def _bound_inventory(problem, facts, raw, sentences, fields):
                 if (prior.value.isdigit() and int(prior.value) > 1 and prior.sort_id.startswith("K")
                         and problem[prior.span[1]:a].strip().rstrip("$ ").lower() == "for"
                         and q.per_count != prior.fact_id):
-                    raise ValueError("INVALID_UNIT")
+                    raise SchemaDefect("INVALID_UNIT", field="per_count")
 
             annotation = raw["facts"][q.fact_id]
             basis = annotation.get("scales")
             if isinstance(basis, str):
                 basis = [basis] if basis in refs else [p.fact_id for p in facts if p.group and p.group == basis]
-            scales = _ids(basis, refs, signed=True) if "scales" in annotation else ()
-            if (scales and q.unit != "1" or q.role == "rate" and not q.per or
-                    not scales and (q.role in {"fill", "scale"} or q.unit == "1" and
-                                    (q.kind == "LINGUISTIC" or q.quote.endswith("%") or "/" in q.value))):
-                raise ValueError("INVALID_SCOPE")
+            if q.role == "rate" and not q.per:
+                raise SchemaDefect("INVALID_UNIT", field="per")
+            with _inventory_entry(f"facts.{q.fact_id}.scales"):
+                scales = _ids(basis, refs, signed=True) if "scales" in annotation else ()
+                if (scales and q.unit != "1" or not scales and (q.role in {"fill", "scale"} or
+                        q.unit == "1" and (q.kind == "LINGUISTIC" or q.quote.endswith("%") or "/" in q.value))):
+                    raise ValueError("INVALID_SCOPE")
             edges[q.fact_id] = [k.removeprefix("-") for k in scales]
             facts[i] = replace(q, scales=scales)
 
@@ -575,7 +586,7 @@ def _bound_inventory(problem, facts, raw, sentences, fields):
     try:
         TopologicalSorter(edges).prepare()
     except CycleError as exc:
-        raise ValueError("INVALID_SCOPE") from exc
+        raise SchemaDefect("INVALID_SCOPE", path=f"facts.{exc.args[1][0]}.scales") from exc
 
     target = raw["target"]
     for field in _CONSTRAINTS:
@@ -604,21 +615,41 @@ def _bound_inventory(problem, facts, raw, sentences, fields):
                 fields[field] = _ids(ids, refs, 2 if field == "ordered_difference" else None)
 
 
+def _omit_empty_options(tag, optional):
+    """Only declared optional slots can be absent. Keep false, zero and unknown keys for validation."""
+    if not isinstance(tag, dict):
+        return tag
+    return {k: v for k, v in tag.items() if not (
+        k in optional and (v is None or v == "" or v == [] and k in ("scales", *_CONSTRAINTS)))}
+
+
 def _annotated_inventory(raw, problem, kinds):
     typed = kinds is not None
     tags = ("attribute", "state", "unit") if typed else ("entity", "attribute", "state", "unit")
-    common = ("entity", "owner", "per") if typed else ()
-    options = ("use", *common, "group", "role", "per_count", "scales") if typed else ("use",)
+    fact_options = ("use", "per", "per_count", "group", "role", "scales") if typed else ("use",)
+    target_options = ("target_sentence_idx", "per", *_CONSTRAINTS) if typed else ("target_sentence_idx",)
+
+    def allowed(tag, options):
+        # Keep the legacy owner alias exclusive with the canonical entity key.
+        if not typed or not isinstance(tag, dict):
+            return options
+        return (*options, "entity" if "entity" in tag else "owner")
+
+    if typed:
+        raw = _omit_empty_options(raw, ("target_sentence_idx",))
+        raw["target"] = _omit_empty_options(raw["target"], target_options)
+        raw["facts"] = {k: _omit_empty_options(v, fact_options) for k, v in raw["facts"].items()}
     target, facts = raw["target"], raw["facts"]
     sentences, default = _sentences(problem)
     with _inventory_entry("target"):
-        require_keys(target, (*tags, "scope"), ("target_sentence_idx", *common, *(_CONSTRAINTS if typed else ())))
+        require_keys(target, (*tags, "scope"), allowed(target, target_options))
         if "target_sentence_idx" in raw and "target_sentence_idx" in target:
-            raise ValueError("EXTRA_FIELDS")
+            raise SchemaDefect("EXTRA_FIELDS", unexpected=["target_sentence_idx"])
         index = raw.get("target_sentence_idx", target.get("target_sentence_idx", default))
         key = f"Q{index}" if type(index) is int else index
         if not isinstance(key, str) or key not in sentences:
-            raise ValueError("INVALID_PAYLOAD")
+            path = "target_sentence_idx" if "target_sentence_idx" in raw else "target.target_sentence_idx"
+            raise SchemaDefect("INVALID_PAYLOAD", path=path)
         quote, span = sentences[key]
         semantics = _signature(target, kinds, target=True) if typed else _semantics(target, quote)
         fields = dict(quote=quote, span=span, **semantics)
@@ -629,8 +660,7 @@ def _annotated_inventory(raw, problem, kinds):
         selected = set(s.strip() for s in scope.split(","))
     anchors = _fact_anchors(problem)
     with _inventory_entry("facts"):
-        if facts.keys() - anchors.keys():
-            raise ValueError("EXTRA_FIELDS")
+        require_keys(facts, (), anchors)
     compiled = []
     for key, anchor in anchors.items():
         with _inventory_entry(f"facts.{key}"):
@@ -639,12 +669,13 @@ def _annotated_inventory(raw, problem, kinds):
                     continue
                 raise ValueError("MISSING_FIELD")
             tag = facts[key]
+            options = allowed(tag, fact_options)
             require_keys(tag, (), (*tags, *options))
             if type(tag.get("use", True)) is not bool:
                 raise ValueError("INVALID_PAYLOAD")
             if not tag.get("use", True):
                 if not anchor["optional"] and (scope == "all" or key in selected):
-                    raise ValueError("INVALID_SCOPE")
+                    raise SchemaDefect("INVALID_SCOPE", field="use")
                 continue
             require_keys(tag, tags, options)
             if typed:
@@ -675,8 +706,10 @@ def compile_inventory(raw, problem, problem_id, family_id, *, anchored=None):
                         and "quote" in raw["target"])
     require_keys(raw, ("facts", "target"), ("target_sentence_idx", "kinds") if anchored else ())
     facts, target = raw["facts"], raw["target"]
-    if not isinstance(problem, str) or len(problem) > 32768 or not isinstance(facts, dict) or len(facts) > 64:
+    if not isinstance(problem, str) or len(problem) > 32768:
         raise ValueError("INVALID_INVENTORY")
+    if not isinstance(facts, dict) or len(facts) > 64:
+        raise SchemaDefect("INVALID_PAYLOAD", path="facts")
     if not facts:
         raise ValueError("MISSING_FIELD")
     with _inventory_entry("kinds"):
