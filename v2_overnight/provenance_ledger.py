@@ -11,12 +11,9 @@ import re
 
 from sympy import Rational
 
-from .goal_spec import (
-    named_period, period_rate, price_aliases, proportional_fraction, same_target_scope,
-    scope_bounds, single_rate_basis, unit_after,
-)
+from .goal_spec import named_period, period_rate, price_aliases, same_target_scope, scope_bounds
 from .math_core import (
-    analyze, canonical_unit, combine_dimensions, grounded_numbers, matches_display_unit,
+    analyze, canonical_unit, combine_dimensions, convert, grounded_numbers, matches_display_unit,
     number_spans, parse_number, quantity_dimensions,
 )
 from .math_verifier import verify_text_arithmetic
@@ -29,6 +26,7 @@ from .submission import extract_submission, final_declaration_values
 
 
 VERIFIED, REFUTED, UNRESOLVED = "VERIFIED", "REFUTED", "UNRESOLVED"
+CONSTRAINT = "CONSTRAINT"
 PLAN, WITHDRAWN, EXPOSED = "PLAN", "WITHDRAWN", "EXPOSED"
 _OP = {"ADD": "+", "SUB": "-", "MUL": "*", "DIV": "/"}
 _TARGET = ("TARGET_WORK", "TARGET_WORK_FINAL", "TARGET_PLAN", "FINAL")
@@ -63,6 +61,7 @@ class Derivation:
     definition: str = ""
     witnesses: tuple[tuple[str, str], ...] = ()
     basis: tuple[tuple[str, str], ...] = ()
+    subjects: tuple[str, ...] = ()
 
     @property
     def assistance(self):
@@ -194,6 +193,7 @@ class _Bound:
     reciprocal: bool = False
     witnesses: tuple[tuple[str, str], ...] = ()
     basis: tuple[tuple[str, str], ...] = ()
+    subjects: tuple[str, ...] = ()
 
 
 _INFLOW = {"initial", "before", "added", "stock"}
@@ -214,67 +214,52 @@ def _names_result(scalar, result, peers):
         and all(p.entity != scalar.entity for p in peers if p is not scalar))
 
 
-_VOLUME_UNITS = frozenset("gallon gal liter ml milliliter quart pint cup fluid_ounce fl_oz cubic_meter cubic_foot".split())
-_CAPACITY = {"capacity", "volume", "amount"}
-_FILL_CUE = re.compile(r"(?:\s+|-)(?:full|filled)\b", re.I)
+def _dims(goal, unit):
+    # The compiler guarantees a bijection between display atoms and local sorts.
+    labels = {name: key for key, name in goal.kinds}
+    return tuple(sorted((labels.get(name, name), n) for name, n in quantity_dimensions(unit)))
 
 
-def _fill_fraction(scalar, problem):
-    # Anchors stop at the fraction. A legacy quote may include the adjective.
-    cue = _FILL_CUE.match(problem, scalar.span[1])
-    if not cue:
-        cue = _FILL_CUE.search(scalar.quote)
-        if not cue or len(scalar.quote[:cue.start()].split()) != 1:
-            return False
-    return 0 < parse_number(scalar.value) < 1
-
-
-def _scoped_factor(q, problem):
+def _scoped_factor(q):
     return (isinstance(q, ProblemFact) and q.unit == "1" and
-            (q.kind == "LINGUISTIC" or q.kind == "EXPLICIT" and
-             (q.attribute == "fill_level" or _fill_fraction(q, problem)
-              or proportional_fraction(problem, *q.span, q.value))))
+            (q.scales or q.kind == "LINGUISTIC" or q.attribute == "fill_level"
+             or "/" in q.quote and not q.quote.endswith("%")))
 
 
-def _lexical_scope(scalar, peers, dims, result, problem):
-    """A multiplier may name the subject being scaled or the resulting quantity."""
-    if not dims or (scalar.attribute == "count" and any(u in {"USD", "cent"} for u, _ in dims)):
+def _licenses(scalar, peers, basis, result, problem):
+    if not basis.dims or scalar.attribute == "count" and any(u in ("USD", "cent") for u, _ in basis.dims):
         return False
-    fill = _fill_fraction(scalar, problem)
-    if fill or scalar.attribute == "fill_level":
-        # A printed fill fraction scales one container's volume, never its price or a rate.
-        return bool(fill and result and len(peers) == 1 and scalar.attribute in _CAPACITY | {"fill_level"}
+    if scalar.scales and Counter(scalar.scales) != Counter(basis.subjects):
+        return False
+    if scalar.role == "fill" or scalar.attribute == "fill_level":
+        return bool(scalar.role == "fill" and result and len(peers) == 1
                     and peers[0].entity == scalar.entity == result[0]
-                    and peers[0].attribute in _CAPACITY and peers[0].unit in _VOLUME_UNITS)
-    if result and len(peers) == 1 and scalar.attribute in {"multiplier", "ratio", "fraction"}:
-        peer, = peers
-        # A generic label needs a printed basis in addition to matching
-        # owner and attribute. "Half of the eggs" cannot halve an expense.
-        if scalar.entity != peer.entity or result[:2] != (peer.entity, peer.attribute):
-            return False
-        phrase = re.split(r"[.;,?!]", problem[scalar.span[1]:scalar.span[1]+96], maxsplit=1)[0]
-        basis = peer.unit.partition("/")[2]
-        if basis:
-            return bool(single_rate_basis(scalar, peer.unit, problem)) or any(
-                canonical_unit(w) == basis for w in re.findall(r"\bper\s+([A-Za-z]+)\b", phrase, re.I))
-        part = re.match(r"\s+of\s+(?:the\s+)?([A-Za-z]{1,32})\b", phrase, re.I)
-        return bool(part and scalar.value.startswith("1/") and canonical_unit(part[1]) == peer.unit)
-    subjects = [p for p in peers if quantity_dimensions(p.unit) == dims
+                    and peers[0].attribute in {"capacity", "volume", "amount"}
+                    and peers[0].unit in {"gallon", "liter", "ml", "quart", "pint", "cup"}
+                    and 0 < parse_number(scalar.value) < 1)
+    if scalar.sort_id:
+        return bool(scalar.scales and (not result or result[0] == scalar.entity))
+    # Historical quoted fixtures carry a subject label in place of a typed link.
+    if scalar.attribute in {"multiplier", "ratio", "fraction"}:
+        peer = peers[0]
+        return bool(len(peers) == 1 and result and scalar.entity == peer.entity
+                    and result[:2] == _typed(peer)[:2] and peer.unit in _terms(problem[scalar.span[1]:].partition(".")[0], peer.unit))
+    subjects = [p for p in peers if quantity_dimensions(p.unit) == basis.dims
                 and p.attribute == scalar.attribute]
-    subject = _typed(scalar)[:3]
     return bool(subjects) and (_names_result(scalar, result, peers) or
-                               len(peers) == 1 and _typed(peers[0])[:3] == subject)
+                               len(peers) == 1 and _typed(peers[0])[:3] == _typed(scalar)[:3])
 
 
-def _bind(tree, parents, units, definitions, meaning, witnesses, problem, aliases):
+def _bind(math, parents, definitions, step, problem, aliases, goal):
     """Consume every leaf once, in written order, preserving typed source identity."""
+    tree, units = math.tree, math.operand_units
     index = position = 0
-    output = tuple(meaning[k] for k in ("entity", "attribute", "state"))
-    symbols, bindings = dict(witnesses), {}
+    output = tuple(step["meaning"][k] for k in ("entity", "attribute", "state"))
+    symbols, bindings = dict(math.witnesses), {}
 
     # The parser reads x*p/q left-to-right. Group only the exact printed
     # numerator and denominator of a single cited scalar, preserving leaf order.
-    if len(parents) == 2 and tree[0] == "/" and tree[1][0] == "*" and _scoped_factor(parents[1], problem):
+    if len(parents) == 2 and tree[0] == "/" and tree[1][0] == "*" and _scoped_factor(parents[1]):
         ratio = parse_number(parents[1].value)
         if 0 < ratio < 1 and (tree[1][2], tree[2]) == (("num", str(ratio.p)), ("num", str(ratio.q))):
             tree = ("*", tree[1][1], ("/", tree[1][2], tree[2]))
@@ -290,7 +275,14 @@ def _bind(tree, parents, units, definitions, meaning, witnesses, problem, aliase
                     and expected.q != 1 and parse_number(node[1][1]) == expected.p
                     and parse_number(node[2][1]) == expected.q)
         if op in ("num", "var") or fraction:
-            dims = quantity_dimensions(q.unit)
+            actual = q.unit
+            if right and parent_op == "/" and isinstance(q, ProblemFact):
+                # A printed bundle size is a conversion only when actually divided out.
+                rates = {f.unit.partition("/")[2] for f in goal.facts if f.per_count == q.fact_id}
+                if rates:
+                    _require(len(rates) == 1, "AMBIGUOUS_BASIS", UNRESOLVED)
+                    actual += "/" + next(iter(rates))
+            dims = _dims(goal, actual)
             _require(not getattr(q, "is_article", False) or dims, "UNSCOPED_CONSTANT")
             reciprocal = False
             if op == "var":
@@ -299,6 +291,21 @@ def _bind(tree, parents, units, definitions, meaning, witnesses, problem, aliase
                 literal = parse_number(node[1])
                 reciprocal = (not dims and parent_op == "/" and right and
                               expected.p == 1 and expected.q != 1 and literal == expected.q)
+                printed = units[position] if position < len(units) else ""
+                # An explicitly stated monetary result can license an exact
+                # denomination change on an unlabeled price, never a percentage.
+                if (not printed and literal != expected and actual.split("/")[0] == "cent"
+                        and math.rhs_unit == "USD" and math.operand_percent and not math.operand_percent[position]):
+                    printed = "USD"
+                if printed and not matches_display_unit(printed, actual):
+                    per = actual.partition("/")[2]
+                    dest = printed if "/" in printed or not per else printed + "/" + per
+                    try:
+                        converted = convert(expected, actual, dest)
+                    except ValueError:
+                        raise _Failure("UNIT", REFUTED)
+                    _require(converted == literal, "UNIT")
+                    actual, expected, dims = dest, converted, _dims(goal, dest)
                 _require(literal == expected or reciprocal, "OPERAND_MISMATCH", UNRESOLVED)
             if position in symbols:
                 name = symbols[position]
@@ -307,8 +314,7 @@ def _bind(tree, parents, units, definitions, meaning, witnesses, problem, aliase
             _require(not fraction or position + 1 not in symbols, "VARIABLE_SOURCE")
             for unit in units[position:position + (2 if fraction else 1)]:
                 if unit:
-                    _require(quantity_dimensions(unit) == dims or
-                             unit == "USD" and q.unit.startswith("USD/"), "UNIT")
+                    _require(_dims(goal, unit) == dims or matches_display_unit(unit, actual), "UNIT")
             position += 2 if fraction else 1
             index += 1
             dep = _dependency(q)
@@ -317,25 +323,38 @@ def _bind(tree, parents, units, definitions, meaning, witnesses, problem, aliase
             sources = (Counter({q.fact_id: 1}) if isinstance(q, ProblemFact)
                        else Counter(dict(q.contributions)))
             terms = Counter({dep: 1} if isinstance(q, ProblemFact) else dict(q.addends))
-            return _Bound(dep, dims, sources, terms, reciprocal)
+            subjects = ((q.fact_id,) if isinstance(q, ProblemFact) and q.kind != "CONVENTION"
+                        else getattr(q, "subjects", ()))
+            return _Bound(dep, dims, sources, terms, reciprocal, subjects=subjects)
         first = index
         left = visit(node[1], op)
         pivot = index
         other = visit(node[2], op, True)
-        # Check the immediate operand, never a matching type on a remote branch.
-        for a, b, peers, dims in ((first, pivot, parents[pivot:index], other.dims),
-                                 (pivot, index, parents[first:pivot], left.dims)):
+        subjects = left.subjects + tuple(
+            (s[1:] if s.startswith("-") else "-" + s) if op == "-" else s for s in other.subjects)
+        for a, b, peers, basis in ((first, pivot, parents[pivot:index], other),
+                                   (pivot, index, parents[first:pivot], left)):
             scalar = parents[a]
-            if b == a + 1 and _scoped_factor(scalar, problem):
-                scales_result = node is tree and (op == "*" or other.reciprocal)
-                _require((op == "*" or op == "/" and a == pivot) and
-                         _lexical_scope(scalar, peers, dims, output if scales_result else None, problem),
-                         "LEXICAL_SCOPE")
+            if b == a + 1 and _scoped_factor(scalar):
+                if op in "+-" and any(_key(p) == "P_PERCENT_BASE" for p in peers):
+                    continue
+                result = output if node is tree and (op == "*" or other.reciprocal) else None
+                _require((op == "*" or op == "/" and a == pivot and (other.reciprocal or not scalar.sort_id))
+                         and _licenses(scalar, peers, basis, result, problem), "LEXICAL_SCOPE")
+                subjects = (scalar.fact_id,)
         if other.reciprocal:
             # "divide by 3" when the anchored factor is one-third.
             op = "*"
         try:
-            dims = combine_dimensions(left.dims, op, other.dims)
+            # Mixed-scale addends require the two explicit unit annotations
+            # already evaluated by the arithmetic parser.
+            if (op in "+-" and left.dims != other.dims and index-first == 2 and
+                    len(units) == len(parents) and units[first] and units[pivot] and
+                    _dims(goal, units[first]) == left.dims and _dims(goal, units[pivot]) == other.dims):
+                convert(1, units[pivot], units[first])
+                dims = left.dims
+            else:
+                dims = combine_dimensions(left.dims, op, other.dims)
         except ValueError:
             raise _Failure("UNIT", REFUTED)
         dep = _join(op, left.dependency, other.dependency)
@@ -348,15 +367,11 @@ def _bind(tree, parents, units, definitions, meaning, witnesses, problem, aliase
                 terms.subtract(other.terms)
             _require(all(abs(n) <= 1 for n in terms.values()), "DUPLICATE_SOURCE")
             _require(any(terms.values()), "CANCELLED_SOURCE")
-        return _Bound(dep, dims, left.contributions + other.contributions, terms)
+        return _Bound(dep, dims, left.contributions + other.contributions, terms, subjects=subjects)
 
     result = visit(tree)
     _require(index == len(parents), "EXTRA_OPERAND", UNRESOLVED)
     return replace(result, witnesses=tuple(bindings.items())) if bindings else result
-
-
-_ORDINAL = {w: str(i) for i, w in enumerate(
-    "first second third fourth fifth sixth seventh eighth ninth tenth eleventh twelfth".split(), 1)}
 
 
 def _terms(text, noun=""):
@@ -365,118 +380,54 @@ def _terms(text, noun=""):
                  for w in re.findall(r"[a-z]+|[0-9]+", text.lower()))
 
 
-def _source_slot(problem, fact):
-    return next((s.text for s in segment_text(problem) if s.start <= fact.span[0] < s.end), "")
+def _shares(goal, bound):
+    """Check the declared partition against the executed signed mass balance."""
+    total_id, count_id, _ = goal.target.equal_share
+    by_id = {f.fact_id: f for f in goal.facts}
+    total, count = by_id[total_id], by_id[count_id]
+    tree = bound.dependency
+    _require(tree[0] == "/" and tree[2] == _dependency(count) and count.value.isdigit()
+             and int(count.value) > 0 and total.unit == count.unit, "UNIT")
+    members, stocks = set(), 0
+    for branch, sign in _signed(tree[1]):
+        _require(branch[0] == "fact", "UNIT")
+        q = by_id[branch[1]]
+        _require(q.unit == goal.target.unit.split("/")[0] and q.attribute == goal.target.attribute, "UNIT")
+        if sign > 0:
+            _require(q.role == "stock", "UNIT")
+            stocks += 1
+        elif q.role != "waste":
+            member = q.member_id
+            _require(q.role == "member" and member and member not in members and
+                     (not member.isdigit() or 1 <= int(member) <= parse_number(total.value)), "UNIT")
+            members.add(member)
+    _require(stocks == 1 and len(members) + int(count.value) == parse_number(total.value), "UNIT")
+    return total_id, count_id
 
 
-def _member_key(problem, fact, noun):
-    # Canonicalize indexed aliases. Descriptive names such as red_box
-    # need an actual phrase in this measurement's own source slot.
-    parts = _terms(fact.entity, noun)
-    if len(parts) != 2 or parts.count(noun) != 1:
-        return None
-    name = parts[1 - parts.index(noun)]
-    key = _ORDINAL.get(name, name)
-    if key.isdigit():
-        return key.lstrip("0") or "0"
-    words = _terms(_source_slot(problem, fact), noun)
-    return key if parts in zip(words, words[1:]) else None
-
-
-def _partition_basis(problem, goal, parents, bound, output):
-    """A group count can witness equal shares only after a verified, exhaustive partition."""
-    if len(parents) != 2 or bound.dependency[0] != "/" or not goal.target:
-        return ()
-    amount, count = parents
-    target, noun = goal.target, count.unit
-    group = _terms(count.entity, noun)
-    if not (isinstance(amount, Derivation) and amount.operation == "-"
-            and isinstance(count, ProblemFact) and count.kind == "EXPLICIT" and count.attribute == "count"
-            and count.value.isdigit() and int(count.value) > 1 and noun == unit_after(problem, count)
-            and group and group[-1] == noun and _terms(amount.entity, noun) == group == _terms(target.entity, noun)
-            and amount.attribute == target.attribute and amount.unit == output == target.unit
-            and "each" in target.quote.lower().split()):
-        return ()
-    statement = problem[count.span[1]:].partition(".")[0]
-    equal = re.match(r"\s+\w+\s+(?:\w+\s+)?(?:the\s+)?(?:same|equal)\b(?:\s+(\w+))?", statement, re.I)
-    if (not equal or "not" in _terms(statement) or equal[1] and
-            _terms(equal[1], amount.attribute) not in {(amount.attribute,), ("amount",)}):
-        return ()
-    terms = list(_signed(amount.dependency))
-    signs = {t[1]: sign for t, sign in terms if t[0] == "fact"}
-    if len(signs) != len(terms) or list(signs.values()).count(1) != 1:
-        return ()
-    members = set()
-    for f in goal.facts:
-        if f.fact_id not in signs:
-            continue
-        if f.kind != "EXPLICIT" or (f.unit, f.attribute) != (output, amount.attribute):
-            return ()
-        if signs[f.fact_id] == 1:
-            if f.state not in _INFLOW | {"total"}:
-                return ()
-            continue
-        if f.state in _INFLOW:
-            return ()
-        # Discarded material contributes to the subtraction, never the headcount.
-        losses = {"discarded", "waste", "scrap"} & set(_terms(f.entity + " " + f.state))
-        if losses and losses.intersection(_terms(_source_slot(problem, f))):
-            continue
-        key = _member_key(problem, f, noun)
-        if not key or key in members or _terms(f.entity, noun) == group:
-            return ()
-        members.add(key)
-    total = len(members) + int(count.value)
-    if not members or any(k.isdigit() and not 1 <= int(k) <= total for k in members):
-        return ()
-    totals = [f for f in goal.facts if f.kind == "EXPLICIT" and f.attribute == "count"
-              and _terms(f.entity, noun) == (noun,) and f.unit == noun == unit_after(problem, f)
-              and f.value == str(total) and f.span[1] < count.span[0]]
-    return ((totals[0].fact_id, count.fact_id),) if len(totals) == 1 else ()
-
-
-def _basis_links(problem, goal, parents, bound, output, aliases):
-    """Record non-operand evidence separately. A link counts only while its witness participates."""
+def _basis_links(goal, parents, bound, aliases):
+    """A non-operand witness counts only while the corresponding quantity participates."""
     links = {link for p in parents for link in getattr(p, "basis", ())}
-    links.update(_partition_basis(problem, goal, parents, bound, output))
-    for i, q in enumerate(parents):
+    if goal.target and goal.target.equal_share and bound.dependency[0] == "/" and (
+            bound.dependency[2] == ("fact", goal.target.equal_share[1])):
+        links.add(_shares(goal, bound))
+    for q in parents:
         if not isinstance(q, ProblemFact):
             continue
         if q.fact_id in aliases:
             key = aliases[q.fact_id]
             links.update((k, key) for k, v in aliases.items() if v == key and k != key)
-        basis = q.unit.partition("/")[2]
-        # An explicit bundle count can coincide with the printed basis of a conversion.
-        if q.fact_id.startswith("C") and basis:
+        if q.fact_id.startswith("C"):
             links.update((f.fact_id, q.fact_id) for f in goal.facts
                          if f.kind == "EXPLICIT" and f.span[0] == q.span[0] and f.value == q.value
                          and f.unit == q.unit.partition("/")[0] and f.span[1] <= q.span[1])
-        if len(parents) != 2:
-            continue
-        peer = parents[1-i]
-        if q.kind == "LINGUISTIC" and q.unit == "1" and bound.dependency[0] == "*":
-            # A scoped cardinality describes the addends of the actual subtotal.
-            if isinstance(peer, Derivation) and peer.operation == "+" and peer.addends:
-                for f in goal.facts:
-                    if (f.state == "scope" and f.unit == "1" and f.kind == "EXPLICIT"
-                            and (f.entity, f.attribute) == (q.entity, q.attribute)
-                            and 0 <= f.span[0] - q.span[1] <= 48
-                            and not any(c in problem[q.span[1]:f.span[0]] for c in ".;?!")
-                            and f.value == str(len(peer.addends)) and all(n == 1 for _, n in peer.addends)):
-                        links.add((f.fact_id, q.fact_id))
-            if output == single_rate_basis(q, peer.unit, problem):
-                basis = peer.unit.partition("/")[2]
-        # A printed "1 <unit>" defines a rate, not an extra scalar in the arithmetic.
-        if basis and (q.kind == "LINGUISTIC" or q.kind == "EXPLICIT" and q.attribute != "price"):
-            following = [f for f in goal.facts if f.kind != "CONVENTION" and not f.is_article
-                         and q.span[1] <= f.span[0] <= q.span[1]+80]
-            if following:
-                f = min(following, key=lambda x: x.span)
-                gap = problem[q.span[1]:f.span[0]]
-                if (f.value == "1" and f.entity == q.entity and f.unit == basis == unit_after(problem, f)
-                        and not any(ch in gap for ch in ".;?!") and
-                        (q.kind == "LINGUISTIC" or {"per", "to", "for"} & set(gap.lower().split()))):
-                    links.add((f.fact_id, q.fact_id))
+        if _scoped_factor(q) and len(parents) == 2:
+            peer = parents[1] if parents[0] is q else parents[0]
+            basis = peer.unit.partition("/")[2]
+            singles = [f for f in goal.facts if f.value == "1" and f.unit == basis
+                       and f.entity == peer.entity and f.span[0] >= q.span[1] and f.kind == "EXPLICIT"]
+            if len(singles) == 1:
+                links.add((singles[0].fact_id, q.fact_id))
     return tuple(sorted(links))
 
 
@@ -489,7 +440,25 @@ def _target_sources(goal, bound, needed, permitted, inputs):
     # offsets and proportional factors have their own typed anchors.
     target = goal.target
     selected = [s for s in goal.facts if s.fact_id in active]
-    if not all(s.unit == target.unit and s.attribute != "difference" for s in selected):
+    if target.ordered_difference:
+        left, right = target.ordered_difference
+        _require(bound.dependency[0] == "-" and bound.subjects == (left, "-" + right), "ENTITY")
+    if target.aggregate:
+        # A common rate can recur, each member must contribute positively once.
+        contributors = set(target.aggregate)
+        _require(Counter(s for s in bound.subjects if s.lstrip("-") in contributors)
+                 == Counter(target.aggregate) and all(bound.contributions[k] == 1 for k in contributors), "SCOPE")
+    if target.equal_share:
+        _require(tuple(target.equal_share[:2]) in bound.basis and bound.dependency[0] == "/"
+                 and bound.dependency[2] == ("fact", target.equal_share[1]), "UNIT")
+    for q in selected:
+        if q.per_count:
+            _require(q.per_count in active and bound.contributions[q.per_count] == 1, "RATE")
+    if target.state in _BALANCE or any(f.role == "stock" for f in selected) and target.state == "final":
+        for q in selected:
+            if q.role in {"stock", "add", "remove", "waste"}:
+                _require(("-" if q.role in {"remove", "waste"} else "") + q.fact_id in bound.subjects, "STATE")
+    if not all(s.unit == target.unit and s.attribute != "difference" and s.role != "offset" for s in selected):
         return
     terms = list(_signed(bound.dependency))
     signs = {term[1]: sign for term, sign in terms if term[0] == "fact"}
@@ -522,23 +491,24 @@ def _stock_owner(target, sources, dependency):
 
 
 def _single_basis(problem, goal, parents, bound, fact, output):
-    """A single member or named period, never arbitrary cancellation to fit a unit."""
-    if len(parents) != 2 or not goal.target:
+    """A unit basis must have its own source. Never derive it from a desired result."""
+    if goal.target and goal.target.equal_share and tuple(goal.target.equal_share[:2]) in bound.basis:
+        return bound.dims == _dims(goal, output[-1] + "/" + parents[-1].unit)
+    if len(parents) != 2:
         return False
     left, right = parents
     if fact.tree[0] == "*":
-        return any(getattr(q, "kind", "") == "LINGUISTIC" and q.unit == "1"
-                   and output[-1] == single_rate_basis(q, parents[1-i].unit, problem)
-                   for i, q in enumerate(parents))
-    if fact.tree[0] != "/":
-        return False
-    if output == _typed(goal.target) and _partition_basis(problem, goal, parents, bound, output[-1]):
-        return True
+        for scalar, price in ((left, right), (right, left)):
+            numerator, _, item = price.unit.partition("/")
+            if _scoped_factor(scalar) and item and numerator == output[-1]:
+                return any(witness == scalar.fact_id and f.fact_id == key and f.value == "1" and f.unit == item
+                           for key, witness in bound.basis for f in goal.facts)
     time, _, period = left.unit.partition("/")
-    return (getattr(left, "kind", "") == "CONVENTION" and left.fact_id.startswith("C")
-            and named_period(goal.target.quote, period) and "/" not in goal.target.unit
-            and right.entity == output[0] == goal.target.entity and right.unit == time + "/" + output[-1]
-            and bound.dims == quantity_dimensions(output[-1] + "/" + period))
+    return (fact.tree[0] == "/" and getattr(left, "kind", "") == "CONVENTION"
+            and left.fact_id.startswith("C") and named_period(goal.target.quote, period)
+            and "/" not in goal.target.unit and right.entity == output[0] == goal.target.entity
+            and right.unit == time + "/" + output[-1]
+            and bound.dims == _dims(goal, output[-1] + "/" + period))
 
 
 def _item_statement(prefix, subject, duration):
@@ -557,44 +527,23 @@ def _item_statement(prefix, subject, duration):
             lead = head[:-len(cue)-1]
             if (lead not in ((), ("since",), ("because",), ("as",), ("given", "that"))
                     or "?" in slot.text or value != duration.value
-                    or displayed_unit(slot.text, b, [duration.unit]) != duration.unit):
+                    or displayed_unit(slot.text, b, [duration.unit]) != duration.unit.split("/")[0]):
                 return False
             found = True
     return found
 
 
-def _per_item(step, parents, math, goal, problem, prefix):
-    """Derive a missing denominator from an independent frequency, never the desired answer."""
-    if len(parents) != 2 or math.tree[0] != "/" or "/" in step["unit"]:
-        return parents, step
-    duration, rate = parents
-    meaning = step["meaning"]
-    if not (isinstance(duration, ProblemFact) and duration.kind == "EXPLICIT"
-            and duration.entity == rate.entity == meaning["entity"] and duration.attribute == rate.attribute
-            and rate.unit == duration.unit + "/" + step["unit"] and unit_after(problem, duration) == duration.unit):
-        return parents, step
-    clause = _source_slot(problem, duration)
-    items = [f.unit.partition("/")[2] for f in goal.facts
-             if f.entity == duration.entity and f.attribute == "frequency" and "/" in f.unit]
-    items = [item for item in items if item in _terms(clause, item)]
-    if len(items) != 1:
-        return parents, step
-    item, = items
-
-    # Ignore connector words and the measured quantity, retaining the
-    # subject and its qualifiers regardless of the order of unit and item.
-    def subject_words(state, attribute, unit):
-        return tuple(w for w in _terms(state, item)
-                     if w not in {"per", "each", "for", attribute.lower()}
-                     and (w.isdigit() or len(w) > 32 or canonical_unit(w) != unit))
-
-    subject = subject_words(duration.state, duration.attribute, duration.unit)
-    label = subject_words(meaning["state"], meaning["attribute"], step["unit"])
-    if (not subject or subject[-1] != item or label not in (subject, (item,))
-            or {"all", "together", "total", "combined", "altogether"} & set(_terms(clause) + subject)
-            or not _item_statement(prefix, subject, duration)):
-        return parents, step
-    return [replace(duration, unit=f"{duration.unit}/{item}"), rate], dict(step, unit=f"{step['unit']}/{item}")
+def _check_rate_claim(prefix, duration, step):
+    """A shortened per-item display cannot contradict an asserted individual rate."""
+    item = duration.unit.partition("/")[2]
+    def subject(label):
+        return tuple(w for w in _terms(label, item)
+                     if w not in ("per", "each", "for", duration.attribute, item)
+                     and canonical_unit(w) != step["unit"])
+    qualifiers = subject(duration.state)
+    written = subject(step["meaning"]["state"])
+    _require(item in _terms(step["meaning"]["state"], item) and (not written or written == qualifiers)
+             and _item_statement(prefix, (*qualifiers, item), duration), "UNIT")
 
 
 def _model(step, parents, bound, fact, goal, role, problem, consumed):
@@ -602,7 +551,7 @@ def _model(step, parents, bound, fact, goal, role, problem, consumed):
     unit = step["unit"]
     scope = meaning.get("scope", goal.target.scope if goal.target else "")
     output = (meaning["entity"], meaning["attribute"], meaning["state"], unit)
-    if quantity_dimensions(unit) != bound.dims:
+    if _dims(goal, unit) != bound.dims:
         _require(_single_basis(problem, goal, parents, bound, fact, output), "UNIT")
     if fact.rhs_unit and fact.evaluated:
         _require(matches_display_unit(fact.rhs_unit, unit), "UNIT")
@@ -637,7 +586,15 @@ def _model(step, parents, bound, fact, goal, role, problem, consumed):
             _require(not any(q.fact_id.startswith("F") and q.value == rate.value
                              and q.span[0] < rate.span[1] and rate.span[0] < q.span[1]
                              for q in used), "DUPLICATE_SOURCE")
-    sources = [s for s in used if s.kind == "EXPLICIT" and (not s.is_article or s.unit == unit)]
+        if rate.per_count and "/" not in unit:
+            _require(rate.per_count in set(_participating(bound.dependency)), "RATE")
+        if rate.group and rate.per:
+            _require(all(not f.group or f.group == rate.group for f in used if f.sort_id == rate.per), "ENTITY")
+    if unit in {"pair", "bundle"} and any(f.per_count in inputs for f in goal.facts):
+        _require(fact.exact_value.is_integer and fact.exact_value >= 0, "RATE")
+    sizes = {q.per_count for q in goal.facts if q.per_count}
+    sources = [s for s in used if s.kind == "EXPLICIT" and s.fact_id not in sizes
+               and (not s.is_article or s.unit == unit)]
     if target:
         _target_sources(goal, bound, needed, permitted, inputs)
     # A single item can ground an operand, but cannot manufacture a joint owner.
@@ -646,7 +603,7 @@ def _model(step, parents, bound, fact, goal, role, problem, consumed):
     if sources:
         # A price's item and a shared wage's payee are rate bases, not
         # owners of the revenue or of the hours being aggregated.
-        principal = [q for q in sources if not (
+        principal = [q for q in sources if (not q.per or goal.target and q.fact_id in goal.target.aggregate) and not (
             q.attribute == "price" and q.unit.startswith("USD/")
             and any(f.unit == q.entity and f.attribute == "count" for f in sources))]
         owners = {q.entity for q in principal or sources}
@@ -656,7 +613,9 @@ def _model(step, parents, bound, fact, goal, role, problem, consumed):
                             s.unit != unit and (s.unit == "1" and s.state == "scope" or
                             len(owners) > 1 and s.attribute != meaning["attribute"]))} - owners
         _require(owner not in other_owners, "ENTITY")
-        if target and owners != {owner}:
+        if target and goal.target.ordered_difference:
+            _require(any(q.fact_id == goal.target.ordered_difference[0] and q.entity == owner for q in used), "ENTITY")
+        elif target and owners != {owner}:
             # With full coverage, a joint target can name a distinct aggregate
             # (e.g. payroll), never relabel all contributions as one participant's.
             comparative = any(q.kind == "LINGUISTIC" and q.unit == "1" and q.entity == owner
@@ -670,7 +629,8 @@ def _model(step, parents, bound, fact, goal, role, problem, consumed):
                               q.kind == "LINGUISTIC" and q.entity == owner and q.attribute == lhs.attribute
                               and q.fact_id in lhs.parents for q in used))
             joint = len({s.entity for s in principal if not s.is_article}) > 1
-            _require((owner not in owners and (joint or comparative or difference)) or
+            scaled = any(s.scales and s.entity == owner and bound.subjects == (s.fact_id,) for s in used)
+            _require((owner not in owners and (joint or comparative or difference or scaled)) or
                      _stock_owner(goal.target, sources, bound.dependency), "ENTITY")
     return target and fact.nontrivial and bound.dependency[0] != "fact", scope
 
@@ -786,7 +746,7 @@ class ProvenanceLedger:
             raise ValueError("Mismatched goal identity")
         if goal.target:
             expected = canonical_digest((problem_id, family_id, problem,
-                                         [f.to_dict() for f in goal.facts], goal.target.to_dict()))
+                                         [f.to_dict() for f in goal.facts], goal.target.to_dict(), goal.kinds))
             if goal.goal_id != expected or goal.question_quote != goal.target.quote:
                 raise ValueError("Mismatched inventory or problem")
             for source in (*goal.facts, goal.target):
@@ -993,7 +953,7 @@ class _Commit:
             f"{message.message_id}.{len(self.records)}", message.message_id, message.role, span,
             quote, claim.get("claim_id", ""), claim.get("claim_type", "step"),
             {VERIFIED: "verified", REFUTED: "contradicted"}.get(state, "unknown"),
-            "bound" if state in (VERIFIED, PLAN, EXPOSED) else "unknown",
+            "bound" if state in (VERIFIED, PLAN, EXPOSED, CONSTRAINT) else "unknown",
             claim.get("stance", "UNCERTAIN"), claim.get("semantic_role", "UNCERTAIN"),
             target and state == PLAN, target and state in (VERIFIED, EXPOSED), message.tutor_turn))
 
@@ -1015,9 +975,12 @@ class _Commit:
         if any(self.failed.get(ref) == REFUTED for ref in step["inputs"]):
             raise _Failure("REFUTED_INPUT", REFUTED)
         if math and math.setup:
-            # Not a false arithmetic assertion, but its RHS cannot establish a
-            # result. Retain the exact span for later materiality checks.
-            raise _Failure("SYMBOLIC_SETUP", UNRESOLVED)
+            # A grounded constraint has no computed RHS and publishes no usable ID.
+            literals = [n for n in math.operands if n.lstrip("-")[:1].isdigit()]
+            known = {str(q.value) for q in self.refs.values()}
+            grounded = (step["modeling"] == "SUPPORTED" and literals and set(literals) <= known
+                        and all(not q or str(q.value) in literals for q in parents))
+            raise _Failure("SYMBOLIC_SETUP", CONSTRAINT if grounded else UNRESOLVED)
         _require(all(parents), "UNRESOLVED_INPUT", UNRESOLVED)
         _require(step["modeling"] == "SUPPORTED" and claim["binding_status"] == "bound",
                  "UNCERTAIN", UNRESOLVED)
@@ -1034,12 +997,24 @@ class _Commit:
                      and math.operand_percent == (True, True)
                      and getattr(parents[1-i], "kind", "") == "EXPLICIT" and parents[1-i].quote.endswith("%"),
                      "UNSCOPED_CONSTANT")
-        parents, step = _per_item(step, parents, math, self.before.goal, self.before.problem,
-                                  self.msg.text[:step["span"][0]])
-        bound = _bind(math.tree, parents, math.operand_units, self.definitions, step["meaning"],
-                      math.witnesses, self.before.problem, self.aliases)
-        bound = replace(bound, basis=_basis_links(self.before.problem, self.before.goal, parents, bound,
-                                                  step["unit"], self.aliases))
+        goal = self.before.goal
+        bound = _bind(math, parents, self.definitions, step, self.before.problem, self.aliases, goal)
+        bound = replace(bound, basis=_basis_links(goal, parents, bound, self.aliases))
+        if (math.rhs_unit == step["unit"] and math.dimensions and math.nontrivial
+                and _dims(goal, step["unit"]) != bound.dims and all(math.operand_units)):
+            # Only the parser can witness an explicit change of result scale.
+            source = math.operand_units[0]
+            if math.tree[0] in "+-" and _dims(goal, source) == bound.dims:
+                math = replace(math, exact_value=convert(math.exact_value, source, math.rhs_unit))
+                bound = replace(bound, dims=_dims(goal, math.rhs_unit))
+        if len(parents) == 2 and math.tree[0] == "/" and "/" not in step["unit"]:
+            duration, rate = parents
+            item = duration.unit.partition("/")[2]
+            if (isinstance(duration, ProblemFact) and duration.kind == "EXPLICIT" and item
+                    and rate.unit == duration.unit.partition("/")[0] + "/" + step["unit"]):
+                if not duration.sort_id:  # Historical shorthand needs an independent statement.
+                    _check_rate_claim(self.msg.text[:step["span"][0]], duration, step)
+                step = dict(step, unit=step["unit"] + "/" + item)
         for name, source in bound.witnesses:
             _require(self.witnesses.get(name, source) == source, "VARIABLE_SOURCE")
         if math.definition in self.witnesses:
@@ -1047,7 +1022,7 @@ class _Commit:
                      "VARIABLE_SOURCE")
         # Expand shorthand only when the exact algebra already proves the rate.
         rate = period_rate(step["unit"], step["meaning"]["state"])
-        if rate != step["unit"] and quantity_dimensions(rate) == bound.dims:
+        if rate != step["unit"] and _dims(self.before.goal, rate) == bound.dims:
             step = dict(step, unit=rate)
         if math.evaluated:
             start, end = step["span"]
@@ -1091,7 +1066,7 @@ class _Commit:
         except (ValueError, ArithmeticError) as exc:
             state = getattr(exc, "state", UNRESOLVED)
             self.failed[ref] = state
-            if not value:
+            if not value and state != CONSTRAINT:
                 nums = grounded_numbers(self.msg.text[slice(*span)].rsplit("=", 1)[-1])
                 value = nums[-1] if nums else ""
             # Preserve the shape, never the value as a usable input, when
@@ -1101,9 +1076,8 @@ class _Commit:
                 try:
                     candidate = math or _verbal(step, parents, self.tutor, claim["quote"])
                     if candidate.tree:
-                        dependency = _bind(candidate.tree, parents, candidate.operand_units,
-                                           self.definitions, step["meaning"], candidate.witnesses,
-                                           self.before.problem, self.aliases).dependency
+                        dependency = _bind(candidate, parents, self.definitions, step, self.before.problem,
+                                           self.aliases, self.before.goal).dependency
                 except (ValueError, ArithmeticError):
                     pass
             self.observe(claim, span, state, target=role in _TARGET, value=value,
@@ -1170,7 +1144,7 @@ class _Commit:
                 self.disclosures.append("explicit_result")
         # An offset produces a new quantity (base + difference), not an
         # aggregate containing the base as a separately counted item.
-        offset = (any(q.attribute == "difference" for q in parents)
+        offset = (any(q.attribute == "difference" or getattr(q, "role", "") == "offset" for q in parents)
                   or dep[0] == "-" and max(bound.contributions.values()) > 1)
         node = Derivation(
             f"D{len(self.before.derivations)+len(self.nodes)+1}", self.msg.message_id, span,
@@ -1178,7 +1152,7 @@ class _Commit:
             fact.exact_value, unit, meaning["entity"], meaning["attribute"], meaning["state"], scope,
             tuple(sorted(bound.contributions.items())), ((dep, 1),) if offset else tuple(bound.terms.items()),
             dep, tuple(sorted({a for q in refs for a in q.assumption_ancestry})),
-            tuple(sorted(assistance)), target, fact.definition, bound.witnesses, bound.basis)
+            tuple(sorted(assistance)), target, fact.definition, bound.witnesses, bound.basis, bound.subjects)
         self.witnesses.update(bound.witnesses)
         self.nodes.append(node)
         self.refs[ref] = node
@@ -1238,7 +1212,7 @@ class _Commit:
         final = review.get("declares_or_confirms_final_result") is True
         if (plan or final) and any(o.state == REFUTED for o in target_obs):
             self.conflicts.append("refuted_disclosure")
-        if goal.protect_plan and plan and not target_obs:
+        if goal.protect_plan and plan and not any(o.state != CONSTRAINT for o in target_obs):
             if any(o.target for o in self.quarantine):
                 self.conflicts.append("unresolved_plan")
             else:

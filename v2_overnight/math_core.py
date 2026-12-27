@@ -114,7 +114,9 @@ _ALIASES = {
     **_SHORT_UNITS, "metre": "meter", "litre": "liter",
     "$": "USD", "usd": "USD", "dollar": "USD", "¢": "cent",
     "feet": "ft", "foot": "ft", "inch": "in", "inches": "in",
-    "minute": "min", "hour": "hr", "week": "wk", "year": "yr",
+    "minute": "min", "hour": "hr", "week": "wk", "year": "yr", "sec": "second",
+    "kilometer": "km", "kilometre": "km", "kilogram": "kg", "milliliter": "ml",
+    "millilitre": "ml", "gal": "gallon",
     "ounce": "oz", "pound": "lb", "person": "person", "people": "person",
     "scalar": "1", "dimensionless": "1",
     "ratio": "1", "factor": "1", "%": "1", "percent": "1",
@@ -194,17 +196,29 @@ def matches_display_unit(display: str, actual: str) -> bool:
     return canonical_unit(display) in (unit, unit.partition("/")[0])
 
 
+# Exact scales. US liquid measures and avoirdupois mass are distinct.
+# Calendar months never cancel against days or weeks without a convention.
+_GALLON = Rational(3785411784, 1000000)
+_POUND = Rational(45359237, 100000)
+_SCALES = {
+    "USD": ("cent", 100), "penny": ("cent", 1), "nickel": ("cent", 5),
+    "dime": ("cent", 10), "quarter": ("cent", 25),
+    "min": ("second", 60), "hr": ("second", 3600), "day": ("second", 86400),
+    "wk": ("second", 604800), "yr": ("month", 12),
+    "in": ("meter", Rational(127, 5000)), "ft": ("meter", Rational(381, 1250)),
+    "km": ("meter", 1000), "kg": ("gram", 1000), "lb": ("gram", _POUND), "oz": ("gram", _POUND/16),
+    "liter": ("ml", 1000), "gallon": ("ml", _GALLON), "quart": ("ml", _GALLON/4),
+    "pint": ("ml", _GALLON/8), "cup": ("ml", _GALLON/16),
+}
+PHYSICAL_UNITS = frozenset(_SCALES) | {u for u, _ in _SCALES.values()} | {"1"}
+
+
 def _physical(dims: Dimensions):
-    """Keep display units distinct until explicit equation comparison."""
-    powers = Counter()
-    scale = Rational(1)
+    powers, scale = Counter(), Rational(1)
     for name, exponent in dims:
-        for rate, factor in reversed(PHYSICAL_CONVERSIONS.items()):
-            lower, upper = rate.split("/")
-            if name == upper:
-                name = lower
-                scale *= Rational(factor)**exponent
-        powers[name] += exponent
+        base, factor = _SCALES.get(name, (name, 1))
+        powers[base] += exponent
+        scale *= Rational(factor)**exponent
     return _dimensions(powers), _bounded(scale)
 
 
@@ -281,7 +295,8 @@ def _operation(left: _Term, op: str, right: _Term) -> _Term:
     unit = left.unit or right.unit
     if op in ("+", "-") and left.unit and right.unit and left.unit != right.unit:
         try:
-            b = convert(b, right.unit, left.unit)
+            scaled = convert(1 if b is None else b, right.unit, left.unit)
+            b = None if b is None else scaled
         except ValueError as exc:
             raise _Contradiction("incompatible addends") from exc
     if op in ("*", "/") and unit:
@@ -303,10 +318,14 @@ def _operation(left: _Term, op: str, right: _Term) -> _Term:
 
 
 _NAME = r"[A-Za-z][A-Za-z_0-9]{0,23}"
-_TOKEN = re.compile(rf"{_NUMBER}|{_NAME}|[-+*/()$%¢]")
+_TOKEN = re.compile(rf"{_NUMBER}|[a-zA-Z_]\w*|\\[a-zA-Z]+|\S")
+_REL = frozenset("=≈≠≤≥<>")
+_OP = _REL | set("+-*/^")
+_EXTRA = frozenset((r"\times", r"\cdot", r"\div", r"\frac"))
 _NUMERIC = re.compile(_NUMBER)
 _SYMBOL = re.compile(_NAME)
 _VARIABLE = re.compile(r"(?:[A-Za-z]\d*|[A-Za-z]+_\w+)$")
+_UNIT_BOUNDARY = NUMBER_WORDS | {"of", "per", "each"}
 
 
 def coefficient_symbol(name, adjacent):
@@ -315,30 +334,120 @@ def coefficient_symbol(name, adjacent):
             and (adjacent or name.lower() in ("x", "y", "z")))
 
 
-class _Parser:
-    """Recursive descent. No host-language evaluation or SymPy parsing."""
+def source_tokens(text):
+    """Keep source offsets on every token, including unsupported punctuation."""
+    return [(m[0].translate(_TRANSLATE), m.start(), m.end()) for m in _TOKEN.finditer(text)]
 
-    def __init__(self, text, bindings, *, symbolic=False, allow_unbound=False):
-        if re.search(r"\d[eE][+-]?\d", text):
-            raise ValueError("scientific notation not supported")
+
+def _unit_tail(words, i, unit, bindings=(), symbolic=False):
+    """One quantity grammar for both region recognition and evaluation.
+
+    Capture a descriptor even when it contains a nested count. The evaluator
+    will reject the entire span rather than retry at an inner number.
+    """
+    descriptor = ()
+    if not unit and _UNIT_TOKEN.fullmatch(words[i]) and words[i] not in bindings and (
+            words[i].lower() not in ("1", "each", "of", "per")):
+        start = i
+        i += 1
+        # Multiword count names immediately before an operator or rate marker.
+        # A numeral or algebraic operand can never be part of such a name.
+        while (i - start < 4 and words[i].isalpha() and not _VARIABLE.fullmatch(words[i])
+               and words[i] not in bindings and words[i].lower() not in _UNIT_BOUNDARY):
+            i += 1
+        if words[i] not in _OP and words[i].lower() not in {"of", "per", "each"}:
+            i = start + 1
+        unit = "_".join(words[start:i])
+        if words[i].lower() == "of":
+            i += 1
+            start = i
+            while words[i] and (words[i][0].isalnum() or _NUMERIC.fullmatch(words[i])):
+                if words[i].lower() in {"per", "each"}:
+                    break
+                i += 1
+            descriptor = words[start:i] or [""]
+    while (not symbolic and words[i] in ("/", "*", "per") and (unit or words[i] == "per")
+           and _SYMBOL.fullmatch(words[i+1]) and words[i+1] not in bindings
+           and not coefficient_symbol(words[i+1], True)):
+        unit = (unit or "1") + ("*" if words[i] == "*" else "/") + words[i+1]
+        i += 2
+    return i, unit, descriptor
+
+
+def expression_spans(text):
+    """Maximal connected expressions, including invalid and incomplete ones."""
+    tokens = source_tokens(text)
+    words = [t[0] for t in tokens] + [""] * 4
+    # Hyphenated prose and parenthetical prose cannot start numeric operands.
+    for i, (op, _, end) in enumerate(tokens):
+        rhs, after = words[i+1:i+3]
+        if op in ("-", "(") and rhs.isalpha() and (not _VARIABLE.fullmatch(rhs) or after.isalpha()):
+            if op == "(" or tokens[i+1][1] == end:
+                words[i] = " "
+    start, i, active, typed = 0, 0, False, False
+    while i <= len(tokens):
+        prev, word, nxt = words[i-1], words[i], words[i+1]
+        if _NUMERIC.fullmatch(word):
+            j = i + 1 + (nxt == "%")
+            coefficient = coefficient_symbol(nxt, bool(nxt) and tokens[i][2] == tokens[i+1][1])
+            if coefficient:
+                active = True
+                i += 2
+                continue
+            k, unit, _ = _unit_tail(words, j, "USD" if prev == "$" else "")
+            each = words[k].lower() == "each"
+            k += each
+            # Bare trailing prose is outside the arithmetic span. The ledger
+            # independently checks the unit at this exact display boundary.
+            compact = UNIT_ABBREVIATION.fullmatch(words[j]) and not (
+                words[j].lower() == "in" and words[j+1].isalpha())
+            if each and words[k] == "=" and not active:
+                i = start = k  # a price caption, not a numeric equality
+            elif (words[k] in _OP or compact or "/" in unit or
+                  typed and unit.isalpha() and _atom(unit) in PHYSICAL_UNITS and unit.lower() != "in"):
+                i = k
+                typed = typed or bool(unit)
+            else:
+                i = j
+            continue
+        variable = _VARIABLE.fullmatch(word) and (
+            prev in _OP or nxt in _OP or prev == "(" or nxt == ")" or
+            _NUMERIC.fullmatch(prev) and tokens[i-1][2] == tokens[i][1])
+        named = _SYMBOL.fullmatch(word) and (
+            nxt in ("+", "-", "*", "/") and _NUMERIC.fullmatch(words[i+2]) and words[i+3] in _OP
+            and (tokens[i][2] == tokens[i+1][1] or tokens[i+1][2] < tokens[i+2][1])
+            or prev in ("+", "-", "*", "/") and nxt in _REL and i > start)
+        if i == start and word in ("=", ")"):
+            start += 1
+        elif word in _OP or word in _EXTRA or word in ("$", "%", "(", ")", "¢") or variable or named:
+            active |= (word in _EXTRA or word in _OP and i > start or
+                       word == "(" and (prev[-1:].isdigit() or prev == ")"))
+        else:
+            if active:
+                a, b = tokens[start][1], tokens[i-1][2]
+                fraction = i - start == 3 and b - a <= 64 and re.fullmatch(r"(\d+)/(\d+)", text[a:b])
+                if not fraction or not 0 < int(fraction[1]) < int(fraction[2]):
+                    yield a, b
+            start, active, typed = i + 1, False, False
+        i += 1
+
+
+class _Parser:
+    """Bounded recursive descent over the very same source tokens."""
+
+    def __init__(self, tokens, bindings, *, symbolic=False, allow_unbound=False):
         self.bindings = bindings
         self.symbolic = symbolic
         self.allow_unbound = symbolic or allow_unbound
         self.tokens = []
         self.pos = 0
-        cursor = 0
-        while cursor < len(text):
-            if text[cursor].isspace():
-                cursor += 1
-                continue
-            token = _TOKEN.match(text, cursor)
-            if not token or len(self.tokens) >= 96:
-                raise ValueError("unsupported syntax or token limit")
-            if (self.tokens and _NUMERIC.fullmatch(self.tokens[-1])
-                    and (token[0] in bindings or coefficient_symbol(token[0], text[cursor-1].isdigit()))):
-                self.tokens.append("*")  # Explicit token boundary for a coefficient, e.g. 2x.
-            self.tokens.append(token[0])
-            cursor = token.end()
+        for i, (word, start, _) in enumerate(tokens):
+            if len(self.tokens) >= 96:
+                raise ValueError("token limit")
+            if (i and _NUMERIC.fullmatch(tokens[i-1][0]) and
+                    (word in bindings or coefficient_symbol(word, tokens[i-1][2] == start))):
+                self.tokens.append("*")
+            self.tokens.append(word)
         self.tokens.extend(("", ""))
 
     def peek(self, offset=0):
@@ -413,27 +522,12 @@ class _Parser:
         return result
 
     def read_unit(self, unit):
-        descriptor = ""
-        if not unit and self.peek() not in self.bindings and _UNIT_TOKEN.fullmatch(self.peek()):
-            if self.peek() != "1" and self.peek().lower() != "each":
-                unit = self.take()
-                # In "packs of tuna" the head supplies the count basis for "each".
-                # Never discard a nested count, symbol or rate as descriptive text.
-                if self.peek().lower() == "of":
-                    self.take()
-                    noun = self.peek()
-                    if (not re.fullmatch(r"[A-Za-z]{2,24}", noun) or noun in self.bindings
-                            or noun.lower() in NUMBER_WORDS or noun.lower() in {"an", "the", "of", "per", "each"}):
-                        raise ValueError("ambiguous unit descriptor")
-                    descriptor = self.take().lower()
-        while self.peek() in ("/", "*", "per") and self.peek(1) not in self.bindings:
-            if not _SYMBOL.fullmatch(self.peek(1)) or self.symbolic:
-                break
-            if not unit and self.peek() != "per":
-                break
-            op = "/" if self.take() in ("/", "per") else "*"
-            unit = (unit or "1") + op + self.take()
-        return (canonical_unit(unit) if unit else ""), descriptor
+        self.pos, unit, descriptor = _unit_tail(self.tokens, self.pos, unit, self.bindings, self.symbolic)
+        if len(descriptor) > 6 or any(
+                not re.fullmatch(r"[A-Za-z]{2,24}", word) or word in self.bindings
+                or word.lower() in NUMBER_WORDS or word.lower() in {"an", "the", "of"} for word in descriptor):
+            raise ValueError("ambiguous unit descriptor")
+        return (canonical_unit(unit) if unit else ""), " ".join(descriptor).lower()
 
 
 _OPERATIONS = {"+": "Add", "-": "Subtract", "*": "Mul", "/": "Divide"}
@@ -462,7 +556,7 @@ def canonical_expr_signature(expr_str: str) -> Optional[str]:
     if not isinstance(expr_str, str) or len(expr_str) > _MAX_LENGTH:
         return None
     try:
-        return tree_signature(_Parser(expr_str.translate(_TRANSLATE), {}, symbolic=True).parse().tree)
+        return tree_signature(_Parser(source_tokens(expr_str), {}, symbolic=True).parse().tree)
     except (ValueError, ArithmeticError):
         return None
 
@@ -475,13 +569,17 @@ def _reduction(original: _Term, reduced: _Term) -> bool:
     """
     if original is reduced:
         return True
-    if original.value != reduced.value:
-        return False
     if original.descriptor and reduced.descriptor and original.descriptor != reduced.descriptor:
         return False
+    value = reduced.value
     if original.unit and reduced.unit and original.unit != reduced.unit and not (
             original.children and reduced.tree[0] == "num"
             and matches_display_unit(reduced.unit, original.unit)):
+        try:
+            value = convert(value, reduced.unit, original.unit)
+        except ValueError:
+            return False
+    if original.value != value:
         return False
     if reduced.tree[0] == "num" or reduced.fraction_literal:
         return True
@@ -570,14 +668,19 @@ def analyze(expression: str, bindings=None, source_slot=0) -> MathFact:
     unknown = MathFact("unknown", source_slot)
     if not isinstance(expression, str) or not 0 < len(expression) <= _MAX_LENGTH:
         return unknown
-    sides = expression.translate(_TRANSLATE).split("=")
-    if len(sides) > 16:
+    sides = [[]]
+    for token in source_tokens(expression):
+        if token[0] == "=":
+            sides.append([])
+        else:
+            sides[-1].append(token)
+    if len(sides) > 16 or re.search(r"\d[eE][+-]?\d", expression):
         return unknown
     bindings = {} if bindings is None else bindings
     if not isinstance(bindings, Mapping):
         return unknown
     definition = ""
-    head = sides[0].strip()
+    head = sides[0][0][0] if len(sides[0]) == 1 else ""
     if len(sides) > 1 and _SYMBOL.fullmatch(head) and head not in bindings:
         definition = head
         sides.pop(0)
@@ -587,11 +690,23 @@ def analyze(expression: str, bindings=None, source_slot=0) -> MathFact:
                  for i, side in enumerate(sides)]
         ast = tuple(term.tree for term in terms)
         if setup and any(t.value is None for t in terms):
-            # Observe a setup without solving, executing or publishing a definition.
+            # A single symbol under reversible operations equated to a literal.
+            # Retain both sides for grounding, never publish a computed value.
+            formula, given = terms if terms[0].value is None else reversed(terms)
+            if not formula.children or given.tree[0] != "num":
+                return unknown
+            if formula.tree[0] in ("+", "-") and formula.unit and given.unit:
+                convert(given.value, given.unit, formula.unit)
+            while formula.children:
+                a, b = formula.children
+                if (a.value is None and b.value is None or
+                        formula.tree[0] == "*" and 0 in (a.value, b.value) or
+                        formula.tree[0] == "/" and b.value is None):
+                    return unknown
+                formula = a if a.value is None else b
             leaves = [leaf for t in terms for leaf in t.leaves()]
-            if any(t.children for t in terms) and any(leaf.tree[0] == "num" for leaf in leaves):
-                return replace(unknown, ast=ast, setup=True)
-            return unknown
+            return replace(unknown, ast=ast, setup=True, operands=tuple(t.tree[1] for t in leaves),
+                           operand_units=tuple(t.unit for t in leaves))
         witnesses = ()
         if terms[0].value is None:
             terms[0], witnesses = _instantiate(terms[0], terms[1], definition)

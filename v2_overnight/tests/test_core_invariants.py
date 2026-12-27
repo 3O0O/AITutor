@@ -1935,3 +1935,41 @@ def test_currency_coefficient_cannot_be_omitted_or_replaced_by_the_next_equation
     result = schemas.validate_evidence_payload_detailed(raw, text, anchored=True)
     assert not result["ok"] and result["codes"] == ["MISSING_EQUATION"]
     assert result["pending_equations"] == ["E1"] and not result["claims"]
+
+
+def test_typed_chains_keep_multiword_bases_and_exact_money_scales():
+    expr = "3 chocolate cakes × 2 eggs each = 3 × 2 = 6"
+    region, = segment_text(f"Compute {expr}.")[0].equations
+    assert region.text == expr and analyze(expr).operand_units == ("chocolate_cake", "egg/chocolate_cake")
+    assert analyze(expr).substitution_ok
+    for equation in ("40 cents = $0.40", "$0.60 + 40 cents = 100 cents", "40 cents + $0.60 = $1"):
+        region, = segment_text(equation)[0].equations
+        assert region.text == equation and analyze(region.text).substitution_ok
+    assert analyze("40 cents = $40").status == "contradicted"
+
+
+def test_grounded_symbolic_constraint_does_not_publish_or_poison_its_rhs():
+    text = "Lee had 20 marbles, 5 more than yesterday. How many marbles did Lee have yesterday?"
+    raw = _inventory(_fact("20 marbles", 20, "total", unit="marble"),
+                     _fact("5 more", 5, "offset", unit="marble", attribute="difference"),
+                     unit="marble", quote="How many marbles did Lee have yesterday?")
+    start = _start(raw, text)
+    setup = _label(_step("marbles + 5 = 20", "UNKNOWN F2 F1", unit="marble"), role="STEP")
+    child = _post(start, "marbles + 5 = 20. 20 - 5 = 15.", setup,
+                  _label(_step("20 - 5 = 15", "F1 F2", unit="marble")))
+    assert [o.state for o in child.last_observations] == ["CONSTRAINT", "VERIFIED"]
+    assert not child.quarantine and child.available[0].d_id == "D1"
+    assert resolve_student_reply(start, child, "ATTEMPT") == "C"
+
+
+def test_private_local_kinds_and_physical_price_scales():
+    text = "Lee sells 400 peaches at forty cents each. How many dollars?"
+    basis = dict(entity="Lee", attribute="count", state="total")
+    raw = dict(kinds={"K1": "peach"}, facts={"F1": dict(basis, unit="K1"),
+               "F2": dict(basis, unit="cent", per="K1")}, target=dict(basis, unit="USD", scope="all"))
+    start = _start(raw, text)
+    assert start.goal.facts[1].unit == "cent/peach" and "K1" not in render_goal_for_tutor(start.goal)
+    for expr, n, expected in [("400 * 0.40 = $160", 160, "C"), ("400 * $40 = $16000", 16000, "N")]:
+        assert _attempt(start, expr, _step(expr, unit="USD"), n)[1] == expected
+    raw["facts"]["F2"]["unit"] = "USD"
+    assert not schemas.validate_problem_inventory(raw, text)[0]

@@ -494,6 +494,27 @@ def test_lone_tex_backslashes_survive_student_transport():
     assert pipeline.student_reply(reply) == (text, "ATTEMPT")
 
 
+def test_student_repetition_penalty_is_role_scoped_and_cache_bound(monkeypatch):
+    sent = []
+
+    def send(url, body, timeout, retries, role):
+        sent.append((role, body["temperature"], body.get("repetition_penalty")))
+        return dict(message={"content": "{}"}, finish_reason="stop"), {}
+
+    monkeypatch.setattr(backends, "_chat", send)
+    models = dict.fromkeys(("student", "tutor", "verifier"), "model")
+    gen = GenerationBackend("openai", models, workers=1)
+    req = [dict(messages=[dict(role="user", content="Check.")])]
+    student, = gen.generate("student", req)
+    for role in ("tutor", "verifier"):
+        gen.generate(role, req)
+    control = GenerationBackend("openai", models, workers=1, student_repetition_penalty=1.)
+    baseline, = control.generate("student", req)
+    assert sent == [("student", 0., 1.05), ("tutor", 0., None), ("verifier", 0., None), ("student", 0., None)]
+    assert student["event_id"] != baseline["event_id"]
+    assert student["repetition_penalty"] == pipeline.arguments(["--backend", "mock"]).student_repetition_penalty
+
+
 def test_malformed_provider_and_untrusted_cached_json(monkeypatch):
     for malformed in ('[{}]', '{} {}', 'Here is the answer: {}', '{"claims":[]', '{"claims":[],"claims":[]}'):
         with pytest.raises(ValueError):
@@ -2576,7 +2597,7 @@ def test_wave_one_clean_boxed_ounces_and_uniform_caps(tmp_path, monkeypatch):
 def test_review_token_limits_and_absent_opening(ledger):
     row = dict(problem=ledger.problem, problem_id="p", family_id="f")
     assert set(pipeline.version_fields().values()) == {"v2.4"}
-    assert pipeline.VERIFIER_VERSION == "v2.4.1"
+    assert pipeline.VERIFIER_VERSION == "v2.5"
     assert pipeline.TOKEN_CAPS == CAPS
     assert next(pipeline.evidence(row, ledger, "Hi", 1))[1][0]["max_tokens"] == 2048
     assert pipeline.verify_request(row, ledger, 1, "Hi")["max_tokens"] == 2048

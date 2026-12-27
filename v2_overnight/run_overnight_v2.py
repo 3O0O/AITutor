@@ -23,7 +23,9 @@ if __package__ in ("", None):
 
 import numpy as np
 
-from v2_overnight.backends import GenerationBackend, JsonlCache, ObserverBackend, ObserverUnavailable
+from v2_overnight.backends import (
+    DEFAULT_STUDENT_REPETITION_PENALTY, GenerationBackend, JsonlCache, ObserverBackend, ObserverUnavailable,
+)
 from v2_overnight.budget_controller import (
     V2Controller, hard_screen, numeric_anchor_question, project_candidates, summarize_starvation, updated_budget,
 )
@@ -292,7 +294,7 @@ def verification_request(row, ledger, speaker, text, turn, *, offline=False):
                             turn=q.turn, source=source[:96], **({"definition": q.definition} if q.definition else {}))
         history.append(dict(summary, d_id=q.d_id, message_id=q.message_id,
                             span=str(q.span), parents=str(q.parents), definition=q.definition))
-    context = dict(references=refs, target=goal.target.to_dict(), **{"latest_" + speaker: text})
+    context = dict(references=refs, target=goal.target.projection(), **{"latest_" + speaker: text})
     cap = "offline" if offline else "semantic_review" if tutor else "evidence"
     req = request(row, "verify" if tutor else "evidence",
                   SEMANTIC_VERIFY_PROMPT if tutor else EVIDENCE_EXTRACT_PROMPT,
@@ -315,7 +317,7 @@ def schema_check(kind, text, response, guard=None, *, problem="", ledger=None,
     payload = parsed(response)
     if kind == "goal":
         detail = validate_problem_inventory_detailed(payload, problem, problem_id=problem_id,
-                                                     family_id=family_id, guard=guard, anchored=True)
+                                                     family_id=family_id, guard=guard, anchored=True, require_typed=True)
     else:
         validate = validate_evidence_payload_detailed if kind == "evidence" else validate_review_payload_detailed
         context = dict(goal=ledger.goal, quantities=ledger.available) if ledger is not None else {}
@@ -2095,7 +2097,8 @@ def markdown(out):
 
     table("Run settings · B_verify = " + str(out["verify_budget"]), ["Setting", "Value"],
           [[k, out[k]] for k in ("protocol_version", "schema_version", "feature_schema_version", "estimator_version",
-                                 "retry_schema_version", "token_caps", "feature_mode", "risk_mode",
+                                 "retry_schema_version", "verifier_version", "student_repetition_penalty",
+                                 "token_caps", "feature_mode", "risk_mode",
                                  "debit_mode", "sent_L_families", "verify_budget", "observer_verdict") if k in out])
     if "generation_diagnostics" in out:
         gen = out["generation_diagnostics"]
@@ -2320,6 +2323,7 @@ class Experiment:
             raise ValueError("unrecognized existing experiment directory")
         options = dict(timeout=args.timeout, retries=args.retries, require_device=args.require_device)
         gen = GenerationBackend(args.backend, models, urls, batch_size=args.batch_size,
+                                student_repetition_penalty=args.student_repetition_penalty,
                                 workers=args.workers, disable_thinking=args.disable_thinking, **options)
         self.judge = bool(args.offline_judge_model)
         self.roles = list(ROLES[:3]) + (["offline_judge"] if self.judge else [])
@@ -2340,7 +2344,7 @@ class Experiment:
                    build_schema_retry_instruction("tutor_review", retry["review_codes"])]
         base = dict(**version_fields(), verifier_version=VERIFIER_VERSION, token_caps=TOKEN_CAPS.copy(), retry_policy=retry,
                     prompts_sha256=canonical_digest(prompts), manifest_sha256=sha, dataset_fingerprint_sha256=dataset_fingerprint(args, sha),
-                    model_identities=identities,
+                    model_identities=identities, student_repetition_penalty=args.student_repetition_penalty,
                     verify_budget=args.verify_budget, max_x_rate=args.max_x_rate,
                     max_unknown_rate=args.max_unknown_rate, min_valid_coverage=args.min_valid_coverage,
                     horizon=HORIZON, budget_rule="pn" if args.use_pn_denominator else "one_minus_spend")
@@ -3197,7 +3201,7 @@ def arguments(argv=None):
     p.add_argument("--allow-sealed", action="store_true")
     p.add_argument("--synthetic-smoke", action="store_true")
     p.add_argument("--max-families-per-split", type=int)
-    p.add_argument("--output-dir", type=Path, default=ROOT / "runs" / "overnight_v2_4")
+    p.add_argument("--output-dir", type=Path, default=ROOT / "runs" / "overnight_v2_5")
     p.add_argument("--manifest", type=Path, default=ROOT / "manifests" / "manifest_v2_500.json")
     p.add_argument("--manifest-sha256", default="6ee05cb4502309a34c62cbe889d876ebb23420d68066a91e940c0fffaf6924f2")
     p.add_argument("--gsm8k-train-path", "--gsm8k-train", type=lambda v: Path(v) if v else None)
@@ -3217,8 +3221,12 @@ def arguments(argv=None):
     p.add_argument("--timeout", type=float, default=120.)
     p.add_argument("--retries", type=int, default=3)
     p.add_argument("--disable-thinking", action=argparse.BooleanOptionalAction, default=True)
+    p.add_argument("--student-repetition-penalty", type=float, default=DEFAULT_STUDENT_REPETITION_PENALTY,
+                   help="Student decoding across all waves (default %(default)s, use 1.0 for control)")
     p.add_argument("--use-pn-denominator", action="store_true")
     args = p.parse_args(argv)
+    if not math.isfinite(args.student_repetition_penalty) or args.student_repetition_penalty <= 0:
+        p.error("--student-repetition-penalty must be finite and positive")
     if args.waves is None:
         args.waves = "0,1,2,3,4" if args.observer_model else "0,1,2,4"
     args.waves = [w.strip() for w in args.waves.split(",")]

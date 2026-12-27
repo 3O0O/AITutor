@@ -357,7 +357,8 @@ def _breakfast():
                         ("$0.1 each", "0.1", "USD/bun", "buns"),
                         ("two bottles", 2, "bottle", "milk"),
                         ("$2 each", 2, "USD/bottle", "milk"),
-                        ("three times", 3, "1", "milk", "LINGUISTIC")])
+                        ("three times", 3, "1", "milk", "LINGUISTIC"),
+                        ("one bottle", 1, "bottle", "milk")])
 
 
 @pytest.mark.parametrize("arm", ["D0", "D1"])
@@ -823,10 +824,18 @@ def _tag(entity, state, unit, attribute="count"):
     return dict(entity=entity, attribute=attribute, state=state, unit=unit)
 
 
-def _anchored_attempt(problem, facts, target, work, answer, *, scope="all", boxed=True, expected="C"):
+def _anchored_attempt(problem, facts, target, work, answer, *, scope="all", boxed=True, expected="C",
+                      kinds=None, **constraints):
     """Replay a hand-annotated solution through both anchored wire validators and adjudication."""
     inventory = dict(facts={f"F{i}": fact or {"use": False} for i, fact in enumerate(facts, 1)},
-                     target=dict(target, scope=scope))
+                     target=dict(target, scope=scope, **constraints))
+    if kinds is not None:
+        inventory["kinds"] = kinds
+        unit, _, per = target["unit"].partition("/")
+        names = {v: k for k, v in kinds.items()}
+        inventory["target"]["unit"] = names.get(unit, unit)
+        if per:
+            inventory["target"]["per"] = names.get(per, per)
     labels, equations, lines = {}, {}, []
     for i, (expression, inputs, quantity, *role) in enumerate(work):
         lines.append(expression)
@@ -874,13 +883,14 @@ def test_r4_anchored_1543_lexical_multiplier_changes_owner_then_scales_a_subtota
                "do compared to Ken?")
     target = _tag("Bob", "difference", "sit_up")
     proof = _anchored_attempt(problem, [
-        _tag("Ken", "first", "sit_up"), _tag("Nathan", "first", "1"), _tag("Bob", "first", "1"),
+        _tag("Ken", "first", "K1"), dict(_tag("Nathan", "first", "1"), scales="F1"),
+        dict(_tag("Bob", "first", "1"), scales=["F1", "F2"]),
     ], target, [
         ("20 * 2 = 40", "F1 F2", _tag("Nathan", "first", "sit_up"), "TARGET_WORK"),
         ("20 + 40 = 60", "F1 E0", _tag("Ken and Nathan", "combined", "sit_up")),
         ("60 / 2 = 30", "E1 F3", _tag("Bob", "first", "sit_up")),
         ("30 - 20 = 10", "E2 F1", target, "TARGET_WORK_FINAL"),
-    ], 10, boxed=False)
+    ], 10, boxed=False, kinds={"K1": "sit_up"}, ordered_difference=["F3", "F1"])
     assert proof["support"]["parents"] == ["D3", "F1"]
 
 
@@ -903,8 +913,8 @@ def test_r4_anchored_3621_displayed_monthly_rates_with_numerator_annotations(hou
 
 def test_r5_payroll_articles_and_final_equation_do_not_discard_the_proof():
     workers = ("Fiona", "John", "Jeremy")
-    facts = [_tag(name, "weekly", "hr/wk", "hour") for name in workers]
-    facts += [_tag("employee", "hourly", "USD/hr", "pay"), _tag("car", "total", "1"),
+    facts = [dict(_tag(name, "weekly", "hr", "hour"), per="wk") for name in workers]
+    facts += [dict(_tag("employee", "hourly", "USD", "pay"), per="hr"), _tag("car", "total", "1"),
               _tag("hour", "weekly", "wk", "time")]
     target = _tag("boss", "monthly", "USD/month", "cost")
     result = _anchored_attempt(_payroll().problem, facts, target, [
@@ -914,7 +924,7 @@ def test_r5_payroll_articles_and_final_equation_do_not_discard_the_proof():
     ] + [
         ("160 + 120 + 100 = 380 hours/month", "E0 E1 E2", _tag("employees", "monthly", "hr/month", "hour")),
         ("380 hours/month * $20/hour = $7600/month", "E3 F4", dict(target, scope="all"), "FINAL"),
-    ], 7600)
+    ], 7600, kinds={}, aggregate=["F1", "F2", "F3"])
     assert result["support"]["parents"] == ["D4", "F4"]
     assert result["support"]["assumption_ancestry"] == ["wk/month"]
 
@@ -945,8 +955,9 @@ def test_r4_anchored_5376_substitutions_bind_to_the_correct_second_semester_fact
 
     target = marks("total")
     _anchored_attempt(_marks().problem, [
-        None, None, marks("math", attribute="difference"), marks("arts", attribute="difference"),
-        marks("science", "1"), marks("math_second"), marks("arts_second"), marks("science_second"),
+        None, None, marks("math", "K1", "difference"), marks("arts", "K1", "difference"),
+        dict(marks("science", "1"), scales="F8"), marks("math_second", "K1"),
+        marks("arts_second", "K1"), marks("science_second", "K1"),
     ], target, [
         ("M1 = M2 + 10 = 80 + 10 = 90", "F6 F3", marks("math_first")),
         ("A1 = A2 - 15 = 90 - 15 = 75", "F7 F4", marks("arts_first")),
@@ -954,7 +965,7 @@ def test_r4_anchored_5376_substitutions_bind_to_the_correct_second_semester_fact
         ("90 + 75 + 60 = 225", "E0 E1 E2", marks("first")),
         ("80 + 90 + 90 = 260", "F6 F7 F8", marks("second")),
         ("225 + 260 = 485", "E3 E4", target),
-    ], 485, scope="F3,F4,F5,F6,F7,F8")
+    ], 485, scope="F3,F4,F5,F6,F7,F8", kinds={"K1": "mark"})
 
 
 def test_r4_anchored_4041_fraction_of_the_remainder():
@@ -1017,11 +1028,12 @@ def test_r4_anchored_5224_correct_answer_requires_the_subtotal(subtotal):
 
 
 def _price_inventory():
-    return dict(facts=dict(
-        F1=_tag("bracelet", "single", "USD", "price"), F2=_tag("bracelet", "bundle", "bracelet"),
-        F3=_tag("bracelet", "bundle", "USD", "price"), F4=_tag("Zayne", "initial", "bracelet"),
-        F5=_tag("Zayne", "single_price_sales", "USD", "revenue"), F6=_tag("bracelet", "single", "USD", "price"),
-    ), target=dict(_tag("Zayne", "total", "USD", "revenue"), scope="all"))
+    single = dict(_tag("bracelet", "single", "USD", "price"), per="K1")
+    return dict(kinds={"K1": "bracelet"}, facts=dict(
+        F1=single, F2=_tag("bracelet", "bundle", "K1"),
+        F3=dict(_tag("bracelet", "bundle", "USD", "price"), per="K1", per_count="F2"),
+        F4=_tag("Zayne", "initial", "K1"), F5=_tag("Zayne", "single_price_sales", "USD", "revenue"),
+        F6=single.copy()), target=dict(_tag("Zayne", "total", "USD", "revenue"), scope="all"))
 
 
 def test_explicit_price_bases_preserve_repeated_anchors_and_bundle_provenance():
@@ -1053,8 +1065,15 @@ def test_explicit_price_basis_cannot_be_overridden(key, unit):
 ])
 def test_price_shorthand_abstains_on_ambiguous_or_unrelated_units(old, new, key):
     problem = _bracelets().problem.replace(old, new)
-    goal = parse_and_validate_goal(_price_inventory(), "p", "f", problem)
-    assert next(q for q in goal.facts if q.fact_id == key).unit == "USD"
+    # With no declared basis the compiler cannot synthesize a price from prose.
+    raw = _price_inventory()
+    raw["facts"][key].pop("per")
+    raw["facts"][key].pop("per_count", None)
+    goal = parse_and_validate_goal(raw, "p", "f", problem)
+    if new == "$8 each.":
+        assert goal.target_status == "unresolved"
+    else:
+        assert next(q for q in goal.facts if q.fact_id == key).unit == "USD"
 
 
 def test_explicit_proportions_are_dimensionless_and_diagnose_wrong_units():
@@ -1146,9 +1165,9 @@ def test_unit_fraction_is_a_scoped_reciprocal_not_an_addend(word, n, k):
 def test_anchored_fill_level_scales_one_containers_capacity(factor, expression, answer):
     problem = f"The truck holds 20 gallons. The van holds 30 gallons. The truck is {factor} full. How much is in the truck?"
     facts = [_tag("truck", "full", "gallon", "capacity"), _tag("van", "full", "gallon", "capacity"),
-             _tag("truck", "current", "1", "fill_level")]
+             dict(_tag("truck", "current", "1", "fill_level"), scales="F1", role="fill")]
     target = _tag("truck", "current", "gallon", "volume")
-    proof = _anchored_attempt(problem, facts, target, [(expression, "F1 F3", target)], answer, scope="F1,F3")
+    proof = _anchored_attempt(problem, facts, target, [(expression, "F1 F3", target)], answer, kinds={}, scope="F1,F3")
     assert proof["support"]["operation"] == "*"
     assert proof["support"]["contributions"] == {"F1": 1, "F3": 1}
 
@@ -1189,9 +1208,9 @@ def test_percent_whole_is_not_a_free_one(expr):
     ("Lee uses 5 oz per minute for 120 minutes. How many ounces?", "oz/min", "min", "oz",
      "5 oz/min * 120 min = 600", 600),
     ("Lee uses 4 pieces per setting. Each piece weighs 3 ounces. How many ounces per setting?",
-     "piece/setting", "oz", "oz/setting", "4 * 3 = 12", 12),
+     "piece/setting", "oz/piece", "oz/setting", "4 * 3 = 12", 12),
     ("Lee uses 4 pieces per setting at 3 ounces per piece. How many ounces per setting?",
-     "piece/setting", "oz", "oz/setting", "4 * 3 = 12", 12),
+     "piece/setting", "oz/piece", "oz/setting", "4 * 3 = 12", 12),
     ("Lee earns forty cents for each label and sells 3 labels. How many cents?",
      "cent/label", "label", "cent", "40 * 3 = 120", 120),
 ])
@@ -1210,8 +1229,9 @@ def test_missing_denominator_cannot_be_inferred_from_the_desired_result():
 
 
 def test_count_basis_requires_an_actual_partition_and_equal_shares():
-    facts = [_tag("blocks", "total", "block"), _tag("stone", "initial", "lb", "weight"),
-             _tag("block_1", "final", "lb", "weight"), _tag("remaining_blocks", "total", "block")]
+    facts = [_tag("blocks", "total", "K1"), dict(_tag("stone", "initial", "lb", "weight"), role="stock"),
+             dict(_tag("block_1", "final", "lb", "weight"), role="member"), _tag("remaining_blocks", "total", "K1")]
+    share = dict(kinds={"K1": "block"}, equal_share=["F1", "F4", "Q2"])
     target = _tag("remaining_block", "final", "lb", "weight")
     for count, relation, ok in [(3, "same weight", True), (4, "same weight", False),
                                 (3, "different weights", False), (3, "same color", False)]:
@@ -1219,7 +1239,13 @@ def test_count_basis_requires_an_actual_partition_and_equal_shares():
                    f"The remaining 2 blocks have the {relation}. How much does each weigh?")
         work = [("12 - 4 = 8", "F2 F3", _tag("remaining_blocks", "total", "lb", "weight")),
                 ("8 / 2 = 4", "E0 F4", target)]
-        proof = _anchored_attempt(problem, facts, target, work, 4, expected="C" if ok else "CENSORED_EARLY_STOP")
+        if relation != "same weight":
+            raw = dict(kinds=share["kinds"], facts={f"F{i}": f for i, f in enumerate(facts, 1)},
+                       target=dict(target, scope="all", equal_share=share["equal_share"]))
+            assert parse_and_validate_goal(raw, "p", "f", problem).target_status == "unresolved"
+            continue
+        proof = _anchored_attempt(problem, facts, target, work, 4, **share,
+                                  expected="C" if ok else "CENSORED_EARLY_STOP")
         if ok:
             assert proof["support"]["basis_links"] == [["F1", "F4"]]
         else:
@@ -1267,7 +1293,8 @@ def _recurring_letters(measurement, cue, duration_state, step_state, licensed):
             (cue + " so 20 / 10 = 2", "F2 F3", _tag("Lee", step_state, "page")),
             ("10 * 2 = 20", "E0 E1", target)]
     proof = _anchored_attempt(problem, [
-        _tag("Lee", "interval", "day/letter", "frequency"), _tag("Lee", duration_state, "min", "time"),
+        _tag("Lee", "interval", "day/letter", "frequency"),
+        _tag("Lee", duration_state, "min/letter" if measurement == "writing the letters" else "min", "time"),
         _tag("Lee", "per_page", "min/page", "time"),
     ], target, work, 20, expected="C" if licensed else "CENSORED_EARLY_STOP")
     if licensed:
@@ -1289,14 +1316,16 @@ def test_partition_uses_distinct_individuals_not_one_label_convention(first, sec
                "How much does each remaining box weigh?")
     if first == "red_box":
         problem = problem.replace("first box", "red box").replace("second box", "blue box")
-    facts = [_tag("boxes", "total", "box"), _tag("shipment", "initial", "lb", "weight"),
-             _tag(first, "final", "lb", "weight"), _tag(second, "final", "lb", "weight"),
-             _tag("remaining_boxes", "total", "box")]
+    facts = [_tag("boxes", "total", "K1"), dict(_tag("shipment", "initial", "lb", "weight"), role="stock"),
+             dict(_tag(first, "final", "lb", "weight"), role="member"),
+             dict(_tag(second, "final", "lb", "weight"), role="member"),
+             _tag("remaining_boxes", "total", "K1")]
     target = _tag("remaining_box", "final", "lb", "weight")
     work = [("4 + 6 = 10", "F3 F4", _tag("measured_boxes", "subtotal", "lb", "weight")),
             ("30 - 10 = 20", "F2 E0", _tag("remaining_boxes", "total", "lb", "weight")),
             ("20 / 2 = 10", "E1 F5", target)]
-    proof = _anchored_attempt(problem, facts, target, work, 10, expected="C" if ok else "CENSORED_EARLY_STOP")
+    proof = _anchored_attempt(problem, facts, target, work, 10, kinds={"K1": "box"},
+                              equal_share=["F1", "F5", "Q3"], expected="C" if ok else "CENSORED_EARLY_STOP")
     if ok:
         assert proof["support"]["basis_links"] == [["F1", "F5"]]
     else:
@@ -1313,3 +1342,27 @@ def test_conflicting_rate_statements_cannot_be_resolved_by_cherry_picking():
     conflict = "Each regular letter takes 10 minutes. "
     for prefix in (correct + conflict, conflict + correct):
         assert not _item_statement(prefix, ("regular", "letter"), source)
+
+
+def test_bundle_requires_the_printed_size_in_the_actual_derivation():
+    text = "Lee sells 18 bracelets, two for $8. How many dollars?"
+    target = _tag("Lee", "total", "USD")
+    facts = [_tag("Lee", "stock", "K1"), _tag("Lee", "size", "K1"),
+             dict(_tag("Lee", "offer", "USD", "price"), per="K1", per_count="F2")]
+    for expr, refs, n, result in [("18/2*8=72", "F1 F2 F3", 72, "C"),
+                                  ("18*8=144", "F1 F3", 144, "CENSORED_EARLY_STOP")]:
+        _anchored_attempt(text, facts, target, [(expr, refs, target)], n, kinds={"K1": "bracelet"}, expected=result)
+
+
+def test_same_answer_and_sources_do_not_reverse_a_comparison():
+    problem = ("Lee has 20 coins. Jo has twice as many. Mia has half their combined coins. "
+               "How many more coins does Mia have than Lee?")
+    target = _tag("Mia", "difference", "coin")
+    facts = [_tag("Lee", "total", "K1"), dict(_tag("Jo", "total", "1"), scales="F1"),
+             dict(_tag("Mia", "total", "1"), scales=["F1", "F2"])]
+    work = [("20*2=40", "F1 F2", _tag("Jo", "total", "coin")),
+            ("20+40=60", "F1 E0", _tag("both", "total", "coin")),
+            ("60/2=30", "E1 F3", _tag("Mia", "total", "coin")), ("40-30=10", "E0 E2", target)]
+    proof = _anchored_attempt(problem, facts, target, work, 10, kinds={"K1": "coin"},
+                              ordered_difference=["F3", "F1"], expected="CENSORED_EARLY_STOP")
+    assert "ENTITY" in dict(proof["binding_failures"]).values()

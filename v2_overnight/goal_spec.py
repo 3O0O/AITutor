@@ -5,9 +5,11 @@ import json
 import re
 from contextlib import contextmanager
 from dataclasses import replace
+from graphlib import CycleError, TopologicalSorter
 
 from .math_core import (
-    CONTEXTUAL_CONVENTIONS, PHYSICAL_CONVERSIONS, UNIT_ABBREVIATION, canonical_unit, number_spans, parse_number,
+    CONTEXTUAL_CONVENTIONS, PHYSICAL_CONVERSIONS, PHYSICAL_UNITS, UNIT_ABBREVIATION,
+    canonical_unit, number_spans, parse_number,
     NUMBER_WORDS as _NUMBER_WORDS, SMALL_NUMBERS as _SMALL, TENS as _TENS,
 )
 from .schemas import (
@@ -311,16 +313,11 @@ def problem_anchors(problem):
 
 
 def price_aliases(goal, problem):
-    """Repeated mentions of a printed unit price share one dependency, never mere equal amounts."""
+    """Only repeated, identically typed price declarations share a source."""
     seen, aliases = {}, {}
     for q in goal.facts:
-        if not (q.kind == "EXPLICIT" and q.attribute == "price" and q.unit.startswith("USD/")):
-            continue
-        a, b = q.span
-        item = re.search(r"\b([A-Za-z]+)\s+for\s+\$\s*$", problem[:a], re.I)
-        if (item and canonical_unit(item[1]) == q.unit.split("/")[1]
-                and re.match(r"\s+each\b", problem[b:], re.I)):
-            key = (q.entity, q.unit, q.value, q.state)
+        if q.kind == "EXPLICIT" and q.attribute == "price" and "/" in q.unit:
+            key = (q.entity, q.group, q.state, q.unit, q.per, q.per_count, q.value)
             aliases[q.fact_id] = seen.setdefault(key, q.fact_id)
     return aliases
 
@@ -329,18 +326,21 @@ def unit_after(problem, q):
     compact = UNIT_ABBREVIATION.match(problem, q.span[1])
     if compact:
         return canonical_unit(compact[0])
-    word = re.match(r"\s+([A-Za-z]+)\b", problem[q.span[1]:])
+    word = re.match(r"[-\s]+([A-Za-z]{1,32})\b", problem[q.span[1]:])
     return canonical_unit(word[1]) if word else ""
 
 
-def single_rate_basis(scalar, unit, problem):
-    """A scoped comparison can name one denominator unit explicitly."""
-    numerator, _, basis = unit.partition("/")
-    phrase = re.split(r"[.;,?!]", problem[scalar.span[0]:scalar.span[1]+96], maxsplit=1)[0]
-    if basis and any(canonical_unit(word) == basis for word in
-                     re.findall(r"\b(?:one|a|an|1)\s+([A-Za-z]+)\b", phrase, re.I)):
-        return numerator
-    return ""
+def _source_role(problem, end, unit, value, role=""):
+    """A literal fill marker constrains the fraction even if its label omits it."""
+    if unit == "1" and 0 < parse_number(value) < 1:
+        marker = re.match(r"[-\s]+(\w+)", problem[end:])
+        if marker and marker[1].lower() in {"full", "filled"}:
+            if role not in {"", "fill"}:
+                raise ValueError("INVALID_SCOPE")
+            return "fill"
+    if role == "fill":
+        raise ValueError("INVALID_SCOPE")
+    return role
 
 
 def _fact(key, raw, problem, numbers):
@@ -396,6 +396,7 @@ def _fact(key, raw, problem, numbers):
         raise ValueError("UNGROUNDED_VALUE")
     a, b, value = hits[0]
     fact = ProblemFact(**fields, fact_id=key, value=value, kind=kind,
+                       role=_source_role(problem, b, unit, value),
                        occurrence=raw.get("occurrence"), convention_id=raw.get("convention_id"),
                        assumption_ancestry=assumptions, is_article=is_article)
     return fact, (a, b)
@@ -426,61 +427,184 @@ def _legacy_inventory(raw, problem):
     return compiled, fields
 
 
-def _rate_facts(problem, compiled):
-    """Supply omitted denominators from the printed basis and a matching inventory unit."""
-    counts = [q for q in compiled if q.kind == "EXPLICIT" and q.attribute == "count" and not q.is_article]
-    bundles = [q for q in compiled if q.fact_id.startswith("C") and q.quote.lower().endswith(" for")]
+# The inventory is the only place where a local sort may be declared.
+# Its display form is injective so the unchanged evidence grammar needs no K IDs.
+_ROLES = {"", "stock", "add", "remove", "member", "waste", "count", "rate", "fill", "offset", "share", "scale"}
+_MONEY = {"USD", "cent", "penny", "nickel", "dime", "quarter"}
+_CONSTRAINTS = ("ordered_difference", "equal_share", "aggregate")
 
-    def with_basis(q, basis, numerator="USD"):
-        unit = f"{numerator}/{basis}"
-        with _inventory_entry(f"facts.{q.fact_id}"):
-            if q.unit not in (numerator, unit):
+
+def _kinds(problem, raw):
+    if not isinstance(raw, dict) or len(raw) > 64 or set(raw) != {f"K{i+1}" for i in range(len(raw))}:
+        raise ValueError("INVALID_PAYLOAD")
+
+    def words(text):
+        return [canonical_unit(w) for w in re.findall(r"[A-Za-z]+", text) if len(w) <= 32]
+
+    source = " " + " ".join(words(problem)) + " "
+    names = {}
+    for key in sorted(raw, key=lambda k: int(k[1:])):
+        name = short_label(raw[key])
+        if not re.fullmatch(r"[A-Za-z]+(?:[ _-][A-Za-z]+)*", name) or len(name) > 32:
+            raise ValueError("INVALID_UNIT")
+        phrase = " ".join(words(name))
+        display = phrase.partition(" of ")[0].replace(" ", "_")
+        if (" " + phrase + " " not in source or display.split("_")[-1] in PHYSICAL_UNITS or display in names.values()
+                or canonical_unit(display) != display):
+            raise ValueError("INVALID_UNIT")
+        names[key] = display
+    return names
+
+
+def _signature(raw, kinds, *, target=False):
+    def atom(token):
+        name = short_label(token)
+        if name in kinds:
+            return name
+        unit = canonical_unit(name) if re.fullmatch(r"[a-zA-Z]+|1|[$¢]", name) else ""
+        if unit not in PHYSICAL_UNITS:
+            raise ValueError("INVALID_UNIT")
+        return unit
+
+    if "owner" in raw and "entity" in raw:
+        raise ValueError("EXTRA_FIELDS")
+    if "owner" not in raw and "entity" not in raw:
+        raise ValueError("MISSING_FIELD")
+    sort = atom(raw["unit"])
+    per = atom(raw["per"]) if "per" in raw else ""
+    if per in ("1", sort):
+        raise ValueError("INVALID_UNIT")
+    values = dict(entity=short_label(raw.get("owner", raw.get("entity"))),
+                  attribute=short_label(raw["attribute"]), state=short_label(raw["state"]),
+                  unit=kinds.get(sort, sort), sort_id=sort, per=per)
+    if per:
+        values["unit"] += "/" + kinds.get(per, per)
+    if not target:
+        role = raw.get("role", "")
+        if role not in _ROLES:
+            raise ValueError("INVALID_ENUM")
+        values["role"] = role
+        for key in ("per_count", "group"):
+            if key in raw:
+                values[key] = short_label(raw[key])
+    return values
+
+
+def _ids(ids, known, n=None, *, signed=False):
+    if (not isinstance(ids, list) or not ids or len(ids) > 64 or n and len(ids) != n
+            or any(not isinstance(k, str) for k in ids)):
+        raise ValueError("INVALID_SCOPE")
+    keys = [k.removeprefix("-") for k in ids] if signed else ids
+    if ids[0] != keys[0] or not set(keys) <= known.keys() or len(set(keys)) != len(ids):
+        raise ValueError("INVALID_SCOPE")
+    return tuple(ids)
+
+
+_ORDINALS = dict(zip("first second third fourth fifth sixth seventh eighth ninth tenth eleventh twelfth".split(),
+                     map(str, range(1, 13))))
+
+
+def _member_id(fact, noun, sentences):
+    """Resolve ordinal aliases once, scoped to this member's own source sentence."""
+    text = next(text for text, (a, b) in sentences.values() if a <= fact.span[0] < b)
+    words = re.findall(r"[a-z]+|[0-9]+", text.lower())
+    parts = re.findall(r"[a-z]+|[0-9]+", fact.entity.lower())
+    if noun in parts:
+        parts.remove(noun)
+    if len(parts) != 1:
+        return ""
+    label = parts[0]
+    index = _ORDINALS.get(label, label)
+    if index.isdigit():
+        index = index.lstrip("0")
+        return index if any(_ORDINALS.get(w, w) == index for w in words) else ""
+    return label if label in words and noun in words else ""
+
+
+def _bound_inventory(problem, facts, raw, sentences, fields):
+    """Check assertions against immutable anchors. Never infer a missing rate or multiply a value."""
+    refs = {q.fact_id: q for q in facts}
+    edges = {}
+    for i, q in enumerate(facts):
+        with _inventory_entry("facts." + q.fact_id):
+            a, b = q.span
+            suffix = "cent" if problem[b:].lstrip().startswith("¢") else unit_after(problem, q)
+            printed = "USD" if problem[:a].rstrip().endswith("$") else suffix
+            # An isolated "in" can be a preposition. Inches or compact "5in" are explicit.
+            if printed == "in" and problem[b:].lower().startswith(" in") and not problem[b:].lower().startswith(" inch"):
+                printed = ""
+            if (q.kind == "EXPLICIT" and not q.is_article and printed in PHYSICAL_UNITS
+                    and q.sort_id != printed):
                 raise ValueError("INVALID_UNIT")
-        return replace(q, unit=unit)
+            if q.per_count:
+                count = refs.get(q.per_count)
+                if (not count or count.kind != "EXPLICIT" or count.per or count.is_article
+                        or q.per != count.sort_id or not count.value.isdigit() or int(count.value) < 2):
+                    raise ValueError("INVALID_UNIT")
+                basis = "pair" if count.value == "2" else "bundle"
+                q = replace(q, unit=q.unit.split("/")[0] + "/" + basis)
+            # A printed bundle size cannot be relabelled as a single-item price.
+            if i and printed in _MONEY:
+                prior = facts[i-1]
+                if (prior.value.isdigit() and int(prior.value) > 1 and prior.sort_id.startswith("K")
+                        and problem[prior.span[1]:a].strip().rstrip("$ ").lower() == "for"
+                        and q.per_count != prior.fact_id):
+                    raise ValueError("INVALID_UNIT")
 
-    bases = {f.unit.partition("/")[0] for f in compiled if f.kind == "EXPLICIT" and not f.is_article}
+            annotation = raw["facts"][q.fact_id]
+            basis = annotation.get("scales")
+            if isinstance(basis, str):
+                basis = [basis] if basis in refs else [p.fact_id for p in facts if p.group and p.group == basis]
+            scales = _ids(basis, refs, signed=True) if "scales" in annotation else ()
+            if (scales and q.unit != "1" or q.role == "rate" and not q.per or
+                    not scales and (q.role in {"fill", "scale"} or q.unit == "1" and
+                                    (q.kind == "LINGUISTIC" or q.quote.endswith("%") or "/" in q.value))):
+                raise ValueError("INVALID_SCOPE")
+            edges[q.fact_id] = [k.removeprefix("-") for k in scales]
+            facts[i] = replace(q, scales=scales)
 
-    def rate_fact(q):
-        if q.kind != "EXPLICIT" or q.is_article:
-            return q
-        a, b = q.span
-        measured = q.unit.partition("/")[0]
-        # The text must actually name both units. A dimension needed only to
-        # make a later product work is never sufficient evidence.
-        if measured not in {"1", "USD"} and unit_after(problem, q) == measured:
-            rate = re.match(r"\s*\w+\s+(?:per|for each)\s+([A-Za-z]+)\b", problem[b:], re.I)
-            each = re.search(r"\beach\s+([A-Za-z]+)\s+(?:weighs|takes|uses|requires)\s+$",
-                             problem[max(0, a-64):a], re.I)
-            if bool(rate) != bool(each):
-                item = canonical_unit((rate or each)[1])
-                if item in bases - {"1", measured}:
-                    return with_basis(q, item, measured)
-        if q.attribute != "price":
-            return q
-        item = re.search(r"\b([a-z]{1,32})\s+(?:for|at)\s+\$\s*$", problem[:a], re.I)
-        if item and re.match(r"\s+each\b(?=\s*(?:[.,;!?]|and\b|$))", problem[b:], re.I):
-            basis = canonical_unit(item[1])
-            if (basis not in {"1", "USD", "cent"} and q.entity.lower() in (basis, item[1].lower())
-                    and any(c.unit == basis for c in counts)):
-                return with_basis(q, basis)
-        for rate in bundles:
-            if problem[rate.span[1]:a].strip() != "$" or not re.match(r"\s*(?:[.,;!?]|$)", problem[b:]):
-                continue
-            basis, _, bundle = rate.unit.partition("/")
-            if any(c.span[0] == rate.span[0] and c.value == rate.value and c.unit == basis
-                   and c.entity.lower() == q.entity.lower() == basis for c in counts):
-                return with_basis(q, bundle)
-        return q
+    # Forward bindings such as "half of 20" are valid, cyclic definitions are not.
+    try:
+        TopologicalSorter(edges).prepare()
+    except CycleError as exc:
+        raise ValueError("INVALID_SCOPE") from exc
 
-    return [rate_fact(q) for q in compiled]
+    target = raw["target"]
+    for field in _CONSTRAINTS:
+        if field not in target:
+            continue
+        with _inventory_entry("target." + field):
+            ids = target[field]
+            if field == "equal_share":
+                ids = _ids(ids, refs | sentences, 3)
+                if ids[0] not in refs or ids[1] not in refs or ids[2] not in sentences:
+                    raise ValueError("INVALID_SCOPE")
+                count, rest = refs[ids[0]], refs[ids[1]]
+                text, (a, b) = sentences[ids[2]]
+                # The cited equality must affirm this measurement on this remainder.
+                words = re.findall(r"[a-z]+", text.lower())
+                measure = {fields["attribute"].lower(), "amount"}
+                if (count.sort_id != rest.sort_id or not count.sort_id.startswith("K")
+                        or not a <= rest.span[0] < b or {"not", "different", "unequal"} & set(words)
+                        or not any(x in {"same", "equal"} and y in measure for x, y in zip(words, words[1:]))):
+                    raise ValueError("INVALID_SCOPE")
+                fields[field] = ids
+                for i, fact in enumerate(facts):
+                    if fact.role == "member":
+                        facts[i] = replace(fact, member_id=_member_id(fact, count.unit, sentences))
+            else:
+                fields[field] = _ids(ids, refs, 2 if field == "ordered_difference" else None)
 
 
-def _annotated_inventory(raw, problem):
-    tags = ("entity", "attribute", "state", "unit")
+def _annotated_inventory(raw, problem, kinds):
+    typed = kinds is not None
+    tags = ("attribute", "state", "unit") if typed else ("entity", "attribute", "state", "unit")
+    common = ("entity", "owner", "per") if typed else ()
+    options = ("use", *common, "group", "role", "per_count", "scales") if typed else ("use",)
     target, facts = raw["target"], raw["facts"]
     sentences, default = _sentences(problem)
     with _inventory_entry("target"):
-        require_keys(target, (*tags, "scope"), ("target_sentence_idx",))
+        require_keys(target, (*tags, "scope"), ("target_sentence_idx", *common, *(_CONSTRAINTS if typed else ())))
         if "target_sentence_idx" in raw and "target_sentence_idx" in target:
             raise ValueError("EXTRA_FIELDS")
         index = raw.get("target_sentence_idx", target.get("target_sentence_idx", default))
@@ -488,7 +612,8 @@ def _annotated_inventory(raw, problem):
         if not isinstance(key, str) or key not in sentences:
             raise ValueError("INVALID_PAYLOAD")
         quote, span = sentences[key]
-        fields = dict(quote=quote, span=span, **_semantics(target, quote))
+        semantics = _signature(target, kinds, target=True) if typed else _semantics(target, quote)
+        fields = dict(quote=quote, span=span, **semantics)
     with _inventory_entry("target.scope"):
         scope = target["scope"]
         if not isinstance(scope, str) or not scope.strip():
@@ -506,46 +631,56 @@ def _annotated_inventory(raw, problem):
                     continue
                 raise ValueError("MISSING_FIELD")
             tag = facts[key]
-            require_keys(tag, (), (*tags, "use"))
+            require_keys(tag, (), (*tags, *options))
             if type(tag.get("use", True)) is not bool:
                 raise ValueError("INVALID_PAYLOAD")
             if not tag.get("use", True):
                 if not anchor["optional"] and (scope == "all" or key in selected):
                     raise ValueError("INVALID_SCOPE")
                 continue
-            require_keys(tag, tags, ("use",))
-            # A shared rate may govern several numbers in the same sentence.
-            # An unrelated period elsewhere in the problem cannot supply it.
-            local = next((text for text, (a, b) in sentences.values() if a <= anchor["span"][0] < b), "")
-            semantic = _semantics(tag, local if anchor["kind"] == "EXPLICIT" else None)
+            require_keys(tag, tags, options)
+            if typed:
+                semantic = _signature(tag, kinds)
+            else:
+                local = next((text for text, (a, b) in sentences.values() if a <= anchor["span"][0] < b), "")
+                semantic = _semantics(tag, local if anchor["kind"] == "EXPLICIT" else None)
             if "allowed_units" in anchor and semantic["unit"] not in anchor["allowed_units"]:
-                raise ValueError("INVALID_UNIT")
+                if not (typed and "item/pair" in anchor["allowed_units"]
+                        and semantic["sort_id"] in kinds and kinds.get(semantic["per"]) == "pair"):
+                    raise ValueError("INVALID_UNIT")
+            semantic["role"] = _source_role(problem, anchor["span"][1], semantic["unit"],
+                                            anchor["value"], semantic.get("role", ""))
             compiled.append(ProblemFact(key, anchor["quote"], anchor["span"], anchor["value"],
                                         kind=anchor["kind"], **semantic,
                                         is_article=anchor["kind"] == "EXPLICIT" and anchor["optional"]))
     if not compiled:
         raise ValueError("MISSING_FIELD")
+    if typed:
+        _bound_inventory(problem, compiled, raw, sentences, fields)
     compiled.extend(_rates(problem))
-    return _rate_facts(problem, compiled), fields
+    return compiled, fields
 
 
 def compile_inventory(raw, problem, problem_id, family_id, *, anchored=None):
     if anchored is None:
         anchored = not (isinstance(raw, dict) and isinstance(raw.get("target"), dict)
                         and "quote" in raw["target"])
-    require_keys(raw, ("facts", "target"), ("target_sentence_idx",) if anchored else ())
+    require_keys(raw, ("facts", "target"), ("target_sentence_idx", "kinds") if anchored else ())
     facts, target = raw["facts"], raw["target"]
     if not isinstance(problem, str) or len(problem) > 32768 or not isinstance(facts, dict) or len(facts) > 64:
         raise ValueError("INVALID_INVENTORY")
     if not facts:
         raise ValueError("MISSING_FIELD")
-    compiled, fields = (_annotated_inventory if anchored else _legacy_inventory)(raw, problem)
+    with _inventory_entry("kinds"):
+        names = _kinds(problem, raw["kinds"]) if "kinds" in raw else None
+    kinds = tuple((names or {}).items())
+    compiled, fields = _annotated_inventory(raw, problem, names) if anchored else _legacy_inventory(raw, problem)
     with _inventory_entry("target.scope"):
         source_scope(target["scope"], compiled, strict=anchored)
         t = TargetSpec(**fields, scope=short_label(target["scope"]))
-    digest = canonical_digest((problem_id, family_id, problem, [f.to_dict() for f in compiled], t.to_dict()))
+    digest = canonical_digest((problem_id, family_id, problem, [f.to_dict() for f in compiled], t.to_dict(), kinds))
     goal = GoalContract(digest, problem_id, family_id, t.entity, t.attribute, "integer", t.unit,
-                        t.span, t.quote, "", facts=tuple(compiled), target=t)
+                        t.span, t.quote, "", facts=tuple(compiled), target=t, kinds=kinds)
     return dict(goal=replace(goal, goal_text=render_goal_for_tutor(goal)), inventory=raw)
 
 

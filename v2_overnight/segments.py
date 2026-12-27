@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from functools import lru_cache
 from typing import NamedTuple
 
-from .math_core import UNIT_ABBREVIATION, _VARIABLE, canonical_unit, coefficient_symbol, quantity_dimensions
+from .math_core import PHYSICAL_UNITS, canonical_unit, expression_spans, quantity_dimensions, source_tokens
 
 
 class Region(NamedTuple):
@@ -30,16 +30,9 @@ MAX_REGIONS_PER_WINDOW = 8
 _BOX = re.compile(r"\\boxed\b\s*")
 _BOUNDARY = re.compile(r"[;!?。！？\n]+|\.(?!\d)")
 _OP = r"+*/×÷−=≈≠≤≥<>^-"
-_TRANSLATE = str.maketrans("×÷−", "*/-")
-_NUMBER = r"(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?|\.\d+"
-_TOKEN_NUMBER = re.compile(_NUMBER)
-_TOKEN = re.compile(rf"{_NUMBER}|[a-zA-Z_]\w*|\\[a-zA-Z]+|\S")
-_REL = frozenset("=≈≠≤≥<>")
-_BINARY = frozenset("+-*/×÷−")
-_EXTRA = frozenset((r"\times", r"\cdot", r"\div", r"\frac"))
 _WORD = r"([A-Za-z][A-Za-z_]{0,31})\b"
 _UNIT_SUFFIX = re.compile(rf"[ \t]*{_WORD}(?:(?:\s*/\s*|\s+per\s+){_WORD})?", re.I)
-_COMMON_UNITS = frozenset("USD cent hr min day wk month yr in ft lb oz kg meter gram liter second page pair".split())
+_COMMON_UNITS = (PHYSICAL_UNITS - {"1"}) | {"page", "pair"}
 
 
 def displayed_unit(text, end, units=(), *, after_variable=False):
@@ -96,91 +89,6 @@ def _ends(text):
     yield len(text)
 
 
-def _anchors(part, offset):
-    """Maximal numeric runs. Relations are mandatory even in unfamiliar syntax.
-
-    Requiring a single containing step for a whole run protects prefixes, signs,
-    suffixes and intervening links. Unsupported relations remain visible.
-    """
-    tokens = list(_TOKEN.finditer(part))
-    symbols = [m[0] for m in tokens] + [""] * 4
-    # Mark delimiters before classifying either neighbor. A prose label
-    # touching '-' or '(' must not turn into a unit or algebra variable.
-    for i, m in enumerate(tokens):
-        op, rhs, after = symbols[i:i+3]
-        if op not in ("-", "(") or not rhs.isalpha():
-            continue
-        if _VARIABLE.fullmatch(rhs) and not after.isalpha():
-            continue
-        if op == "(" or tokens[i+1].start() == m.end():
-            symbols[i] = " "
-    run = []
-
-    def emit():
-        if not run:
-            return
-        chars = [m[0] for m in run]
-        if (len(run) == 3 and chars[1] == "/" and chars[0].isdigit() and chars[2].isdigit()
-                and run[-1].end() - run[0].start() == sum(map(len, chars)) <= 64
-                and 0 < int(chars[0]) < int(chars[2])):
-            return  # an isolated proper fraction literal
-        relation = any(c in _REL for c in chars)
-        operation = any(c in _EXTRA or c in _OP for c in chars[1:])
-        implicit = any((b == "(" and (a[-1].isdigit() or a == ")")) or
-                       (_TOKEN_NUMBER.fullmatch(a) and coefficient_symbol(b, run[i].end() == run[i+1].start()))
-                       for i, (a, b) in enumerate(zip(chars, chars[1:])))
-        if not relation and not implicit and not any(c in _EXTRA for c in chars):
-            # A standalone rate literal like "4 weeks/month", "12 inches/foot",
-            # or "$20/hour" only uses "/" before a unit word with a single number.
-            ops = [i for i, c in enumerate(chars) if i > 0 and c in _OP]
-            num_count = sum(bool(c and (c[0].isdigit() or (c.startswith(".") and len(c) > 1))) for c in chars)
-            if (ops and num_count == 1
-                    and all(chars[i] == "/" and i + 1 < len(chars) and chars[i + 1].isalpha()
-                            and not _VARIABLE.fullmatch(chars[i + 1]) for i in ops)):
-                return
-        if relation or implicit or operation or chars[0] in _EXTRA:
-            a, b = run[0].start(), run[-1].end()
-            yield Region(offset + a, offset + b, part[a:b])
-
-    descriptor_end = -1
-    for i, m in enumerate(tokens):
-        prev, s, nxt = symbols[i-1], symbols[i], symbols[i+1]
-        if s in ("=", ")") and not run:  # no mathematical left operand
-            continue
-        variable = _VARIABLE.fullmatch(s) and (
-            (prev and prev in _OP + "(") or (nxt and nxt in _OP + ")")
-            or (_TOKEN_NUMBER.fullmatch(prev) and (tokens[i-1].end() == m.start() or coefficient_symbol(s, False))))
-        # A word used as an operand, e.g. "width + 5 = 20", is distinct
-        # from a prose caption immediately before "=".
-        named = s.isalpha() and (
-            (nxt in _BINARY and symbols[i+3] in _REL and _TOKEN_NUMBER.fullmatch(symbols[i+2])
-             and (m.end() == tokens[i+1].start() or tokens[i+1].end() < tokens[i+2].start()))
-            or (prev in _BINARY and nxt in _REL and run))
-        # Keep unit-bearing operands connected across operators. Without
-        # this, an equality could be cropped at e.g. "2 USD + 3 USD = 3".
-        # Retain "packs of tuna" before an operator. Also retain nested
-        # counts so "3 packs of 4 cookies * ..." cannot restart at 4.
-        if (_TOKEN_NUMBER.fullmatch(prev) and s.isalpha() and nxt.lower() == "of"
-                and (symbols[i+3] in _BINARY or symbols[i+3] in _REL or _TOKEN_NUMBER.fullmatch(symbols[i+2]))):
-            descriptor_end = i+2
-        bridge = nxt == "per" and symbols[i+3] and symbols[i+3] in _OP
-        each = s.lower() == "each" and any(t[0] in _BINARY for t in run)
-        # Keep trailing abbreviations on both sides, including in 2h = 120min.
-        suffix = UNIT_ABBREVIATION.fullmatch(s) and not (s.lower() == "in" and nxt.isalpha())
-        unit = (run and re.fullmatch(r"[A-Za-z_]\w*", s)
-                and not (s.lower() == "each" and nxt == "=" and len(run) <= 2)
-                and ((prev[-1].isdigit() and (suffix or bridge or nxt and nxt in _OP or nxt.lower() == "each"))
-                     or prev in ("/", "*", "per") and len(run) >= 2
-                     or s == "per" and nxt.isalpha() or each))
-        if (i <= descriptor_end or unit or s in _OP + "$%()" or s in _EXTRA or variable or named or s[0].isdigit()
-                or s.startswith(".") and len(s) > 1):
-            run.append(m)
-        else:
-            yield from emit()
-            run.clear()
-    yield from emit()
-
-
 @lru_cache(maxsize=256)
 def segment_text(text: str) -> tuple[Segment, ...]:
     if len(text) > 32768:
@@ -198,7 +106,7 @@ def segment_text(text: str) -> tuple[Segment, ...]:
     for end in cuts:
         part = text[start:end]
         finals = tuple(Region(start + a, start + b, x, bad) for a, b, x, bad in boxes(part))
-        regions = tuple(_anchors(part, start))
+        regions = tuple(Region(start + a, start + b, part[a:b]) for a, b in expression_spans(part))
         # A comma-separated list can be arbitrarily dense. Assign global slot
         # IDs once, cutting only between complete arithmetic regions.
         for i in range(0, len(regions) or 1, MAX_REGIONS_PER_WINDOW):
@@ -221,16 +129,12 @@ def equation_anchors(text: str) -> dict[str, dict]:
     return {f"E{i}": {"slot": idx, "expr": expr} for i, (idx, expr) in enumerate(regions)}
 
 
-def _tokens(text):
-    return [(m[0].translate(_TRANSLATE), m.start(), m.end()) for m in _TOKEN.finditer(text)]
-
-
 def locate_expr_quote(text, quote, start=0):
     """Whitespace between tokens may vary. Never fuse digits or split a name."""
     if not isinstance(quote, str) or not quote.strip() or len(quote) > 2048:
         raise ValueError("INVALID_QUOTE")
-    haystack = _tokens(text)
-    needle = [s for s, _, _ in _tokens(quote)]
+    haystack = source_tokens(text)
+    needle = [s for s, _, _ in source_tokens(quote)]
     for i, (first, left, _) in enumerate(haystack):
         if left < start or first != needle[0]:
             continue

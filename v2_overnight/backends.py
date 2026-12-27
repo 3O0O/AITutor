@@ -27,6 +27,9 @@ from v2_overnight.schemas import (
 )
 
 
+DEFAULT_STUDENT_REPETITION_PENALTY = 1.05
+
+
 def _encode(value):
     return json.dumps(value, ensure_ascii=False, sort_keys=True,
                       separators=(",", ":"), allow_nan=False).encode("utf-8")
@@ -444,6 +447,8 @@ class _Native:
         lengths = batch["attention_mask"].sum(dim=1).tolist()
         temperature = jobs[0][1]["temperature"]
         options = {"temperature": temperature, "top_p": jobs[0][1]["top_p"]} if temperature else {}
+        if "repetition_penalty" in jobs[0][1]:
+            options["repetition_penalty"] = jobs[0][1]["repetition_penalty"]
         torch.manual_seed(jobs[0][1]["seed"])
         if self.device == "npu":
             torch.npu.manual_seed_all(jobs[0][1]["seed"])
@@ -504,11 +509,15 @@ class GenerationBackend:
 
     def __init__(self, backend, models, base_urls=None, cache=None, batch_size=4,
                  workers=4, disable_thinking=True, timeout=120.0, retries=3,
-                 require_device="auto", run_id=None):
+                 require_device="auto", run_id=None,
+                 student_repetition_penalty=DEFAULT_STUDENT_REPETITION_PENALTY):
         if backend not in ("hf", "openai", "mock"):
             raise ValueError("Unknown generation backend")
         if min(batch_size, workers, timeout) <= 0 or retries < 0:
             raise ValueError("Invalid worker, batch, timeout or retry setting")
+        if not math.isfinite(student_repetition_penalty) or student_repetition_penalty <= 0:
+            raise ValueError("Student repetition penalty must be finite and positive")
+        self.student_repetition_penalty = float(student_repetition_penalty)
         _validate_device(backend, require_device)
         self.backend, self.models = backend, dict(models)
         self.base_urls, self.cache = dict(base_urls or {}), cache
@@ -549,6 +558,8 @@ class GenerationBackend:
             return _finish(key, text, n_in, len(words), started, "stop")
         body = {k: req[k] for k in ("seed", "messages", "temperature", "top_p", "max_tokens")}
         body["model"] = self.models[role]
+        if role == "student" and self.student_repetition_penalty != 1.0:
+            body["repetition_penalty"] = self.student_repetition_penalty
         if self.disable_thinking:
             body["chat_template_kwargs"] = {"enable_thinking": False}
         if req.get("json_mode"):
@@ -572,12 +583,13 @@ class GenerationBackend:
             raise ValueError("Generator and cache run_id mismatch")
         identity = _cache_identity(self.run_id)
         pending, results, order = {}, {}, []
+        decoding = dict(repetition_penalty=self.student_repetition_penalty) if role == "student" else {}
 
         def metadata(req):
             return dict(identity, role=role, task=req.get("task"), max_tokens=req["max_tokens"],
                        attempt=req.get("attempt", "ATTEMPT_0"),
                        schema_codes=req.get("schema_codes", []), parent_event_id=req.get("parent_event_id"),
-                       prompt_sha256=canonical_digest(req["messages"]))
+                       prompt_sha256=canonical_digest(req["messages"]), **decoding)
 
         def save(req, row):
             # Persist transport costs once per distinct request. Cache hits
@@ -590,6 +602,10 @@ class GenerationBackend:
 
         for item in requests:
             req = {"temperature": 0.0, "top_p": 1.0, "max_tokens": 256, "seed": 0, **item}
+            # A run has one student decoding policy across all arms and waves.
+            # Bind it before hashing so controls cannot reuse penalized completions.
+            req.pop("repetition_penalty", None)
+            req.update(decoding)
             if req["max_tokens"] < 1 or req["temperature"] < 0 or not 0 < req["top_p"] <= 1:
                 raise ValueError("Invalid token limit, temperature or top_p")
             key = _event_id("generation", identity, self.backend, self.models.get(role),
@@ -662,13 +678,26 @@ def _mock_sources(problem):
 
 def _mock_inventory(problem):
     """Annotate the current raw problem's required IDs only."""
+    from .goal_spec import problem_anchors
     numbers, unit = _mock_sources(problem)
+    anchors = problem_anchors(problem)["facts"] if problem.strip() else {}
+    if unit == "item" and numbers:
+        tail = problem[anchors[next(iter(numbers))]["span"][1]:].split()
+        unit = tail[0].strip(".,?!") if tail and tail[0].strip(".,?!").isalpha() else unit
+    kinds = {} if unit == "cup" else {"K1": unit}
+    if unit == "bead":
+        kinds["K2"] = "bag"
+    target = "K1" if kinds else unit
     facts = {}
     for i, key in enumerate(numbers, 1):
-        dimension = ("bag" if i == 1 else "bead/bag") if unit == "bead" and i <= 2 else unit
+        dimension = "K2" if unit == "bead" and i == 1 else target
         facts[key] = dict(unit=dimension, entity="stock", attribute="count", state=f"group_{i}")
-    return dict(facts=facts, target=dict(entity="stock", attribute="count", state="total",
-                                         scope="all", unit=unit))
+        if i > 1 and anchors[key].get("allowed_units") == ["1"]:
+            facts[key].update(unit="1", scales="F1")
+        if unit == "bead" and i == 2:
+            facts[key]["per"] = "K2"
+    return dict(kinds=kinds, facts=facts, target=dict(entity="stock", attribute="count", state="total",
+                                                    scope="all", unit=target))
 
 
 def _toy_problem(problem):

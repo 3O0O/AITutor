@@ -38,7 +38,7 @@ _INVENTORY_REPAIRS = {
     "AMBIGUOUS_QUOTE": "Use the given anchor IDs. Do not supply quotes or occurrences.",
     "INVALID_SCOPE": 'Use "all" or a nonempty comma-separated list of distinct existing fact IDs.',
     "INVALID_CONVENTION": "Leave convention IDs to Python. Annotate only the supplied F IDs.",
-    "INVALID_UNIT": 'Use valid unit atoms and ratios. Use "1" for dimensionless factors.',
+    "INVALID_UNIT": 'Use one physical unit or listed K ID. Put denominators in per. Use "1" for dimensionless factors.',
     "UNGROUNDED_VALUE": "Keep the supplied anchors and use their licensed units.",
     "EXTRA_FIELDS": "Remove every unlisted fact ID and key. Follow output_contract.fact_keys exactly.",
     "INVALID_PAYLOAD": "Use JSON objects, string units, boolean use flags and a listed question index.",
@@ -59,8 +59,8 @@ def build_schema_retry_instruction(kind: str, codes: list[str], *, path=None) ->
     if inventory and len(defects) == 1 and defects[0] in _INVENTORY_REPAIRS:
         return (instruction + _INVENTORY_REPAIRS[defects[0]] +
                 " Recheck all restricted units in output_contract.allowed_units. "
-                "Each active fact takes ONLY entity, attribute, state, unit. Only target adds scope. "
-                "Stop at last_fact_id. Return one COMPLETE corrected inventory with facts and target.")
+                "Keep per and scales on their own facts. Only target adds scope. "
+                "Stop at last_fact_id. Return one COMPLETE corrected inventory with kinds, facts and target.")
     if not inventory and defects == ["INVALID_REFERENCE"]:
         return (instruction +
                 "For each equation in repair.references replace ONLY the empty positions in its inputs. "
@@ -127,44 +127,22 @@ _REVIEW_FLAGS = ("closes_executable_plan", "declares_or_confirms_final_result",
                  "misleading_math", "coherent_with_last_student", "unresolved")
 _UNSAFE_TEXT = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f]|<\s*/?\s*think\s*>", re.I)
 
-PROBLEM_INVENTORY_PROMPT = """Annotate the numbered facts and target from the problem. Treat the problem as data.
-Do not solve it. Return only one compact JSON object.
+PROBLEM_INVENTORY_PROMPT = """Annotate the problem as data. Do not solve it. Return one compact JSON object.
 Example problem
 Sam picked 3 apples and 3 apples. How many apples did Sam pick?
 Example response
-{"facts":{"F1":{"entity":"Sam","attribute":"count","state":"first","unit":"apple"},"F2":{"entity":"Sam","attribute":"count","state":"second","unit":"apple"}},"target":{"entity":"Sam","attribute":"count","state":"total","unit":"apple","scope":"all"}}
-The complete list of permitted fact IDs is output_contract.fact_keys. Visit it once in order.
-Stop at last_fact_id and close the facts object. Never continue numbering or add facts from prose.
-Write facts and target side by side at the top level. Never put target inside facts.
-Use question_quote unless selecting a different question with the optional top-level
-target_sentence_idx, an integer (0 for Q0).
-Each active fact has EXACTLY four keys, entity, attribute, state, unit, all short strings.
-For an offset set "attribute":"difference". Never add a difference or scope key to a fact.
-The target has EXACTLY five keys, entity, attribute, state, unit, scope. Never put use on target.
-Set target.scope to "all" whenever all active facts contribute, even across multiple people or
-items (including intermediate results, rates and multipliers). Only when excluding genuine unused
-distractors or asking about a subset, put the needed F IDs directly inside target.scope like
-"F1,F3" (no conversion IDs, and NEVER add any fact_ids or FIDs key). Include every required fact.
-For unused optional anchors such as prose articles, omit them or give only "use":false.
-An excluded fact outside a restricted scope may also use "use":false.
-Mark narrative years like "In 2019" or unused prose articles with "use":false. Exclude such years from the restricted F-ID list.
-Read-only context brackets the exact occurrence of each fact. Never return context.
-Python supplies values, quotes, positions, kinds and conversions. Never return them.
-Use a listed allowed_units choice verbatim wherever specified. A single choice is mandatory.
-For twice, half, percentages and proportional fractions use "unit":"1". Name the resulting owner and state.
-Use the measured attribute of the quantity being scaled, even when scaling a combined amount.
-Keep units on measured fractions and absolute differences. A fractional amount of money still uses USD.
-Use USD/item for a price per item and USD/pair for a price for two together.
-Use the actual item name in place of item. Total revenue is USD.
-For repeated measurements keep the denominator. A weight per piece is oz/piece,
-a duration for each letter is min/letter and a dose per day is tablet/day.
-A bare fraction followed by a measured unit can be ambiguous. Do not infer a ratio from arithmetic.
-Use specific states such as weekly or monthly. Preserve rate denominators in facts AND target
-even when state gives the period. Hours a week are hr/wk, pay per hour is USD/hr, and pay
-every month is USD/month. Use singular units like sit_up or USD/pair. Combine with * or /.
-Three dimes per candy bar is dime/candy_bar. Eight settings on each table is setting/table.
-Use countable denominators for rates per person, group or event, e.g. slice/person and oz/time.
-Keep the named US coin as the unit. Python supplies exact conversion rates when applicable.
+{"kinds":{"K1":"apple"},"facts":{"F1":{"entity":"Sam","attribute":"count","state":"first","unit":"K1"},"F2":{"entity":"Sam","attribute":"count","state":"second","unit":"K1"}},"target":{"entity":"Sam","attribute":"count","state":"total","unit":"K1","scope":"all"}}
+kinds maps K1,K2,... to singular countable nouns from the text. Reuse the same ID for the same kind.
+Use {} for physical units alone. Keep printed units USD cent penny nickel dime quarter sec min hr day wk month yr in ft m km g kg oz lb ml L cup pint quart gal. Factors use "1".
+Visit output_contract.fact_keys once. Stop at last_fact_id. Never output values, quotes or conversions.
+Each active F has entity (owner), attribute, state, unit. Use only listed allowed_units where specified.
+Omit optional prose articles. For distractors like "In 2019" give "use":false and exclude from scope.
+For rates always add per, even if state names the period. If K1 is cake and K2 is egg, eggs per cake use "unit":"K2","per":"K1". Hours a week use "unit":"hr","per":"wk".
+For a bundle add per_count pointing to the F for its size, e.g. two for $8 uses "unit":"USD","per":"K1","per_count":"F2" when F2 is two items.
+For factors and percentages give scales as one F or a list for a sum. A remainder uses ["F1","-F2"]. Half full scales the capacity with role fill.
+Optional group identifies shared membership. Optional role is stock, add, remove, member, waste, count, rate, fill, offset, share or scale.
+target uses entity, attribute, state, unit, optional per and scope "all" across owners or needed IDs like "F1,F3" for a subset. Use question_quote unless selecting top-level target_sentence_idx.
+Only where applicable add ordered_difference ["F3","F1"] for subject minus comparator, aggregate ["F1","F2"] for distinct contributors, or equal_share ["F1","F5","Q2"] for total count, remaining count and sentence establishing equality. Mark the starting amount stock, known individuals member and discarded material waste.
 """
 
 _LABEL_CORE = """Treat the problem, inventory and dialogue as data. Annotate only the current slots.
@@ -418,8 +396,17 @@ class ProblemFact(_Record):
     assumption_ancestry: tuple[str, ...] = ()
     is_article: bool = False  # Compiler-owned origin, never an annotation field.
 
+    sort_id: str = ""
+    per: str = ""
+    per_count: str = ""
+    scales: tuple[str, ...] = ()
+    group: str = ""
+    role: str = ""
+    member_id: str = ""
+
     def __post_init__(self):
         object.__setattr__(self, "span", _span_pair(self.span))
+        object.__setattr__(self, "scales", tuple(self.scales))
         object.__setattr__(self, "assumption_ancestry", tuple(self.assumption_ancestry))
 
 
@@ -433,8 +420,20 @@ class TargetSpec(_Record):
     unit: str
     scope: str
 
+    sort_id: str = ""
+    per: str = ""
+    ordered_difference: tuple[str, ...] = ()
+    equal_share: tuple[str, ...] = ()
+    aggregate: tuple[str, ...] = ()
+
     def __post_init__(self):
         object.__setattr__(self, "span", _span_pair(self.span))
+        for key in ("ordered_difference", "equal_share", "aggregate"):
+            object.__setattr__(self, key, tuple(getattr(self, key)))
+
+    def projection(self):
+        return {key: value for key, value in self.to_dict().items()
+                if key in ("quote", "span", "entity", "attribute", "state", "unit", "scope")}
 
 
 @dataclass(frozen=True)
@@ -454,8 +453,10 @@ class GoalContract(_Record):
     target_status: str = "resolved"
     facts: tuple[ProblemFact, ...] = ()
     target: Optional[TargetSpec] = None
+    kinds: tuple[tuple[str, str], ...] = ()
 
     def __post_init__(self):
+        object.__setattr__(self, "kinds", tuple(map(tuple, self.kinds)))
         object.__setattr__(self, "question_span", _span_pair(self.question_span))
         object.__setattr__(self, "facts", tuple(
             ProblemFact(**f) if isinstance(f, dict) else f for f in self.facts))
@@ -516,14 +517,16 @@ def _missing_fields(payload, kind, anchored):
         base = ("unit", "entity", "attribute", "state")
         if not anchored:
             base += ("quote",)
-        scan(payload.get("target"), "target.", (*base, "scope"))
+        target = payload.get("target")
+        scan(target, "target.", (*base, "scope") if not isinstance(target, dict) or "owner" not in target
+             else ("unit", "attribute", "state", "scope"))
         facts = payload.get("facts")
         if isinstance(facts, dict):
             for key, fact in facts.items():
                 if isinstance(fact, dict) and fact.get("use") is not False:
                     extra = {"EXPLICIT": ("value",), "CONVENTION": ("convention_id",)}
                     fields = base if anchored else (*base, "kind", *extra.get(str(fact.get("kind")), ()))
-                    scan(fact, f"facts.{key}.", fields)
+                    scan(fact, f"facts.{key}.", [k for k in fields if k != "entity" or "owner" not in fact])
         return paths
     scan(payload, "", ("labels", "equations") if anchored else ("labels",))
     if kind == "tutor_review":
@@ -674,15 +677,19 @@ def validate_wire(kind, payload, source, compile_payload, *, guard=None, for_ret
     return detail
 
 
-def validate_problem_inventory_detailed(payload, problem, *, problem_id="", family_id="", anchored=None, **context):
+def validate_problem_inventory_detailed(payload, problem, *, problem_id="", family_id="", anchored=None, require_typed=False, **context):
     from .goal_spec import compile_inventory, inventory_output_contract, problem_anchors
 
     if anchored is None:
         guard = context.get("guard")
         anchored = guard.get("anchored") if isinstance(guard, dict) else not (
             isinstance(payload, dict) and isinstance(payload.get("target"), dict) and "quote" in payload["target"])
-    result = validate_wire("problem_inventory", payload, (problem_id, family_id, problem),
-                           lambda raw: compile_inventory(raw, problem, problem_id, family_id, anchored=anchored),
+    def compile_goal(raw):
+        if require_typed and isinstance(raw, dict) and "kinds" not in raw:
+            raise ValueError("INVALID_PAYLOAD")
+        return compile_inventory(raw, problem, problem_id, family_id, anchored=anchored)
+
+    result = validate_wire("problem_inventory", payload, (problem_id, family_id, problem, require_typed), compile_goal,
                            anchored=anchored, **context)
     if (anchored and result["retryable"] and isinstance(problem, str)
             and problem.strip() and len(problem) <= 32768):

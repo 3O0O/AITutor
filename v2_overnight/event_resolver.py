@@ -109,7 +109,7 @@ def resolve_opening_reply(initial_ledger, after_student, student_action_tag=None
     return event
 
 
-VERIFIER_VERSION = "v2.4.1"  # The v2.4 wire and historical payloads are unchanged.
+VERIFIER_VERSION = "v2.5"  # Typed problem inventories, v2.4 dialogue wire.
 
 
 def adjudicate_trajectory_offline(

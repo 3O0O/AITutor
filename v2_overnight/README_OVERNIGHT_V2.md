@@ -1,10 +1,15 @@
-# V2.4 隔夜实验 / Overnight V2.4
+# V2.5 验证器 / Overnight V2.5 verifier
 
 > **项目宏观总览与协作者 AI 自治监控简报 / Macro Project Overview & Collaborator AI Brief** 见 [PROJECT_OVERVIEW_AND_MONITORING_GUIDE.md](PROJECT_OVERVIEW_AND_MONITORING_GUIDE.md)。
 
 从仓库根目录运行 Bash。需 Python 3.9+、NumPy、SciPy、scikit-learn 和 SymPy。
 Use Bash at the repository root with those packages. The launcher targets Linux
 and macOS. Run tests with pytest. Use separate output directories for distinct runs.
+
+The v2.5 verifier updates the private goal inventory. The v2.4 evidence and
+tutor review prompts and their per-equation wire format remain frozen.
+`verifier_version` tracks this change separately from the v2.4 protocol,
+feature and retry versions.
 
 ## 开发范围 / Development scope
 
@@ -57,6 +62,13 @@ run=(--backend hf --require-device npu --batch-size 2
   `OBSERVER_API_KEY` and `OFFLINE_JUDGE_API_KEY` with optional `OPENAI_API_KEY`
   fallback. Keep credentials in the environment. Use `--no-disable-thinking`
   for services rejecting the Qwen template option.
+- Student decoding remains greedy with a 1,536-token cap for openings, replies
+  and gate submissions. The default `--student-repetition-penalty 1.05` applies
+  to the student in every arm. For the paired control use `1.0` in a fresh
+  directory and repeat Waves 0–2. Native HF passes the value to `generate`.
+  The vLLM-Ascend client sends a top-level `repetition_penalty` only when
+  the student penalty differs from 1.0. Confirm the endpoint honors
+  the field and uses 1.0 when omitted. Event logs record the requested value.
 - `--require-device auto` 按 NPU、CUDA、CPU 顺序检测。显式指定设备时不可降级。
   Native HF supports `auto`, `npu`, `cuda` and `cpu`. A required accelerator must
   be available. HTTP requires `auto` because remote hardware cannot be attested.
@@ -68,7 +80,7 @@ in the foreground. Set `RUN_ROOT` to a private, persistent directory outside the
 repository. In the same Bash session, create a directory once and run the gates.
 
 ```bash
-OUTPUT_DIR="$(mktemp -d "${RUN_ROOT:?Choose a private run root}/aitutor-v24.XXXXXXXX")" || exit 1
+OUTPUT_DIR="$(mktemp -d "${RUN_ROOT:?Choose a private run root}/aitutor-v25.XXXXXXXX")" || exit 1
 export OUTPUT_DIR
 bash v2_overnight/launch_overnight_910b.sh "${run[@]}" --waves 0,1,2
 cat "$OUTPUT_DIR/OVERNIGHT_V2_SUMMARY.md"
@@ -95,8 +107,8 @@ bash v2_overnight/launch_overnight_910b.sh "${run[@]}" --waves 4 --resume
 cat "$OUTPUT_DIR/OVERNIGHT_V2_SUMMARY.md"
 ```
 
-Use a fresh directory when upgrading to v2.4. Generation and observer caches
-bind the code, data, models, prompts, caps, retry policy, verification budget
+Use a fresh directory when upgrading to v2.5. Generation and observer caches
+bind the code, data, models, prompts, caps, student penalty, retry policy, verification budget
 and readiness thresholds to `run_id`. Resume checks protocol, wire, feature,
 estimator and retry versions, receipts and row checksums. Cache hits replay
 failures as well as successes. A torn last line can be discarded by the writer.
@@ -115,9 +127,10 @@ During a run inspect files only with read-only tools. Instantiating
 **证据边界 / Evidence boundary.** Python numbers facts (`F1` onward) and
 sentences (`Q0` onward) in the raw problem. It fixes the spans, values and
 kinds, supplies contextual conventions (`C`) and exact physical conversions
-(`P`), and defaults to the last question. The verifier annotates the fact IDs
-and target with entity, attribute, state and unit. It can select a question
-index or specify a restricted source scope. Omit unused optional candidates
+(`P`), and defaults to the last question. The verifier annotates fact IDs
+and the target with local quantity kinds, rate bases and relevant semantic
+constraints. It can select a question index or specify a restricted source scope.
+The evidence and tutor review models see readable units. Omit unused optional candidates
 such as articles. Required sources may be excluded only with an explicit
 restricted scope. Tutor and student generation receive public text. Private
 facts, assumptions, derivation IDs and the reference answer stay out of
