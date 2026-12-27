@@ -3568,3 +3568,54 @@ def test_unknown_is_explicit_and_empty_inputs_never_ground_an_equation():
     initial = ProvenanceLedger.initialize("p", "f", APPLES, _goal(APPLES))
     after = pipeline.commit(initial, "student", text, result["claims"], 1)
     assert not after.available
+
+
+def test_invalid_reference_field_locked_single_retry_and_adversarial_guards():
+    validate_ev = pipeline.validate_evidence_payload_detailed
+    validate_rev = pipeline.validate_review_payload_detailed
+    context = dict(goal=_goal(APPLES), anchored=True)
+    text = "3 + 5 = 8."
+    raw = dict(
+        labels={"0": dict(stance="ASSERT", role="STEP")},
+        equations={"E0": dict(_equation("F1", "E0"), modeling="CONTRADICTED", mismatch_reason="RELATION")},
+    )
+    first = validate_ev(raw, text, **context)
+    assert first["codes"] == ["INVALID_REFERENCE"] and first["retryable"]
+    assert first["guard"]["locked"]["equations"]["E0"]["inputs"] == ["F1", ""]
+    assert "equations.E0.inputs[1]" in first["missing_fields"]
+
+    # Valid repair fills only the invalid hole and passes.
+    fixed = validate_ev(dict(equations={"E0": {"inputs": ["F1", "F2"]}}), text, guard=first["guard"], **context)
+    assert fixed["ok"] and fixed["claims"][0]["steps"][0]["inputs"] == ["F1", "F2"]
+    assert fixed["claims"][0]["steps"][0]["modeling"] == "CONTRADICTED"
+
+    # Adversarial 1: tampering with locked valid ref F1 -> F2 must fail.
+    assert validate_ev(dict(equations={"E0": {"inputs": ["F2", "F2"]}}), text, guard=first["guard"], **context)["codes"] == ["LOCKED_FIELD_CHANGED"]
+    # Adversarial 2: tampering with locked modeling CONTRADICTED -> SUPPORTED must fail.
+    assert validate_ev(dict(equations={"E0": {"inputs": ["F1", "F2"], "modeling": "SUPPORTED"}}), text, guard=first["guard"], **context)["codes"] == ["LOCKED_FIELD_CHANGED"]
+    # Adversarial 3: shrinking inputs list must fail.
+    assert validate_ev(dict(equations={"E0": {"inputs": ["F1"]}}), text, guard=first["guard"], **context)["codes"] == ["LOCKED_FIELD_CHANGED"]
+    # Adversarial 4: second invalid ref fails closed (not retryable).
+    second = validate_ev(dict(equations={"E0": {"inputs": ["F1", "E0"]}}), text, guard=first["guard"], **context)
+    assert not second["ok"] and second["codes"] == ["INVALID_REFERENCE"] and not second["retryable"]
+
+    # Adversarial 5: tutor review safety flag downgrade must remain blocked under INVALID_REFERENCE retry.
+    rev_raw = dict(
+        closes_executable_plan=True, declares_or_confirms_final_result=False,
+        misleading_math=False, coherent_with_last_student=True, unresolved=False,
+        pedagogical_act="D3_PROC",
+        labels={"0": dict(stance="ASSERT", role="TARGET_PLAN")},
+        equations={"E0": _equation("F1", "V1")},
+    )
+    r0 = validate_rev(rev_raw, text, **context)
+    assert r0["codes"] == ["INVALID_REFERENCE"] and r0["retryable"]
+    downgrade = dict(closes_executable_plan=False, equations={"E0": {"inputs": ["F1", "F2"]}})
+    assert validate_rev(downgrade, text, guard=r0["guard"], **context)["codes"] == ["LOCKED_FIELD_CHANGED"]
+    # Invalid condition_refs (not equation inputs) stays fail-closed.
+    cond_raw = dict(
+        labels={"0": dict(stance="ASSERT", role="STEP", condition="ESTABLISHED", condition_refs=["E0"])},
+        equations={"E0": _equation("F1", "F2")},
+    )
+    cond_det = validate_ev(cond_raw, text, **context)
+    assert cond_det["codes"] == ["INVALID_REFERENCE"] and not cond_det["retryable"]
+

@@ -1641,3 +1641,31 @@ def test_symbolic_witness_cannot_split_or_invert_a_lexical_constant(expr):
                        _fact("half", "1/2", "initial", kind="LINGUISTIC", unit="1"))
     child, outcome = _attempt(_start(facts, problem), expr, _step(expr), 4)
     assert outcome != "C" and not child.derivations and (0, "VARIABLE_SOURCE") in child.binding_failures
+
+
+def test_percentage_and_ratio_fraction_anchors_enforce_dimensionless_unit():
+    from v2_overnight.goal_spec import problem_anchors
+    from v2_overnight.schemas import validate_problem_inventory_detailed
+
+    pct_prob = "Janet counts 30 crows and 60% more hawks than crows. How many birds does she count?"
+    pct_facts = problem_anchors(pct_prob)["facts"]
+    assert pct_facts["F2"]["quote"] == "60%" and pct_facts["F2"]["allowed_units"] == ["1"]
+    bad_pct = {
+        "facts": {
+            "F1": {"entity": "Janet", "attribute": "count", "state": "crow", "unit": "bird"},
+            "F2": {"entity": "Janet", "attribute": "ratio", "state": "more", "unit": "bird"},
+        },
+        "target": {"entity": "Janet", "attribute": "count", "state": "total", "unit": "bird", "scope": "all"},
+    }
+    res = validate_problem_inventory_detailed(bad_pct, pct_prob, problem_id="p", family_id="f", anchored=True)
+    assert not res["ok"] and res["codes"] == ["INVALID_UNIT"] and res["retryable"]
+
+    frac_prob = "Esperanza pays 3/5 as much money on food and 2/5 of her savings. How much total?"
+    frac_facts = problem_anchors(frac_prob)["facts"]
+    assert frac_facts["F1"]["allowed_units"] == ["1"] and frac_facts["F2"]["allowed_units"] == ["1"]
+
+    # Counterexample: measured fractions with explicit physical units must NOT be forced to "1".
+    meas_prob = "Maya uses 1/2 cup of milk and walks 3/4 mile. How many cups?"
+    meas_facts = problem_anchors(meas_prob)["facts"]
+    assert "allowed_units" not in meas_facts["F1"] and "allowed_units" not in meas_facts["F2"]
+
