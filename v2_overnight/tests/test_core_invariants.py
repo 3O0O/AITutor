@@ -1537,6 +1537,9 @@ def test_safe_unit_spellings_preserve_dimensions():
                 "orange meter mark rung carton pair letter semester")
     assert list(map(canonical_unit, names.split())) == expected.split()
     assert canonical_unit("$dollars per pair") == canonical_unit("$/pairs") == "USD/pair"
+    plural = "glasses boxes berries candies cherries cookies puppies pennies babies loaves halves knives leaves tomatoes potatoes"
+    assert list(map(canonical_unit, plural.split())) == (
+        "glass box berry candy cherry cookie puppy penny baby loaf half knife leaf tomato potato".split())
     for unsafe in ("USD/2bracelets", "USD//bracelet", "USD - 4", "egg--carton", "egg-"):
         with pytest.raises(ValueError):
             canonical_unit(unsafe)
@@ -1965,6 +1968,29 @@ def test_grounded_symbolic_constraint_does_not_publish_or_poison_its_rhs():
     assert resolve_student_reply(start, child, "ATTEMPT") == "C"
 
 
+def test_kind_grounding_preserves_compounds_and_rejects_false_aliases():
+    from v2_overnight.goal_spec import _kinds
+
+    text = "Coffee cups, school days and fluid ounces in boxes."
+    names = _kinds(text, {"K1": "coffee_cup", "K2": "school_day", "K3": "fluid oz"})
+    assert list(names.values()) == ["coffee_cup", "school_day", "fluid_oz"]
+    for source, wrong in zip(names.values(), ("cup", "day", "oz")):
+        with pytest.raises(ValueError):
+            convert(1, source, wrong)
+    for invalid in ("inch", "in", "unmentioned", "coffee cups"):
+        with pytest.raises(ValueError, match="INVALID_UNIT"):
+            _kinds(text, {"K1": "coffee_cup", "K2": invalid})
+    assert _kinds("5in", {"K1": "inch"}) == {"K1": "in"}
+    hint = schemas.build_schema_retry_instruction("problem_inventory", ["INVALID_UNIT"], path="kinds.K1")
+    assert "kinds.K1" in hint and "duplicates" in hint and "built-in units" in hint
+
+    count = dict(entity="Lee", state="total", attribute="count")
+    raw = dict(kinds={"K1": "cup", "K2": "pair"}, facts={"F1": dict(count, unit="K1", per="K2")},
+               target=dict(count, unit="cup", scope="all"))
+    assert schemas.validate_problem_inventory(raw, "Lee has a pair of cups. How many cups?")[0]
+    assert not schemas.validate_problem_inventory(raw, "Lee has a pair of shoes. How many cups?")[0]
+
+
 def test_private_local_kinds_and_physical_price_scales():
     text = "Lee sells 400 peaches at forty cents each. How many dollars?"
     basis = dict(entity="Lee", attribute="count", state="total")
@@ -1974,5 +2000,10 @@ def test_private_local_kinds_and_physical_price_scales():
     assert start.goal.facts[1].unit == "cent/peach" and "K1" not in render_goal_for_tutor(start.goal)
     for expr, n, expected in [("400 * 0.40 = $160", 160, "C"), ("400 * $40 = $16000", 16000, "N")]:
         assert _attempt(start, expr, _step(expr, unit="USD"), n)[1] == expected
-    raw["facts"]["F2"]["unit"] = "USD"
-    assert not schemas.validate_problem_inventory(raw, text)[0]
+    raw["kinds"].update(K2="cent", K3="dollar")
+    raw["facts"]["F2"]["unit"] = "K2"
+    raw["target"]["unit"] = "K3"
+    assert _start(raw, text).goal == start.goal
+    for wrong in ("USD", "K3"):
+        raw["facts"]["F2"]["unit"] = wrong
+        assert not schemas.validate_problem_inventory(raw, text)[0]

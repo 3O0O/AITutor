@@ -1228,6 +1228,32 @@ def test_missing_denominator_cannot_be_inferred_from_the_desired_result():
         assert goal.facts[1].unit == "oz"
 
 
+def test_mixed_physical_aliases_keep_bundle_and_equal_share_obligations():
+    text = "Lee sells 18 cups, two cups for $8. How many dollars?"
+    kinds = {"K1": "cup"}
+    facts = [_tag("Lee", "stock", "K1"), _tag("Lee", "size", "cup"),
+             dict(_tag("Lee", "offer", "USD", "price"), per="K1", per_count="F2")]
+    total = _tag("Lee", "total", "USD")
+    _anchored_attempt(text, facts, total, [("18/2*8=72", "F1 F2 F3", total)], 72, kinds=kinds)
+    _anchored_attempt(text, facts, total, [("18*8=144", "F1 F3", total)], 144, kinds=kinds,
+                      expected="CENSORED_EARLY_STOP")
+    del facts[2]["per_count"]
+    raw = dict(kinds=kinds, facts=dict(zip(("F1", "F2", "F3"), facts)), target=dict(total, scope="all"))
+    assert parse_and_validate_goal(raw, "p", "f", text).target_status == "unresolved"
+    raw["facts"]["F2"] = {"use": False}
+    raw["target"]["scope"] = "F1,F3"
+    for price in (text, text.replace("two cups", "two")):
+        assert parse_and_validate_goal(raw, "p", "f", price).target_status == "unresolved"
+
+    text = ("A set of 3 cups weighs 12 pounds. The first cup weighs 4 pounds. "
+            "The remaining 2 cups have the same weight. How much does each weigh?")
+    facts = [_tag("cups", "total", "K1"), dict(_tag("set", "initial", "lb", "weight"), role="stock"),
+             dict(_tag("first_cup", "final", "lb", "weight"), role="member"), _tag("rest", "total", "cup")]
+    target = _tag("cup", "final", "lb", "weight")
+    work = [("12-4=8", "F2 F3", _tag("rest", "total", "lb", "weight")), ("8/2=4", "E0 F4", target)]
+    _anchored_attempt(text, facts, target, work, 4, kinds=kinds, equal_share=["F1", "F4", "Q2"])
+
+
 def test_count_basis_requires_an_actual_partition_and_equal_shares():
     facts = [_tag("blocks", "total", "K1"), dict(_tag("stone", "initial", "lb", "weight"), role="stock"),
              dict(_tag("block_1", "final", "lb", "weight"), role="member"), _tag("remaining_blocks", "total", "K1")]

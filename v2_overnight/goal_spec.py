@@ -69,8 +69,9 @@ _LEXICAL = (
     (r"every\s+(?:third|3rd)", "3", ("1", "day/letter")),
     (r"pairs?", "2", ("item/pair",)),
 )
+_INCH = re.compile(r"(?<![a-z_])(?:inch(?:es)?|(?<=\d)in|in(?=\s*/\s*ft\b))(?![a-z_])", re.I)
 _PHYSICAL_PAIRS = {
-    "in/ft": (r"inch(?:es)?|in(?=\s*/\s*ft\b)", r"feet|foot|ft"),
+    "in/ft": (_INCH.pattern, r"feet|foot|ft"),
     "min/hr": (r"minutes?|mins?", r"hours?|hrs?|(?<=\d)h\b"),
     "hr/day": (r"hours?|hrs?|(?<=\d)h\b", r"days?"),
     "day/wk": (r"days?", r"weeks?|wks?"),
@@ -331,7 +332,7 @@ def unit_after(problem, q):
     if compact:
         return canonical_unit(compact[0])
     word = re.match(r"[-\s]+([A-Za-z]{1,32})\b", problem[q.span[1]:])
-    return canonical_unit(word[1]) if word else ""
+    return canonical_unit(word[1]) if word and word[1].lower() != "in" else ""
 
 
 def _source_role(problem, end, unit, value, role=""):
@@ -451,8 +452,16 @@ def _kinds(problem, raw):
 
     # Inflect only a noun head. A plural-looking modifier may be a proper
     # name, and must survive exactly as it does in the evidence unit grammar.
-    source = re.findall(r"[a-z]+|[^\s_-]", problem.lower())
-    nouns = [canonical_unit(w) if re.fullmatch("[a-z]{1,32}", w) else w for w in source]
+    source, nouns = [], []
+    for match in re.finditer(r"[a-z]+|[^\s_-]", problem.lower()):
+        word = match[0]
+        source.append(word)
+        noun = canonical_unit(word) if re.fullmatch("[a-z]{1,32}|[$¢]", word) else word
+        # Neither the preposition "in" nor a possessive 's supplies a unit.
+        if (noun == "in" and not _INCH.match(problem, match.start()) or
+                len(word) == 1 and problem[max(0, match.start()-1):match.start()] in ("'", "’")):
+            noun = None
+        nouns.append(noun)
 
     def grounded(parts):
         checks = [(nouns, canonical_unit(w)) if i + 1 == len(parts) or parts[i+1] == "of" else (source, w)
@@ -468,20 +477,22 @@ def _kinds(problem, raw):
         parts = re.split(r"[ _-]", name.lower())
         head = "_".join(parts).partition("_of_")[0]
         display = canonical_unit(head)
-        if (not grounded(parts) or canonical_unit(head.split("_")[-1]) in PHYSICAL_UNITS
-                or display in names.values() or canonical_unit(display) != display):
+        if (not grounded(parts) or display == "1" or display in names.values()
+                or canonical_unit(display) != display):
             raise SchemaDefect("INVALID_UNIT", field=key)
         names[key] = display
     return names
 
 
-def _signature(raw, kinds, *, target=False):
+def _signature(raw, kinds, problem, *, target=False):
     def atom(field):
         name = _tag(raw, field)
+        # Resolve a physical alias on either side of a rate. A compound
+        # like coffee_cup stays local even when its final word is a unit.
         if name in kinds:
-            return name
+            return kinds[name] if kinds[name] in PHYSICAL_UNITS else name
         unit = canonical_unit(name) if re.fullmatch(r"[a-zA-Z]+|1|[$¢]", name) else ""
-        if unit not in PHYSICAL_UNITS:
+        if unit not in PHYSICAL_UNITS or unit == "in" and not _INCH.search(problem):
             raise SchemaDefect("INVALID_UNIT", field=field)
         return unit
 
@@ -526,8 +537,11 @@ def _member_id(fact, noun, sentences):
     text = next(text for text, (a, b) in sentences.values() if a <= fact.span[0] < b)
     words = re.findall(r"[a-z]+|[0-9]+", text.lower())
     parts = re.findall(r"[a-z]+|[0-9]+", fact.entity.lower())
-    if noun in parts:
-        parts.remove(noun)
+    head = noun.split("_")
+    if parts[:len(head)] == head:
+        del parts[:len(head)]
+    elif parts[-len(head):] == head:
+        del parts[-len(head):]
     if len(parts) != 1:
         return ""
     label = parts[0]
@@ -535,38 +549,48 @@ def _member_id(fact, noun, sentences):
     if index.isdigit():
         index = index.lstrip("0")
         return index if any(_ORDINALS.get(w, w) == index for w in words) else ""
-    return label if label in words and noun in words else ""
+    return label if label in words and any(words[i:i+len(head)] == head for i in range(len(words))) else ""
 
 
-def _bound_inventory(problem, facts, raw, sentences, fields):
+def _whole_count(q):
+    return (q.kind == "EXPLICIT" and not q.is_article and not q.per and q.sort_id != "1"
+            and q.value.isdigit() and int(q.value) > 0)
+
+
+def _bundle_size(problem, anchor, price_start, units):
+    """A printed size remains binding even if the model omitted it from scope."""
+    gap = problem[anchor["span"][1]:price_start].rstrip("$ ").lower().split()
+    if not gap or gap[-1] != "for" or not anchor["value"].isdigit() or int(anchor["value"]) < 2:
+        return False
+    noun = "_".join(gap[:-1])
+    return not noun or (len(noun) <= 32 and bool(re.fullmatch(r"[a-z]+(?:[-_][a-z]+)*", noun))
+                        and canonical_unit(noun) in units)
+
+
+def _bound_inventory(problem, anchors, facts, raw, sentences, fields):
     """Check assertions against immutable anchors. Never infer a missing rate or multiply a value."""
     refs = {q.fact_id: q for q in facts}
+    previous = dict(zip(list(anchors)[1:], anchors))
     edges = {}
     for i, q in enumerate(facts):
         with _inventory_entry("facts." + q.fact_id):
             a, b = q.span
             suffix = "cent" if problem[b:].lstrip().startswith("¢") else unit_after(problem, q)
             printed = "USD" if problem[:a].rstrip().endswith("$") else suffix
-            # An isolated "in" can be a preposition. Inches or compact "5in" are explicit.
-            if printed == "in" and problem[b:].lower().startswith(" in") and not problem[b:].lower().startswith(" inch"):
-                printed = ""
             if (q.kind == "EXPLICIT" and not q.is_article and printed in PHYSICAL_UNITS
                     and q.sort_id != printed):
                 raise ValueError("INVALID_UNIT")
+            prior = previous.get(q.fact_id)
+            if prior and printed in _MONEY and q.per_count != prior:
+                units = (refs[prior].unit if prior in refs else "", q.unit.partition("/")[2])
+                if _bundle_size(problem, anchors[prior], a, units):
+                    raise SchemaDefect("INVALID_UNIT", field="per_count")
             if q.per_count:
                 count = refs.get(q.per_count)
-                if (not count or count.kind != "EXPLICIT" or count.per or count.is_article
-                        or q.per != count.sort_id or not count.value.isdigit() or int(count.value) < 2):
+                if not count or not _whole_count(count) or q.per != count.sort_id or int(count.value) < 2:
                     raise SchemaDefect("INVALID_UNIT", field="per_count")
                 basis = "pair" if count.value == "2" else "bundle"
                 q = replace(q, unit=q.unit.split("/")[0] + "/" + basis)
-            # A printed bundle size cannot be relabelled as a single-item price.
-            if i and printed in _MONEY:
-                prior = facts[i-1]
-                if (prior.value.isdigit() and int(prior.value) > 1 and prior.sort_id.startswith("K")
-                        and problem[prior.span[1]:a].strip().rstrip("$ ").lower() == "for"
-                        and q.per_count != prior.fact_id):
-                    raise SchemaDefect("INVALID_UNIT", field="per_count")
 
             annotation = raw["facts"][q.fact_id]
             basis = annotation.get("scales")
@@ -603,7 +627,8 @@ def _bound_inventory(problem, facts, raw, sentences, fields):
                 # The cited equality must affirm this measurement on this remainder.
                 words = re.findall(r"[a-z]+", text.lower())
                 measure = {fields["attribute"].lower(), "amount"}
-                if (count.sort_id != rest.sort_id or not count.sort_id.startswith("K")
+                if (count.sort_id != rest.sort_id or not all(_whole_count(q) for q in (count, rest))
+                        or count.unit in PHYSICAL_UNITS and any(unit_after(problem, q) != q.unit for q in (count, rest))
                         or not a <= rest.span[0] < b or {"not", "different", "unequal"} & set(words)
                         or not any(x in {"same", "equal"} and y in measure for x, y in zip(words, words[1:]))):
                     raise ValueError("INVALID_SCOPE")
@@ -621,6 +646,21 @@ def _omit_empty_options(tag, optional):
         return tag
     return {k: v for k, v in tag.items() if not (
         k in optional and (v is None or v == "" or v == [] and k in ("scales", *_CONSTRAINTS)))}
+
+
+def _licensed_unit(problem, anchor, semantic, kinds):
+    allowed = anchor.get("allowed_units")
+    if not allowed or semantic["unit"] in allowed:
+        return True
+    if kinds is None or "item/pair" not in allowed or kinds.get(semantic["per"]) != "pair":
+        return False
+    # A pair licenses a count of local items. A physical numerator needs
+    # its own explicit referent, never just a price elsewhere in the text.
+    if semantic["sort_id"] in kinds:
+        return True
+    named = re.match(r"\s+of\s+([a-z]{2,32})\b", problem[anchor["span"][1]:], re.I)
+    return bool(named and named[1].lower() != "in" and semantic["sort_id"] != "1"
+                and canonical_unit(named[1]) == semantic["sort_id"])
 
 
 def _annotated_inventory(raw, problem, kinds):
@@ -651,7 +691,7 @@ def _annotated_inventory(raw, problem, kinds):
             path = "target_sentence_idx" if "target_sentence_idx" in raw else "target.target_sentence_idx"
             raise SchemaDefect("INVALID_PAYLOAD", path=path)
         quote, span = sentences[key]
-        semantics = _signature(target, kinds, target=True) if typed else _semantics(target, quote)
+        semantics = _signature(target, kinds, problem, target=True) if typed else _semantics(target, quote)
         fields = dict(quote=quote, span=span, **semantics)
     with _inventory_entry("target.scope"):
         scope = target["scope"]
@@ -679,14 +719,12 @@ def _annotated_inventory(raw, problem, kinds):
                 continue
             require_keys(tag, tags, options)
             if typed:
-                semantic = _signature(tag, kinds)
+                semantic = _signature(tag, kinds, problem)
             else:
                 local = next((text for text, (a, b) in sentences.values() if a <= anchor["span"][0] < b), "")
                 semantic = _semantics(tag, local if anchor["kind"] == "EXPLICIT" else None)
-            if "allowed_units" in anchor and semantic["unit"] not in anchor["allowed_units"]:
-                if not (typed and "item/pair" in anchor["allowed_units"]
-                        and semantic["sort_id"] in kinds and kinds.get(semantic["per"]) == "pair"):
-                    raise ValueError("INVALID_UNIT")
+            if not _licensed_unit(problem, anchor, semantic, kinds):
+                raise ValueError("INVALID_UNIT")
             semantic["role"] = _source_role(problem, anchor["span"][1], semantic["unit"],
                                             anchor["value"], semantic.get("role", ""))
             compiled.append(ProblemFact(key, anchor["quote"], anchor["span"], anchor["value"],
@@ -695,7 +733,7 @@ def _annotated_inventory(raw, problem, kinds):
     if not compiled:
         raise ValueError("MISSING_FIELD")
     if typed:
-        _bound_inventory(problem, compiled, raw, sentences, fields)
+        _bound_inventory(problem, anchors, compiled, raw, sentences, fields)
     compiled.extend(_rates(problem))
     return compiled, fields
 
@@ -714,7 +752,9 @@ def compile_inventory(raw, problem, problem_id, family_id, *, anchored=None):
         raise ValueError("MISSING_FIELD")
     with _inventory_entry("kinds"):
         names = _kinds(problem, raw["kinds"]) if "kinds" in raw else None
-    kinds = tuple((names or {}).items())
+    # The ledger reverses this display map. Physical aliases must never
+    # shadow closed dimensions or their exact conversion factors.
+    kinds = tuple((k, v) for k, v in (names or {}).items() if v not in PHYSICAL_UNITS)
     compiled, fields = _annotated_inventory(raw, problem, names) if anchored else _legacy_inventory(raw, problem)
     with _inventory_entry("target.scope"):
         source_scope(target["scope"], compiled, strict=anchored)

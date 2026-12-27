@@ -2954,6 +2954,21 @@ def test_prompt_json_examples_execute_in_production_validators():
             assert fixed["ok"] and (fixed.get("review") or fixed)["claims"] == result["claims"]
 
 
+def test_stress_inventory_with_declared_cup_alias(tmp_path, monkeypatch):
+    exp = _smoke_experiment(tmp_path)
+    original = backends._mock_inventory
+
+    def with_alias(problem):
+        raw = original(problem)
+        raw["kinds"] = {"K1": "cup"}
+        raw["facts"]["F1"]["unit"] = raw["target"]["unit"] = "K1"
+        return raw  # F2 keeps the direct physical spelling.
+
+    monkeypatch.setattr(backends, "_mock_inventory", with_alias)
+    result = exp.qualify_evidence_stress()
+    assert result["unicode_multi_claim"] == result["bounded_schema_retry"] == "PASS"
+
+
 @pytest.mark.parametrize("field,value", [("modeling", "UNCERTAIN"), ("unit", "USD")])
 @pytest.mark.parametrize("attempt", [0, 1])
 def test_stress_commits_both_derivations_on_both_attempts(tmp_path, monkeypatch, field, value, attempt):

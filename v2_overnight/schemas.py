@@ -90,7 +90,9 @@ def build_schema_retry_instruction(kind: str, codes: list[str], *, path=None, un
             keys = _diagnostic_keys(unexpected_keys)
             hint = "Unexpected keys " + json.dumps(keys) + ". " + hint
         elif path == "kinds" or (path or "").startswith("kinds."):
-            hint = "Use consecutive K1,K2,... for distinct countable nouns in the text, or {} for physical units only."
+            hint = ("Use a singular noun from the problem (letters, spaces, hyphens or underscores, max 32). "
+                    "Merge duplicates, renumber K1,K2,... and update all references. "
+                    "Write built-in units directly, using kinds={} if no local nouns remain.")
         elif path and path.endswith(".per"):
             hint = "A rate needs a denominator in per. Use a K ID or physical unit distinct from unit."
         elif path and path.endswith(".per_count"):

@@ -117,7 +117,7 @@ _ALIASES = {
     "minute": "min", "hour": "hr", "week": "wk", "year": "yr", "sec": "second",
     "kilometer": "km", "kilometre": "km", "kilogram": "kg", "milliliter": "ml",
     "millilitre": "ml", "gal": "gallon",
-    "ounce": "oz", "pound": "lb", "person": "person", "people": "person",
+    "fluid_ounce": "fluid_oz", "ounce": "oz", "pound": "lb", "person": "person", "people": "person",
     "scalar": "1", "dimensionless": "1",
     "ratio": "1", "factor": "1", "%": "1", "percent": "1",
 }
@@ -126,18 +126,35 @@ _UNIT_TOKEN = re.compile(rf"({_UNIT_ATOM})(?:\^([1-9]))?")
 Dimensions = tuple[tuple[str, int], ...]
 
 
+# Ambiguous endings (-ies, -ves, -oes) cannot be stripped uniformly.
+# Inflect the head only, preserving modifiers such as the name in Mars_bar.
+_IRREGULAR = {
+    "cookies": "cookie", "pies": "pie", "brownies": "brownie", "movies": "movie",
+    "loaves": "loaf", "halves": "half", "knives": "knife", "leaves": "leaf",
+    "tomatoes": "tomato", "potatoes": "potato", "feet": "foot", "people": "person",
+}
+
+
+def _singular(word: str) -> str:
+    if word in _IRREGULAR:
+        return _IRREGULAR[word]
+    if word.endswith("ies"):
+        return word[:-3] + "y"
+    if word.endswith(("xes", "ches", "shes", "sses")):
+        return word[:-2]
+    if len(word) > 2 and word.endswith("s") and not word.endswith(("ss", "us")):
+        return word[:-1]
+    return word
+
+
 def _atom(name: str) -> str:
     name = re.sub(r"(?<=[a-z])-(?=[a-z])", "_", name.lower())
     if "-" in name:
         raise ValueError("invalid unit atom")
     if name in _ALIASES:
         return _ALIASES[name]
-    if name.endswith("ies"):
-        name = name[:-3] + "y"
-    elif name.endswith(("xes", "ches", "shes", "sses")):
-        name = name[:-2]
-    elif len(name) > 2 and name.endswith("s") and not name.endswith(("ss", "us")):
-        name = name[:-1]
+    prefix, sep, head = name.rpartition("_")
+    name = prefix + sep + _singular(head)
     return _ALIASES.get(name, name)
 
 
