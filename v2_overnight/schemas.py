@@ -53,11 +53,12 @@ def _diagnostic_keys(keys):
 
 class SchemaDefect(ValueError):
     """Preserve the stable error code separately from its structural location."""
-    def __init__(self, code, *, field=None, path=None, unexpected=()):
+    def __init__(self, code, *, field=None, path=None, unexpected=(), hint=""):
         super().__init__(code)
         self.field = field
         self.inventory_path = path
         self.unexpected_keys = _diagnostic_keys(unexpected)
+        self.hint = hint
 
 
 # Diagnostic replacements are only safe before dialogue. Rebind every
@@ -76,7 +77,40 @@ _INVENTORY_REPAIRS = {
 RETRYABLE_INVENTORY_CODES = frozenset(_INVENTORY_REPAIRS) | {"MISSING_FIELD"}
 
 
-def build_schema_retry_instruction(kind: str, codes: list[str], *, path=None, unexpected_keys=()) -> str:
+def _inventory_hint(code, path, unexpected_keys):
+    hint = _INVENTORY_REPAIRS.get(code, "Supply the required field.")
+    if code == "EXTRA_FIELDS" and unexpected_keys:
+        keys = _diagnostic_keys(unexpected_keys)
+        hint = "Unexpected keys " + json.dumps(keys) + ". " + hint
+    elif path == "kinds" or (path or "").startswith("kinds."):
+        hint = ("Use a singular noun from the problem (letters, spaces, hyphens or underscores, max 32). "
+                "Merge duplicates, renumber K1,K2,... and update all references. "
+                "Write built-in units directly, using kinds={} if no local nouns remain.")
+    elif path and path.endswith(".per"):
+        hint = "A rate needs a denominator in per, distinct from its numerator unit."
+    elif path and path.endswith(".per_count"):
+        hint = ("For a group price set per_count to the printed size F ID and per to its kind. "
+                "For a price each or per item set per only, never per_count.")
+    elif path and path.endswith(".scales"):
+        hint = ('Use a flat list of active F IDs like ["F1","F2"], never nested lists. Only unit "1" may scale. '
+                'For an offset remove scales and use the measured unit with role "offset".')
+    elif path and path.endswith(".use"):
+        hint = 'Write {"use":false} alone for a distractor. Do not cite inactive IDs in scope or facts.'
+    elif path and path.endswith(".role"):
+        hint = "Use one listed fact role or omit it when inapplicable."
+    elif path == "target.scope":
+        hint = 'Use "all" or list every required active F ID, including scales and per_count dependencies.'
+    elif path == "target.equal_share":
+        hint = ('Give exactly [total_count_F, remaining_count_F, equality_sentence_Q]. '
+                'The first two IDs count the same kind. Cite the sentence affirming equal amounts '
+                'for that remaining count. Use scope "all" for the entire balance, never just the divisor. '
+                'Set fact roles stock for the initial amount, member for each known share and waste for losses.')
+    elif path in ("target.ordered_difference", "target.aggregate"):
+        hint = "Check the order and grounding of the active F IDs."
+    return hint
+
+
+def build_schema_retry_instruction(kind: str, codes: list[str], *, path=None, unexpected_keys=(), inventory_defects=()) -> str:
     if kind not in ("problem_inventory", "student_evidence", "tutor_review", "evidence", "review"):
         raise ValueError("Unknown wire schema")
     inventory = kind == "problem_inventory"
@@ -84,43 +118,17 @@ def build_schema_retry_instruction(kind: str, codes: list[str], *, path=None, un
     defects = sorted({c for c in codes if isinstance(c, str) and c in allowed})
     location = f" at {path}" if inventory and path else ""
     instruction = f"Repair the {kind} JSON ({', '.join(defects)}){location} once. "
-    if inventory and len(defects) == 1 and defects[0] in _INVENTORY_REPAIRS:
-        hint = _INVENTORY_REPAIRS[defects[0]]
-        if defects == ["EXTRA_FIELDS"] and unexpected_keys:
-            keys = _diagnostic_keys(unexpected_keys)
-            hint = "Unexpected keys " + json.dumps(keys) + ". " + hint
-        elif path == "kinds" or (path or "").startswith("kinds."):
-            hint = ("Use a singular noun from the problem (letters, spaces, hyphens or underscores, max 32). "
-                    "Merge duplicates, renumber K1,K2,... and update all references. "
-                    "Write built-in units directly, using kinds={} if no local nouns remain.")
-        elif path and path.endswith(".per"):
-            hint = "A rate needs a denominator in per, distinct from its numerator unit."
-        elif path and path.endswith(".per_count"):
-            hint = ("For a group price set per_count to the printed size F ID and per to its kind. "
-                    "For a price each or per item set per only, never per_count.")
-        elif path and path.endswith(".scales"):
-            hint = ('Only dimensionless factors use scales with unit "1". Bind to active F IDs without cycles. '
-                    'For an additive offset remove scales, keep the measured unit and set role "offset". '
-                    'Omit aggregate when quantities reuse a base.')
-        elif path and path.endswith(".use"):
-            hint = 'Write {"use":false} alone for a distractor. Do not cite inactive IDs in scope or facts.'
-        elif path and path.endswith(".role"):
-            hint = "Use one listed fact role or omit it when inapplicable."
-        elif path == "target.scope":
-            hint = 'Use "all" or list every required active F ID, including scales and per_count dependencies.'
-        elif path == "target.equal_share":
-            hint = ('Give exactly [total_count_F, remaining_count_F, equality_sentence_Q]. '
-                    'The first two IDs count the same kind. Cite the sentence affirming equal amounts '
-                    'for that remaining count. Use scope "all" for the entire balance, never just the divisor. '
-                    'Set fact roles stock for the initial amount, member for each known share and waste for losses.')
-        elif path in ("target.ordered_difference", "target.aggregate"):
-            hint = "Check the order and grounding of the active F IDs."
-        if defects == ["INVALID_UNIT"]:
-            hint += (" Split X/Y in allowed_units into unit=X and per=Y. Use the K ID for each countable kind. "
-                     'Never put a slash in either field. Every scales fact needs unit "1" without per.')
-        return (instruction + hint +
-                " Recheck all restricted units in output_contract.allowed_units. "
-                "Only target has scope. "
+    if inventory and (any(d["code"] in _INVENTORY_REPAIRS for d in inventory_defects) or
+                      any(c in _INVENTORY_REPAIRS for c in defects)):
+        if inventory_defects:
+            instruction += "Fix all reported fields together.\n" + "\n".join(
+                f'{d["code"]} at {d["path"]}: {d["hint"]}' for d in inventory_defects)
+        else:
+            instruction += _inventory_hint(defects[0], path, unexpected_keys)
+        if "INVALID_UNIT" in defects or any(d["code"] == "INVALID_UNIT" for d in inventory_defects):
+            instruction += (" Split X/Y in allowed_units into unit=X and per=Y. Use K IDs for countable kinds. "
+                            'Every scales fact needs unit "1" without per.')
+        return (instruction + " Recheck output_contract.allowed_units. Only target has scope. "
                 "Stop at last_fact_id. Return one COMPLETE corrected inventory with kinds, facts and target.")
     if not inventory and defects == ["INVALID_REFERENCE"]:
         return (instruction +
@@ -200,12 +208,12 @@ Active facts require entity, attribute, state, unit (short strings). Only per, p
 target requires entity, attribute, state, unit, scope. Only per, ordered_difference, aggregate, equal_share are optional. Never put use or role on target.
 Use scope "all" across owners. A subset like "F1,F3" must include every required input, including scales and per_count dependencies.
 Omit unused keys. Never echo question_quote, context, quote, value, span, kind, optional or other anchor metadata.
-unit and per each take a K ID or printed unit USD cent penny nickel dime quarter sec min hr day wk month yr in ft m km g kg oz lb ml L cup pint quart gal. Obey allowed_units.
+unit takes "1", a K ID or a printed unit. per takes a K ID or printed unit. Units: USD cent penny nickel dime quarter sec min hr day wk month yr in ft m km g kg oz lb ml L cup pint quart gal. Obey allowed_units.
 Split X/Y in allowed_units into unit=X and per=Y. Use the K ID for a countable kind. For K1 letter, day/letter is "unit":"day","per":"K1". Never write a slash in either field.
 Use per on facts AND target for rates and periodic totals even if state names the period. Monthly spend uses "unit":"USD","per":"month". Eggs per cake use "unit":"K2","per":"K1" for K2 egg and K1 cake.
 A single event duration is a total. Mark a printed 1 as {"use":false} only if already encoded by per.
 Prices each use per alone. Two for $8 uses "unit":"USD","per":"K1","per_count":"F2" if F2 counts the two K1 items.
-For multipliers, fractions and percentages use scales and name the resulting entity. With scales ALWAYS use "unit":"1" without per, even when scaling a rate. Cite the base F ID, a list for a sum or ["F1","-F2"] for a remainder. Half full scales capacity with role fill.
+Multipliers, fractions, percentages: "unit":"1" (never K or USD), no per. Name the result entity. scales is flat: ["F1"], ["F1","F2"] or ["F1","-F2"]. Half full scales capacity with role fill.
 Absolute offsets like 70 more keep the measured unit and role offset, NEVER scales.
 group links members. role is stock, add, remove, member, waste, count, rate, fill, offset, share or scale.
 ordered_difference ["F3","F1"] means subject minus comparator. For joint totals aggregate lists each distinct positive contributor once, excluding shared rates, conversions and articles.
@@ -734,9 +742,19 @@ def validate_wire(kind, payload, source, compile_payload, *, guard=None, for_ret
             detail["error_path"] = getattr(exc, "inventory_path", None) or getattr(exc, "field", None) or "$"
             if getattr(exc, "unexpected_keys", None):
                 detail["unexpected_keys"] = exc.unexpected_keys
+            if hasattr(exc, "other_defects"):
+                issues = []
+                for error in (exc, *exc.other_defects):
+                    name = str(error) if str(error) in RETRYABLE_INVENTORY_CODES else "INVALID_PAYLOAD"
+                    path = error.inventory_path
+                    hint = getattr(error, "hint", "") or _inventory_hint(
+                        name, path, getattr(error, "unexpected_keys", ()))
+                    issues.append(dict(path=path, code=name, hint=hint))
+                detail["inventory_defects"] = issues
         allowed = RETRYABLE_INVENTORY_CODES if inventory else RETRYABLE_EVIDENCE_CODES
         if guard is None and not for_retry and code in allowed:
-            diagnostic = inventory and code in _INVENTORY_REPAIRS
+            diagnostic = inventory and (code in _INVENTORY_REPAIRS or any(
+                d["code"] in _INVENTORY_REPAIRS for d in detail.get("inventory_defects", ())))
             holes = [] if diagnostic else _missing_fields(payload, kind, anchored)
             if inventory and holes:
                 # A missing key on an untrusted object must never copy an
@@ -751,7 +769,7 @@ def validate_wire(kind, payload, source, compile_payload, *, guard=None, for_ret
 
 
 def validate_problem_inventory_detailed(payload, problem, *, problem_id="", family_id="", anchored=None, require_typed=False, **context):
-    from .goal_spec import compile_inventory, inventory_output_contract, problem_anchors
+    from .goal_spec import compile_inventory, inventory_output_contract, inventory_unit_hint, problem_anchors
 
     if anchored is None:
         guard = context.get("guard")
@@ -768,6 +786,12 @@ def validate_problem_inventory_detailed(payload, problem, *, problem_id="", fami
             and problem.strip() and len(problem) <= 32768):
         facts = problem_anchors(problem)["facts"]
         result["output_contract"] = inventory_output_contract(facts)
+        for defect in result.get("inventory_defects", ()):
+            match = re.fullmatch(r"facts\.(F\d+)\.(unit|per)", defect["path"])
+            if match and defect["code"] == "INVALID_UNIT":
+                units = result["output_contract"]["allowed_units"].get(match[1])
+                if units:
+                    defect["hint"] = inventory_unit_hint(problem, payload, match[1], units).strip()
         if result["codes"] == ["MISSING_FIELD"] and isinstance(payload.get("facts"), dict):
             holes = result["missing_fields"]
             holes.extend(f"facts.{k}" for k, a in facts.items() if not a["optional"] and k not in payload["facts"])

@@ -937,6 +937,23 @@ def test_r5_payroll_articles_and_final_equation_do_not_discard_the_proof(unit, e
         assert "ENTITY" in dict(bad["binding_failures"]).values()
 
 
+def test_aggregate_counts_finished_amounts_not_occurrences_of_a_shared_base():
+    text = ("Ana has 12 books. Ben has 4 fewer. Jo has half their combined books. "
+            "How many books do they have in total?")
+    facts = [_tag("Ana", "total", "K1"), dict(_tag("Ben", "fewer", "K1"), role="offset"),
+             dict(_tag("Jo", "total", "1"), scales=["F1", "F2"])]
+    opts = dict(kinds={"K1": "book"}, aggregate=["F1", "F2", "F3"])
+    total = _tag("group", "total", "book")
+    work = [("12-4=8", "F1 F2", _tag("Ben", "total", "book")),
+            ("12+8=20", "F1 E0", _tag("both", "total", "book")),
+            ("20/2=10", "E1 F3", _tag("Jo", "total", "book"))]
+    _anchored_attempt(text, facts, total, work + [("20+10=30", "E1 E2", total)], 30, **opts)
+    for expr, refs, value in (("12+10=22", "F1 E2", 22), ("20+10+8=38", "E1 E2 E0", 38),
+                              ("20+10-8+8=30", "E1 E2 E0 E0", 30)):
+        _anchored_attempt(text, facts, total, work + [(expr, refs, total)], value,
+                          expected="CENSORED_EARLY_STOP", **opts)
+
+
 def test_factor_on_a_combined_quantity_counts_the_offset_subject_once():
     text = "Ana has 8 books. Ben has 2 more. Jo has half their combined books. How many does Jo have?"
     facts = [_tag("Ana", "total", "K1"), dict(_tag("Ben", "more", "K1"), role="offset"),
@@ -1314,6 +1331,9 @@ def test_mixed_physical_aliases_keep_bundle_and_equal_share_obligations():
         raw["target"]["scope"] = scope
         for price in (text, text.replace("two cups", "two")):
             assert parse_and_validate_goal(raw, "p", "f", price).target_status == "unresolved"
+    raw["facts"]["F2"] = dict(facts[1], use=False)
+    raw["facts"]["F3"].pop("per")
+    assert parse_and_validate_goal(raw, "p", "f", text).target_status == "unresolved"
 
     text = ("A set of 3 cups weighs 12 pounds. The first cup weighs 4 pounds. "
             "The remaining 2 cups have the same weight. How much does each weigh?")

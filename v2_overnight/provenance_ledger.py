@@ -7,6 +7,8 @@ from __future__ import annotations
 
 from collections import Counter
 from dataclasses import asdict, dataclass, replace
+from functools import reduce
+from graphlib import TopologicalSorter
 import re
 
 from sympy import Rational
@@ -526,6 +528,59 @@ def _basis_links(goal, parents, bound, aliases):
     return tuple(sorted(links))
 
 
+def _aggregate(bound, contributors, facts):
+    """Count finished quantities once, retaining every occurrence of their bases."""
+    expected = Counter(contributors)
+    if (Counter(s for s in bound.subjects if s.lstrip("-") in expected) == expected
+            and all(bound.contributions[k] == 1 for k in expected)):
+        return True
+
+    # Derived quantities can share bases. Require the entire expression to
+    # be a positive sum of distinct, intact addends, with no netting.
+    terms = bound.terms
+    if (len(terms) != len(expected) or len(terms) < 2 or any(n != 1 for n in terms.values())
+            or reduce(lambda a, b: _join("+", a, b), terms) != bound.dependency):
+        return False
+    # Build a one-to-one map from contributor IDs to actual addends.
+    # A shared base must also appear as its own contribution.
+    members = {q.fact_id: q for q in facts if q.fact_id in expected}
+    parts = {k: ("fact", k) for k, q in members.items() if not q.scales and q.role != "offset"}
+    for term in terms:
+        if term[0] not in ("+", "-") or len(term) != 3 or any(t[0] != "fact" for t in term[1:]):
+            continue
+        base, delta = (members.get(t[1]) for t in term[1:])
+        if not base or not delta:
+            return False
+        if term[0] == "+" and base.role == "offset":
+            base, delta = delta, base
+        if (delta.role != "offset" or base.role not in ("", "stock", "count")
+                or (delta.unit, delta.attribute, delta.group) != (base.unit, base.attribute, base.group)):
+            return False
+        parts[delta.fact_id] = term
+
+    # Match the entire scaled basis, including any completed offsets.
+    # A fraction may also adjust that same basis inside one positive term.
+    edges = {k: [ref.lstrip("-") for ref in q.scales] for k, q in members.items() if q.scales}
+    for key in TopologicalSorter(edges).static_order():
+        if key not in edges:
+            continue
+        q = members[key]
+        if not all(k in parts for k in edges[key]):
+            return False
+        basis = parts[q.scales[0]]
+        for ref in q.scales[1:]:
+            basis = _join("-" if ref.startswith("-") else "+", basis, parts[ref.lstrip("-")])
+        product = _join("*", basis, ("fact", key))
+        if product in terms:
+            parts[key] = product
+        elif 0 < parse_number(q.value) < 1:
+            for op in ("-", "+"):
+                adjusted = _join(op, basis, product)
+                if adjusted in terms:
+                    parts[key] = adjusted
+    return parts.keys() == expected.keys() and Counter(parts.values()) == terms
+
+
 def _target_sources(goal, bound, needed, permitted, inputs):
     # A comparison needs both balances independently grounded before subtraction.
     roots = bound.dependency[1:] if bound.comparison else (bound.dependency,)
@@ -542,10 +597,7 @@ def _target_sources(goal, bound, needed, permitted, inputs):
         subjects = (bound.comparison[0], "-" + bound.comparison[1]) if bound.comparison else bound.subjects
         _require(bound.dependency[0] == "-" and subjects == (left, "-" + right), "ENTITY")
     if target.aggregate:
-        # A common rate can recur, each member must contribute positively once.
-        contributors = set(target.aggregate)
-        _require(Counter(s for s in bound.subjects if s.lstrip("-") in contributors)
-                 == Counter(target.aggregate) and all(bound.contributions[k] == 1 for k in contributors), "SCOPE")
+        _require(_aggregate(bound, target.aggregate, goal.facts), "SCOPE")
     if target.equal_share:
         _require(tuple(target.equal_share[:2]) in bound.basis and bound.dependency[0] == "/"
                  and bound.dependency[2] == ("fact", target.equal_share[1]), "UNIT")

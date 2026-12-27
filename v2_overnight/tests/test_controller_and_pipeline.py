@@ -3458,8 +3458,13 @@ def test_inventory_context_disambiguates_repeated_values_without_changing_ground
     assert validate(active, anchored=True, **row)["goal"].facts == goal.facts
     bad = dict(raw, target=dict(raw["target"], scope="F1,F2,F3"))
     assert validate(bad, anchored=True, **row)["codes"] == ["INVALID_SCOPE"]
-    tagged = dict(active, facts=dict(raw["facts"], F2=dict(raw["facts"]["F2"], use=False)))
-    assert validate(tagged, anchored=True, **row)["error_path"] == "facts.F2.use"
+    tagged = deepcopy(active)
+    tagged["facts"]["F1"].update(entity="calendar", unit="yr", state="date")
+    assert validate(tagged, anchored=True, **row)["goal"] == validate(active, anchored=True, **row)["goal"]
+    tagged["facts"]["F2"].update(unit="1", scales=["F1"])
+    assert validate(tagged, anchored=True, **row)["error_path"] == "facts.F2.scales"
+    tagged["facts"]["F1"]["quote"] = "2019"
+    assert validate(tagged, anchored=True, **row)["codes"] == ["EXTRA_FIELDS"]
     raw["facts"]["F2"]["context"] = facts["F3"]["context"]
     assert validate(raw, anchored=True, **row)["codes"] == ["EXTRA_FIELDS"]
 
@@ -3540,6 +3545,34 @@ def test_rate_retry_splits_the_allowed_unit_and_protects_scalar_factors():
     fact.update(unit="day", per="K1")
     fixed = pipeline._validate_request(retry, backends._finish("b", json.dumps(raw), 1, 1, 0., "stop"))
     assert fixed["ok"] and fixed["goal"].facts[0].unit == "day/letter"
+
+
+def test_inventory_retry_collects_independent_bad_fields_without_inventing_dangling_ids():
+    row = dict(problem="Ana has 6 apples. Bo has twice as many. Cy has half their sum. "
+                       "How many more apples does Cy have than Ana?", problem_id="p", family_id="f")
+    raw = backends._mock_inventory(row["problem"])
+    raw["target"]["ordered_difference"] = ["F3", "F1"]
+    raw["facts"]["F2"].update(unit="K1", scales=["F1"])
+    raw["facts"]["F3"].update(unit="K1", scales=[["F1", "F2"]])
+    first = dict(pipeline.goal_request(row), attempt="ATTEMPT_0")
+    response = backends._finish("a", json.dumps(raw), 1, 1, 0., "stop")
+    error = pipeline._validate_request(first, response)
+    paths = [d["path"] for d in error["inventory_defects"]]
+    assert paths == ["facts.F2.unit", "facts.F3.unit", "facts.F3.scales"]
+    retry = pipeline.retry_request(first, response, error)
+    instruction = retry["messages"][0]["content"]
+    assert all(path in instruction for path in paths) and "never nested" in instruction
+    assert not pipeline._validate_request(retry, response)["retryable"]
+    mixed = deepcopy(raw)
+    mixed["kinds"]["K1"] = "untrusted_marker"
+    mixed["target"]["scope"] = "F99"
+    mixed["facts"]["F2"]["unit"] = mixed["facts"]["F3"]["unit"] = "USD"
+    issues = pipeline.validate_problem_inventory_detailed(mixed, **row)["inventory_defects"]
+    assert [d["path"] for d in issues] == ["kinds.K1", "target.scope", *paths]
+    assert "untrusted_marker" not in json.dumps(issues)
+    raw["facts"]["F2"]["unit"] = "1"
+    raw["facts"]["F3"].update(unit="1", scales=["F1", "F2"])
+    assert pipeline._validate_request(retry, backends._finish("b", json.dumps(raw), 1, 1, 0., "stop"))["ok"]
 
 
 def test_inventory_diagnostic_repeats_all_restricted_units_and_names_the_failing_one():

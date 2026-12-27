@@ -108,7 +108,7 @@ def _locate(problem, raw):
 
 
 @contextmanager
-def _inventory_entry(path):
+def _inventory_entry(path, errors=None, annotation=None):
     """Attach only program-generated locations to diagnostics sent to the model."""
     try:
         yield
@@ -119,7 +119,17 @@ def _inventory_entry(path):
         }.get(str(exc))
         if not getattr(exc, "inventory_path", None):
             exc.inventory_path = f"{path}.{field}" if field else path
-        raise
+        if errors is None:
+            raise
+        # A rejected kind already has a diagnostic. Its users cannot be
+        # typed yet, but repeating that error would exhaust the retry list.
+        if field in ("unit", "per") and isinstance(annotation, dict):
+            atom = annotation.get(field)
+            if isinstance(atom, str) and any(e.inventory_path == "kinds." + atom for e in errors):
+                return
+        # Only independent, compiler-owned fields go into the bounded retry.
+        if len(errors) < 6 and all(e.inventory_path != exc.inventory_path for e in errors):
+            errors.append(exc)
 
 
 _PERIODS = {"hourly": "hr", "daily": "day", "weekly": "wk", "monthly": "month", "yearly": "yr"}
@@ -467,7 +477,7 @@ def _tag(raw, field):
         raise SchemaDefect("INVALID_PAYLOAD", field=field) from exc
 
 
-def _kinds(problem, raw):
+def _kinds(problem, raw, errors=None):
     if not isinstance(raw, dict) or len(raw) > 64 or set(raw) != {f"K{i+1}" for i in range(len(raw))}:
         raise ValueError("INVALID_PAYLOAD")
 
@@ -492,16 +502,17 @@ def _kinds(problem, raw):
 
     names = {}
     for key in sorted(raw, key=lambda k: int(k[1:])):
-        name = _tag(raw, key)
-        if not re.fullmatch(r"[A-Za-z]+(?:[ _-][A-Za-z]+)*", name) or len(name) > 32:
-            raise SchemaDefect("INVALID_UNIT", field=key)
-        parts = re.split(r"[ _-]", name.lower())
-        head = "_".join(parts).partition("_of_")[0]
-        display = canonical_unit(head)
-        if (not grounded(parts) or display == "1" or display in names.values()
-                or canonical_unit(display) != display):
-            raise SchemaDefect("INVALID_UNIT", field=key)
-        names[key] = display
+        with _inventory_entry("kinds", errors):
+            name = _tag(raw, key)
+            if not re.fullmatch(r"[A-Za-z]+(?:[ _-][A-Za-z]+)*", name) or len(name) > 32:
+                raise SchemaDefect("INVALID_UNIT", field=key)
+            parts = re.split(r"[ _-]", name.lower())
+            head = "_".join(parts).partition("_of_")[0]
+            display = canonical_unit(head)
+            if (not grounded(parts) or display == "1" or display in names.values()
+                    or canonical_unit(display) != display):
+                raise SchemaDefect("INVALID_UNIT", field=key)
+            names[key] = display
     return names
 
 
@@ -509,7 +520,10 @@ def inventory_unit_hint(problem, raw, key, units):
     """Render licensed alternatives using only compiler-validated kind IDs."""
     if not any("/" in unit for unit in units):
         return f" For facts.{key}.unit use only " + " or ".join(map(json.dumps, units)) + "."
-    kinds = _kinds(problem, raw.get("kinds", {}))
+    try:
+        kinds = _kinds(problem, raw.get("kinds", {}))
+    except ValueError:
+        kinds = {}  # An invalid kind table cannot supply a trusted K ID.
     atoms = {v: k for k, v in kinds.items()} | {u: u for u in PHYSICAL_UNITS}
     options = []
     for unit in units:
@@ -599,7 +613,7 @@ def _whole_count(q):
             and q.value.isdigit() and int(q.value) > 0)
 
 
-def _check_price(problem, anchor, prior, refs, price):
+def _check_price(problem, anchor, prior, refs, price, kinds):
     """Distinguish a printed group price from a price explicitly quoted per item."""
     a, b = price.span
     gap = problem[anchor["span"][1]:a].rstrip("$ ").lower().split()
@@ -608,8 +622,13 @@ def _check_price(problem, anchor, prior, refs, price):
     item = price.unit.partition("/")[2]
     count_unit = refs[prior].unit if prior in refs else ""
     noun = "_".join(gap[:-1])
+    bases = {count_unit, item}
+    if prior not in refs:
+        # Dropping both the count and the price denominator cannot erase
+        # the printed bundle when its noun is a grounded inventory kind.
+        bases.update(kinds.values())
     if noun and (len(noun) > 32 or not re.fullmatch(r"[a-z]+(?:[-_][a-z]+)*", noun)
-                 or canonical_unit(noun) not in (count_unit, item)):
+                 or canonical_unit(noun) not in bases):
         return
     # Only the adjacent qualifier can displace the bundle requirement.
     suffix = re.match(r"\s*(?:(?:cents?|dollars?|USD|¢)\s*)?"
@@ -623,61 +642,76 @@ def _check_price(problem, anchor, prior, refs, price):
         raise SchemaDefect("INVALID_UNIT", field="per_count")
 
 
-def _bound_inventory(problem, anchors, facts, raw, sentences, fields):
+def _bound_inventory(problem, anchors, facts, raw, sentences, fields, kinds, errors):
     """Check assertions against immutable anchors. Never infer a missing rate or multiply a value."""
     refs = {q.fact_id: q for q in facts}
     previous = dict(zip(list(anchors)[1:], anchors))
-    edges = {}
+    # Check links against declared active IDs, independently of whether
+    # their units compiled. A bad unit must not create dangling-ID errors.
+    active = {k: tag for k, tag in raw["facts"].items()
+              if k in anchors and isinstance(tag, dict) and tag.get("use", True) is True}
+    bindings = {}
+    for key, tag in active.items():
+        if "scales" in tag:
+            with _inventory_entry(f"facts.{key}.scales", errors):
+                basis = tag["scales"]
+                if isinstance(basis, str):
+                    basis = [basis] if re.fullmatch(r"F[0-9]+", basis) else [
+                        k for k, row in active.items() if row.get("group") == basis]
+                bindings[key] = _ids(basis, active, signed=True)
     for i, q in enumerate(facts):
-        with _inventory_entry("facts." + q.fact_id):
+        with _inventory_entry("facts." + q.fact_id, errors):
             a, b = q.span
             suffix = "cent" if problem[b:].lstrip().startswith("¢") else unit_after(problem, q)
             printed = "USD" if problem[:a].rstrip().endswith("$") else suffix
             if (q.kind == "EXPLICIT" and not q.is_article and printed in PHYSICAL_UNITS
                     and q.sort_id != printed):
-                raise ValueError("INVALID_UNIT")
+                hint = f'Use printed unit "{printed}".'
+                if q.role in {"scale", "fill"} or "scales" in raw["facts"][q.fact_id]:
+                    hint += " Remove scales and the scale/fill role. Recheck scope and comparison IDs."
+                raise SchemaDefect("INVALID_UNIT", field="unit", hint=hint)
             prior = previous.get(q.fact_id)
-            if prior and printed in _MONEY:
-                _check_price(problem, anchors[prior], prior, refs, q)
+            if prior and printed in _MONEY and (prior in refs or prior not in active):
+                _check_price(problem, anchors[prior], prior, refs, q, kinds)
             if q.per_count:
                 count = refs.get(q.per_count)
+                if not count and q.per_count in active:
+                    continue  # Its own annotation already failed.
                 if not count or not _whole_count(count) or q.per != count.sort_id or int(count.value) < 2:
                     raise SchemaDefect("INVALID_UNIT", field="per_count")
                 basis = "pair" if count.value == "2" else "bundle"
                 q = replace(q, unit=q.unit.split("/")[0] + "/" + basis)
 
-            annotation = raw["facts"][q.fact_id]
-            basis = annotation.get("scales")
-            if isinstance(basis, str):
-                basis = [basis] if re.fullmatch(r"F[0-9]+", basis) else [
-                    p.fact_id for p in facts if p.group and p.group == basis]
             if q.role == "rate" and not q.per:
                 raise SchemaDefect("INVALID_UNIT", field="per")
             with _inventory_entry(f"facts.{q.fact_id}.scales"):
-                scales = _ids(basis, refs, signed=True) if "scales" in annotation else ()
+                scales = bindings.get(q.fact_id, ())
                 factor = q.unit == "1" and (q.kind == "LINGUISTIC" or q.quote.endswith("%") or "/" in q.value)
                 if (scales and (q.unit != "1" or q.role == "offset")
                         or not scales and (factor or q.role in {"fill", "scale"})):
                     raise ValueError("INVALID_SCOPE")
-            edges[q.fact_id] = [k.removeprefix("-") for k in scales]
             facts[i] = replace(q, scales=scales)
 
     # Forward bindings such as "half of 20" are valid, cyclic definitions are not.
-    try:
-        TopologicalSorter(edges).prepare()
-    except CycleError as exc:
-        raise SchemaDefect("INVALID_SCOPE", path=f"facts.{exc.args[1][0]}.scales") from exc
+    with _inventory_entry("facts", errors):
+        try:
+            edges = {key: [k.removeprefix("-") for k in ids] for key, ids in bindings.items()}
+            TopologicalSorter(edges).prepare()
+        except CycleError as exc:
+            raise SchemaDefect("INVALID_SCOPE", path=f"facts.{exc.args[1][0]}.scales") from exc
 
-    target = raw["target"]
+    target = raw["target"] if isinstance(raw["target"], dict) else {}
     for field in _CONSTRAINTS:
         if field not in target:
             continue
-        with _inventory_entry("target." + field):
+        with _inventory_entry("target." + field, errors):
             ids = target[field]
             if field == "equal_share":
-                ids = _ids(ids, refs | sentences, 3)
-                if ids[0] not in refs or ids[1] not in refs or ids[2] not in sentences:
+                ids = _ids(ids, active | sentences, 3)
+                if ids[0] not in active or ids[1] not in active or ids[2] not in sentences:
                     raise ValueError("INVALID_SCOPE")
+                if not fields or active.keys() != refs.keys():
+                    continue  # Wait for valid signatures before checking the balance.
                 count, rest = refs[ids[0]], refs[ids[1]]
                 text, (a, b) = sentences[ids[2]]
                 # The cited equality must affirm this measurement on this remainder.
@@ -704,7 +738,7 @@ def _bound_inventory(problem, anchors, facts, raw, sentences, fields):
                     if fact.role == "member":
                         facts[i] = replace(fact, member_id=_member_id(fact, count.unit, sentences))
             else:
-                fields[field] = _ids(ids, refs, 2 if field == "ordered_difference" else None)
+                fields[field] = _ids(ids, active, 2 if field == "ordered_difference" else None)
 
 
 def _omit_empty_options(tag, optional):
@@ -730,7 +764,7 @@ def _licensed_unit(problem, anchor, semantic, kinds):
                 and canonical_unit(named[1]) == semantic["sort_id"])
 
 
-def _annotated_inventory(raw, problem, kinds):
+def _annotated_inventory(raw, problem, kinds, errors):
     typed = kinds is not None
     tags = ("attribute", "state", "unit") if typed else ("entity", "attribute", "state", "unit")
     fact_options = ("use", "per", "per_count", "group", "role", "scales") if typed else ("use",)
@@ -748,7 +782,8 @@ def _annotated_inventory(raw, problem, kinds):
         raw["facts"] = {k: _omit_empty_options(v, fact_options) for k, v in raw["facts"].items()}
     target, facts = raw["target"], raw["facts"]
     sentences, default = _sentences(problem)
-    with _inventory_entry("target"):
+    fields, selected = {}, set()
+    with _inventory_entry("target", errors, target):
         require_keys(target, (*tags, "scope"), allowed(target, target_options))
         if "target_sentence_idx" in raw and "target_sentence_idx" in target:
             raise SchemaDefect("EXTRA_FIELDS", unexpected=["target_sentence_idx"])
@@ -764,17 +799,22 @@ def _annotated_inventory(raw, problem, kinds):
             unit = period_rate(semantics["unit"], semantics["state"], quote)
             semantics.update(unit=unit, per=unit.partition("/")[2])
         fields = dict(quote=quote, span=span, **semantics)
-    with _inventory_entry("target.scope"):
-        scope = target["scope"]
+    anchors, rates = _fact_anchors(problem), tuple(_rates(problem))
+    scope = target.get("scope") if isinstance(target, dict) else None
+    with _inventory_entry("target.scope", errors):
         if not isinstance(scope, str) or not scope.strip():
             raise ValueError("INVALID_SCOPE")
-        selected = set(s.strip() for s in scope.split(","))
-    anchors = _fact_anchors(problem)
-    with _inventory_entry("facts"):
+        members = [s.strip() for s in scope.split(",")]
+        selected = set(members)
+        if typed and scope != "all":
+            known = (anchors.keys() & facts.keys()) | {q.fact_id for q in rates}
+            if len(selected) != len(members) or not selected <= known:
+                raise ValueError("INVALID_SCOPE")
+    with _inventory_entry("facts", errors):
         require_keys(facts, (), anchors)
     compiled = []
     for key, anchor in anchors.items():
-        with _inventory_entry(f"facts.{key}"):
+        with _inventory_entry(f"facts.{key}", errors, facts.get(key)):
             if key not in facts:
                 if anchor["optional"]:
                     continue
@@ -785,10 +825,9 @@ def _annotated_inventory(raw, problem, kinds):
             if type(tag.get("use", True)) is not bool:
                 raise ValueError("INVALID_PAYLOAD")
             if not tag.get("use", True):
-                # An explicit inactive marker is distinct from a missing
-                # annotation. Never discard a tagged quantity or a named ID.
-                if (key in selected or typed and set(tag) != {"use"} or
-                        not typed and scope == "all" and not anchor["optional"]):
+                # The key whitelist still applies. Inactive descriptions never
+                # enter the reference table or license any dependency.
+                if key in selected or not typed and scope == "all" and not anchor["optional"]:
                     raise SchemaDefect("INVALID_SCOPE", field="use")
                 continue
             require_keys(tag, tags, options)
@@ -804,11 +843,14 @@ def _annotated_inventory(raw, problem, kinds):
             compiled.append(ProblemFact(key, anchor["quote"], anchor["span"], anchor["value"],
                                         kind=anchor["kind"], **semantic,
                                         is_article=anchor["kind"] == "EXPLICIT" and anchor["optional"]))
+    if typed:
+        _bound_inventory(problem, anchors, compiled, raw, sentences, fields, kinds, errors)
+    if errors:
+        errors[0].other_defects = errors[1:]
+        raise errors[0]
     if not compiled:
         raise ValueError("MISSING_FIELD")
-    if typed:
-        _bound_inventory(problem, anchors, compiled, raw, sentences, fields)
-    compiled.extend(_rates(problem))
+    compiled.extend(rates)
     return compiled, fields
 
 
@@ -816,7 +858,10 @@ def compile_inventory(raw, problem, problem_id, family_id, *, anchored=None):
     if anchored is None:
         anchored = not (isinstance(raw, dict) and isinstance(raw.get("target"), dict)
                         and "quote" in raw["target"])
-    require_keys(raw, ("facts", "target"), ("target_sentence_idx", "kinds") if anchored else ())
+    typed = anchored and isinstance(raw, dict) and {"facts", "target", "kinds"} <= raw.keys()
+    errors = [] if typed else None
+    with _inventory_entry("$", errors):
+        require_keys(raw, ("facts", "target"), ("target_sentence_idx", "kinds") if anchored else ())
     facts, target = raw["facts"], raw["target"]
     if not isinstance(problem, str) or len(problem) > 32768:
         raise ValueError("INVALID_INVENTORY")
@@ -824,12 +869,13 @@ def compile_inventory(raw, problem, problem_id, family_id, *, anchored=None):
         raise SchemaDefect("INVALID_PAYLOAD", path="facts")
     if not facts:
         raise ValueError("MISSING_FIELD")
-    with _inventory_entry("kinds"):
-        names = _kinds(problem, raw["kinds"]) if "kinds" in raw else None
+    names = {} if typed else None
+    with _inventory_entry("kinds", errors):
+        names = _kinds(problem, raw["kinds"], errors) if "kinds" in raw else None
     # The ledger reverses this display map. Physical aliases must never
     # shadow closed dimensions or their exact conversion factors.
     kinds = tuple((k, v) for k, v in (names or {}).items() if v not in PHYSICAL_UNITS)
-    compiled, fields = _annotated_inventory(raw, problem, names) if anchored else _legacy_inventory(raw, problem)
+    compiled, fields = _annotated_inventory(raw, problem, names, errors) if anchored else _legacy_inventory(raw, problem)
     with _inventory_entry("target.scope"):
         t = TargetSpec(**fields, scope=_target_scope(target["scope"], compiled, anchored))
     digest = canonical_digest((problem_id, family_id, problem, [f.to_dict() for f in compiled], t.to_dict(), kinds))
