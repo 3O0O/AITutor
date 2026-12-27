@@ -83,6 +83,8 @@ validation_story3/contract_v1/runtime_and_final_judge_matrix.json
 validation_story3/contract_v1/simulator_faithfulness_gate.json
 validation_story3/contract_v1/teacher_annotation_rubric.json
 validation_story3/reports/OVERNIGHT_REPORT_20261223.md
+validation_story3/reports/V2_4_STAGE1_AND_V2_4_1_910B_REPORT.md
+validation_story3/reports/v2_4_vs_v2_4_1_stage1_metrics.json
 validation_story3/reports/figures/fig1_e1_cif.png
 validation_story3/reports/figures/fig2_e2_onion.png
 validation_story3/reports/figures/fig2_e2_onion_auto.png

@@ -209,6 +209,9 @@ def _rates(problem):
     yield from _physical_facts(problem, ())
 
 
+_FRACTION_RATIO = re.compile(r"\s+(?:of|as\s+(?:much|many)|more|less|fewer)\b", re.I)
+
+
 def _fact_anchors(problem):
     # Prefer complete licensed phrases over components such as "three" in
     # "three times". Optional articles come last so they cannot renumber quantities.
@@ -222,14 +225,17 @@ def _fact_anchors(problem):
     bracelets = bool(re.search(r"\bbracelets?\b", problem, re.I))
     anchors, seen = {}, set()
     for i, (a, b, value, units) in enumerate(sorted(explicit + lexical) + articles, 1):
-        entry = dict(span=[a, b], quote=problem[a:b], value=value,
+        quote = problem[a:b]
+        entry = dict(span=[a, b], quote=quote, value=value,
                      kind="LINGUISTIC" if units else "EXPLICIT", optional=i > len(explicit) + len(lexical))
         if units:
             entry["allowed_units"] = list(units)
-            phrase = entry["quote"].lower()
+            phrase = quote.lower()
             entry["optional"] = (phrase in seen or "journey/round_trip" in units
                                  or "item/pair" in units and bracelets)
             seen.add(phrase)
+        elif quote.endswith("%") or ("/" in quote and _FRACTION_RATIO.match(problem, b)):
+            entry["allowed_units"] = ["1"]
         anchors[f"F{i}"] = entry
     return anchors
 

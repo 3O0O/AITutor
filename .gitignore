@@ -109,6 +109,8 @@ Info_*.csv
 !/validation_story3/cluster_runners/tests/*.py
 !/validation_story3/reports/
 !/validation_story3/reports/OVERNIGHT_REPORT_20261223.md
+!/validation_story3/reports/V2_4_STAGE1_AND_V2_4_1_910B_REPORT.md
+!/validation_story3/reports/v2_4_vs_v2_4_1_stage1_metrics.json
 !/validation_story3/reports/figures/
 !/validation_story3/reports/figures/fig*.png
 

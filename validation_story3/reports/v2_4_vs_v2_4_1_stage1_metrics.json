@@ -1,0 +1,159 @@
+{
+  "report_date_cst": "2026-12-27",
+  "active_compute_status": "idle_0_npu_after_stage1_held",
+  "sealed_splits_touched": 0,
+  "sealed_splits_total": 140,
+  "hardware_profile": "3x910B3_plus_4th_card_offline_judge_probe",
+  "models": {
+    "tutor_verifier": "Qwen3.8-27B (TP=2, enable_thinking=false)",
+    "student": "Llama-3.1-8B-Instruct (TP=1)",
+    "offline_judge_probe": "Mistral-Small-24B-Instruct-2501 (TP=1, BF16, Wave0_problem_inventory_PASS_review_UNLOCKABLE_OBSERVATION)"
+  },
+  "runs": {
+    "v2_4_pristine_91cb3a0": {
+      "commit": "91cb3a0",
+      "unit_tests": "666 passed, 1 skipped, 0 failed",
+      "wave0_preflight": "PASS (0 patches, review_attempt0_ok=9/9)",
+      "wave1_student_gate": {
+        "n": 90,
+        "format_health_passed": true,
+        "valid_submission_rate": 0.9333,
+        "strict_boxed_rate": 0.9111,
+        "length_stops": 2,
+        "F_T": 0.7333,
+        "F_M": 0.7333,
+        "F_G": 0.7667
+      },
+      "wave2_mechanism_fork": {
+        "families": 40,
+        "eligible": 20,
+        "divergent": 12,
+        "trajectories": 151,
+        "outcomes": {
+          "E": 43,
+          "U": 12,
+          "C": 11,
+          "L": 0,
+          "Unknown": 40,
+          "X": 45,
+          "CENSORED_EARLY_STOP": 0
+        },
+        "resolved_rate": 0.4371,
+        "unknown_rate": 0.2649,
+        "x_rate": 0.298,
+        "student_math_error_count": 103,
+        "student_math_error_rate": 0.6821,
+        "primary_x_counts": {
+          "invalid_evidence_schema": 34,
+          "student_length": 9,
+          "INVALID_REVIEW": 2
+        },
+        "primary_unknown_counts": {
+          "unresolved_result": 30,
+          "OPERAND_MISMATCH": 5,
+          "UNRESOLVED_INPUT": 3,
+          "UNVERIFIED_CHAIN": 1,
+          "VARIABLE_SOURCE": 1
+        }
+      },
+      "events_total": 1652,
+      "think_leak_count": 0,
+      "tutor_draft_length_stops": 0,
+      "verifier_length_stops": 0,
+      "stage1_gate_pass": false
+    },
+    "v2_4_1_surgical_79c983b": {
+      "commit": "79c983b",
+      "unit_tests": "668 passed, 1 skipped, 0 failed",
+      "wave0_preflight": "PASS (0 patches, review_attempt0_ok=9/9)",
+      "wave1_student_gate": {
+        "n": 90,
+        "format_health_passed": true,
+        "valid_submission_rate": 0.9,
+        "strict_boxed_rate": 0.8667,
+        "length_stops": 1,
+        "F_T": 0.7667,
+        "F_M": 0.7333,
+        "F_G": 0.7
+      },
+      "wave2_mechanism_fork": {
+        "families": 40,
+        "eligible": 28,
+        "divergent": 15,
+        "trajectories": 156,
+        "outcomes": {
+          "E": 54,
+          "U": 25,
+          "C": 11,
+          "L": 0,
+          "Unknown": 42,
+          "X": 23,
+          "CENSORED_EARLY_STOP": 1
+        },
+        "resolved_rate": 0.5769,
+        "unknown_rate": 0.2692,
+        "x_rate": 0.1474,
+        "student_math_error_count": 97,
+        "student_math_error_rate": 0.6218,
+        "primary_x_counts": {
+          "invalid_evidence_schema": 12,
+          "student_length": 8,
+          "INVALID_REVIEW": 3
+        },
+        "primary_unknown_counts": {
+          "unresolved_result": 31,
+          "UNRESOLVED_INPUT": 8,
+          "OPERAND_MISMATCH": 2,
+          "UNVERIFIED_CHAIN": 1
+        },
+        "evidence_attempt1_retry": {
+          "attempted": 45,
+          "succeeded": 33,
+          "failed": 12,
+          "succeeded_via_unknown_substitution": 32,
+          "succeeded_via_non_unknown_ref": 1,
+          "failure_breakdown": {
+            "self_or_forward_e_ref": 8,
+            "invented_coin_constant_P_DIME_or_QUARTER": 2,
+            "invented_V_or_missing_D": 2
+          }
+        }
+      },
+      "events_total": 1956,
+      "think_leak_count": 0,
+      "tutor_draft_length_stops": 0,
+      "verifier_length_stops": 0,
+      "stage1_gate_pass": false
+    }
+  },
+  "paired_transitions_v24_to_v241": {
+    "v24_Unknown_40_to": {
+      "E": 11,
+      "U": 9,
+      "C": 1,
+      "Unknown": 13,
+      "X": 6
+    },
+    "v24_X_45_to": {
+      "E": 14,
+      "U": 5,
+      "C": 1,
+      "Unknown": 16,
+      "X": 7,
+      "CENSORED_EARLY_STOP": 1,
+      "unpaired": 1
+    }
+  },
+  "v241_unknown_42_first_failure_autopsy": {
+    "UNRESOLVED_UNVERIFIED_CHAIN": 8,
+    "REFUTED_LEXICAL_SCOPE": 7,
+    "REFUTED_UNIT": 6,
+    "UNRESOLVED_UNRESOLVED_INPUT": 5,
+    "PLAN_UNEXECUTED": 5,
+    "REFUTED_ARITHMETIC": 3,
+    "UNRESOLVED_MISSING_OPERAND": 3,
+    "UNRESOLVED_OPERAND_MISMATCH": 2,
+    "REFUTED_ENTITY": 2,
+    "REFUTED_SCOPE": 1
+  }
+}
