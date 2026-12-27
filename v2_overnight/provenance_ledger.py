@@ -194,6 +194,7 @@ class _Bound:
     witnesses: tuple[tuple[str, str], ...] = ()
     basis: tuple[tuple[str, str], ...] = ()
     subjects: tuple[str, ...] = ()
+    comparison: tuple[str, ...] = ()
 
 
 _INFLOW = {"initial", "before", "added", "stock"}
@@ -248,6 +249,94 @@ def _licenses(scalar, peers, basis, result, problem):
                 and p.attribute == scalar.attribute]
     return bool(subjects) and (_names_result(scalar, result, peers) or
                                len(peers) == 1 and _typed(peers[0])[:3] == _typed(scalar)[:3])
+
+
+def _comparison(goal, parents, output):
+    """Return the two independently grounded subjects of a typed difference."""
+    target = goal.target
+    if (not target or not target.sort_id or len(parents) != 2 or output != _typed(target)[:3]
+            or target.state.split("_")[0] in _BALANCE
+            or not (target.ordered_difference or "difference" in output[1:])):
+        return ()
+    left, right = parents
+    if (left.entity != target.entity or left.entity == right.entity or
+            left.unit != target.unit or right.unit != target.unit):
+        return ()
+    facts = {f.fact_id: f for f in goal.facts}
+
+    def principal(q):
+        # A rate changes the measure of its count. It is still that count's owner.
+        tree = _dependency(q)
+        if tree[0] == "fact":
+            return tree[1] if facts[tree[1]].entity == q.entity else None
+        if tree[0] != "*" or any(t[0] != "fact" for t in tree[1:]):
+            return None
+        factors = [facts[t[1]] for t in tree[1:]]
+        counts = [f for f in factors if not f.per]
+        if len(counts) != 1 or counts[0].entity != q.entity:
+            return None
+        kind = counts[0].sort_id
+        rates = [f for f in factors if f.per]
+        if any(r.entity != q.entity and r.entity in (left.entity, right.entity) for r in rates):
+            return None
+        while rates:
+            matches = [r for r in rates if r.per == kind]
+            if len(matches) != 1:
+                return None
+            rates.remove(matches[0])
+            kind = matches[0].sort_id
+        return counts[0].fact_id if kind == target.sort_id else None
+
+    if all(isinstance(q, Derivation) and q.operation in "+-" for q in parents):
+        return _balance_subjects(parents, facts)
+    subjects = tuple(map(principal, parents))
+    return subjects if all(subjects) else ()
+
+
+def _balance_subjects(parents, facts):
+    """Check conservation within each balance before comparing across owners."""
+    balances = []
+    for q in parents:
+        terms = {}
+        for branch, sign in _signed(q.dependency):
+            if branch[0] != "fact" or branch[1] in terms:
+                return ()
+            f = facts[branch[1]]
+            if f.unit != q.unit or f.kind != "EXPLICIT" or f.is_article:
+                return ()
+            terms[f.fact_id] = sign
+        balances.append(terms)
+    a, b = balances
+    shared = a.keys() & b.keys()
+    flows = {k for k in shared if a[k] == -b[k]}
+    if not flows:
+        return ()
+    for k in flows:
+        # A single posting must debit its owner and credit the other party.
+        f = facts[k]
+        debtor, recipient = parents if a[k] < 0 else reversed(parents)
+        owner = recipient if f.role == "add" else debtor
+        if (f.entity != owner.entity or f.role not in ("", "add", "remove")
+                or f.attribute == "difference" or parse_number(f.value) <= 0
+                or not f.role and (shared == flows or f.state.split("_")[0] in _INFLOW | _OUTFLOW)):
+            return ()
+    subjects = []
+    for q, terms in zip(parents, balances):
+        # Each opening is a stock, or that same stock adjusted by an offset
+        # anchored to the other owner. It cannot be a cancelled or reused term.
+        rest = [facts[k] for k in terms if k not in flows]
+        offsets = [f for f in rest if f.role == "offset" or f.attribute == "difference"]
+        stocks = [f for f in rest if f not in offsets]
+        if len(stocks) != 1 or len(offsets) > 1 or terms[stocks[0].fact_id] != 1 or q.value < 0:
+            return ()
+        stock = stocks[0]
+        if stock.role in {"remove", "waste"} or offsets and (stock.fact_id not in shared or stock.entity == q.entity):
+            return ()
+        subject = (offsets or stocks)[0]
+        if subject.entity != q.entity or sum(terms[f.fact_id] * parse_number(f.value) for f in rest) < 0:
+            return ()
+        subjects.append(subject.fact_id)
+    return tuple(subjects)
 
 
 def _bind(math, parents, definitions, step, problem, aliases, goal):
@@ -359,7 +448,10 @@ def _bind(math, parents, definitions, step, problem, aliases, goal):
             raise _Failure("UNIT", REFUTED)
         dep = _join(op, left.dependency, other.dependency)
         terms = Counter({dep: 1})
-        if op in ("+", "-"):
+        comparison = _comparison(goal, parents, output) if node is tree and op == "-" else ()
+        # Comparing two proven balances is not an additive inventory update.
+        # Retain the entire dependency tree and multiplicities for exposure.
+        if op in ("+", "-") and not comparison:
             terms = left.terms.copy()
             if op == "+":
                 terms.update(other.terms)
@@ -367,7 +459,8 @@ def _bind(math, parents, definitions, step, problem, aliases, goal):
                 terms.subtract(other.terms)
             _require(all(abs(n) <= 1 for n in terms.values()), "DUPLICATE_SOURCE")
             _require(any(terms.values()), "CANCELLED_SOURCE")
-        return _Bound(dep, dims, left.contributions + other.contributions, terms, subjects=subjects)
+        return _Bound(dep, dims, left.contributions + other.contributions, terms,
+                      subjects=subjects, comparison=comparison)
 
     result = visit(tree)
     _require(index == len(parents), "EXTRA_OPERAND", UNRESOLVED)
@@ -432,7 +525,9 @@ def _basis_links(goal, parents, bound, aliases):
 
 
 def _target_sources(goal, bound, needed, permitted, inputs):
-    active = set(_participating(bound.dependency))
+    # A comparison needs both balances independently grounded before subtraction.
+    roots = bound.dependency[1:] if bound.comparison else (bound.dependency,)
+    active = {k for branch in roots for k in _participating(branch)}
     covered = active | {key for key, witness in bound.basis if witness in active}
     _require(needed <= covered and inputs <= permitted and inputs & covered, "SCOPE")
     # A homogeneous inventory of stocks or expenses licenses signed sums.
@@ -442,7 +537,8 @@ def _target_sources(goal, bound, needed, permitted, inputs):
     selected = [s for s in goal.facts if s.fact_id in active]
     if target.ordered_difference:
         left, right = target.ordered_difference
-        _require(bound.dependency[0] == "-" and bound.subjects == (left, "-" + right), "ENTITY")
+        subjects = (bound.comparison[0], "-" + bound.comparison[1]) if bound.comparison else bound.subjects
+        _require(bound.dependency[0] == "-" and subjects == (left, "-" + right), "ENTITY")
     if target.aggregate:
         # A common rate can recur, each member must contribute positively once.
         contributors = set(target.aggregate)
@@ -451,14 +547,12 @@ def _target_sources(goal, bound, needed, permitted, inputs):
     if target.equal_share:
         _require(tuple(target.equal_share[:2]) in bound.basis and bound.dependency[0] == "/"
                  and bound.dependency[2] == ("fact", target.equal_share[1]), "UNIT")
-    for q in selected:
-        if q.per_count:
-            _require(q.per_count in active and bound.contributions[q.per_count] == 1, "RATE")
     if target.state in _BALANCE or any(f.role == "stock" for f in selected) and target.state == "final":
         for q in selected:
             if q.role in {"stock", "add", "remove", "waste"}:
                 _require(("-" if q.role in {"remove", "waste"} else "") + q.fact_id in bound.subjects, "STATE")
-    if not all(s.unit == target.unit and s.attribute != "difference" and s.role != "offset" for s in selected):
+    if bound.comparison or not all(s.unit == target.unit and s.attribute != "difference" and s.role != "offset"
+                                   for s in selected):
         return
     terms = list(_signed(bound.dependency))
     signs = {term[1]: sign for term, sign in terms if term[0] == "fact"}
@@ -586,13 +680,20 @@ def _model(step, parents, bound, fact, goal, role, problem, consumed):
             _require(not any(q.fact_id.startswith("F") and q.value == rate.value
                              and q.span[0] < rate.span[1] and rate.span[0] < q.span[1]
                              for q in used), "DUPLICATE_SOURCE")
-        if rate.per_count and "/" not in unit:
-            _require(rate.per_count in set(_participating(bound.dependency)), "RATE")
+        if rate.per_count and (target or "/" not in unit):
+            # An explicit size and an exactly co-anchored conversion are
+            # alternative witnesses. Keep the actual cited parent and assumptions.
+            witnesses = {rate.per_count}
+            witnesses.update(q.fact_id for q in used if q.kind == "CONVENTION" and
+                             (rate.per_count, q.fact_id) in bound.basis
+                             and q.unit.partition("/")[2] == rate.unit.partition("/")[2])
+            _require(sum(bound.contributions[w] for w in witnesses) == 1 and
+                     not witnesses.isdisjoint(_participating(bound.dependency)), "RATE")
         if rate.group and rate.per:
             _require(all(not f.group or f.group == rate.group for f in used if f.sort_id == rate.per), "ENTITY")
-    if unit in {"pair", "bundle"} and any(f.per_count in inputs for f in goal.facts):
-        _require(fact.exact_value.is_integer and fact.exact_value >= 0, "RATE")
     sizes = {q.per_count for q in goal.facts if q.per_count}
+    if unit in {"pair", "bundle"} and (sizes & inputs or any(k in sizes for k, _ in bound.basis)):
+        _require(fact.exact_value.is_integer and fact.exact_value >= 0, "RATE")
     sources = [s for s in used if s.kind == "EXPLICIT" and s.fact_id not in sizes
                and (not s.is_article or s.unit == unit)]
     if target:
@@ -615,7 +716,7 @@ def _model(step, parents, bound, fact, goal, role, problem, consumed):
         _require(owner not in other_owners, "ENTITY")
         if target and goal.target.ordered_difference:
             _require(any(q.fact_id == goal.target.ordered_difference[0] and q.entity == owner for q in used), "ENTITY")
-        elif target and owners != {owner}:
+        elif target and not bound.comparison and owners != {owner}:
             # With full coverage, a joint target can name a distinct aggregate
             # (e.g. payroll), never relabel all contributions as one participant's.
             comparative = any(q.kind == "LINGUISTIC" and q.unit == "1" and q.entity == owner

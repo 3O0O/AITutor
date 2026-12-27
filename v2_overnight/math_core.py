@@ -658,6 +658,29 @@ def _instantiate(formula, numeric, definition):
     return instantiated, tuple(witnesses)
 
 
+def _affine(term):
+    """Exact coefficient and constant of one unknown. Never solve for it."""
+    if term.value is not None:
+        return Rational(0), term.value
+    if not term.children:
+        return Rational(1), Rational(0)
+    left, right = term.children
+    op = term.tree[0]
+    if op == "*" and left.value is not None:
+        left, right = right, left
+    m, b = _affine(left)
+    if op in ("+", "-"):
+        n, c = _affine(right)
+        factor = convert(1, right.unit, left.unit) if left.unit and right.unit else 1
+        if op == "-":
+            factor = -factor
+        return _bounded(m + factor*n), _bounded(b + factor*c)
+    if right.value is None:
+        raise ValueError("nonlinear constraint")
+    factor = right.value if op == "*" else 1 / right.value
+    return _bounded(m*factor), _bounded(b*factor)
+
+
 def analyze(expression: str, bindings=None, source_slot=0) -> MathFact:
     """Check an expression or *all* links in a chain before reporting a definition.
 
@@ -690,21 +713,14 @@ def analyze(expression: str, bindings=None, source_slot=0) -> MathFact:
                  for i, side in enumerate(sides)]
         ast = tuple(term.tree for term in terms)
         if setup and any(t.value is None for t in terms):
-            # A single symbol under reversible operations equated to a literal.
-            # Retain both sides for grounding, never publish a computed value.
-            formula, given = terms if terms[0].value is None else reversed(terms)
-            if not formula.children or given.tree[0] != "num":
-                return unknown
-            if formula.tree[0] in ("+", "-") and formula.unit and given.unit:
-                convert(given.value, given.unit, formula.unit)
-            while formula.children:
-                a, b = formula.children
-                if (a.value is None and b.value is None or
-                        formula.tree[0] == "*" and 0 in (a.value, b.value) or
-                        formula.tree[0] == "/" and b.value is None):
-                    return unknown
-                formula = a if a.value is None else b
+            # Both sides may be expressions with repeated occurrences of the
+            # same symbol. If it cancels, the remaining constants must agree.
             leaves = [leaf for t in terms for leaf in t.leaves()]
+            if len({t.tree[1] for t in leaves if t.value is None}) != 1 or not any(t.children for t in terms):
+                return unknown
+            slope, constant = _affine(_operation(terms[0], "-", terms[1]))
+            if not slope and constant:
+                raise _Contradiction("inconsistent constraint")
             return replace(unknown, ast=ast, setup=True, operands=tuple(t.tree[1] for t in leaves),
                            operand_units=tuple(t.unit for t in leaves))
         witnesses = ()

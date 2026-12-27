@@ -438,19 +438,27 @@ def _kinds(problem, raw):
     if not isinstance(raw, dict) or len(raw) > 64 or set(raw) != {f"K{i+1}" for i in range(len(raw))}:
         raise ValueError("INVALID_PAYLOAD")
 
-    def words(text):
-        return [canonical_unit(w) for w in re.findall(r"[A-Za-z]+", text) if len(w) <= 32]
+    # Inflect only a noun head. A plural-looking modifier may be a proper
+    # name, and must survive exactly as it does in the evidence unit grammar.
+    source = re.findall(r"[a-z]+|[^\s_-]", problem.lower())
+    nouns = [canonical_unit(w) if re.fullmatch("[a-z]{1,32}", w) else w for w in source]
 
-    source = " " + " ".join(words(problem)) + " "
+    def grounded(parts):
+        checks = [(nouns, canonical_unit(w)) if i + 1 == len(parts) or parts[i+1] == "of" else (source, w)
+                  for i, w in enumerate(parts)]
+        return any(all(tokens[i+j] == w for j, (tokens, w) in enumerate(checks))
+                   for i in range(len(source) - len(parts) + 1))
+
     names = {}
     for key in sorted(raw, key=lambda k: int(k[1:])):
         name = short_label(raw[key])
         if not re.fullmatch(r"[A-Za-z]+(?:[ _-][A-Za-z]+)*", name) or len(name) > 32:
             raise ValueError("INVALID_UNIT")
-        phrase = " ".join(words(name))
-        display = phrase.partition(" of ")[0].replace(" ", "_")
-        if (" " + phrase + " " not in source or display.split("_")[-1] in PHYSICAL_UNITS or display in names.values()
-                or canonical_unit(display) != display):
+        parts = re.split(r"[ _-]", name.lower())
+        head = "_".join(parts).partition("_of_")[0]
+        display = canonical_unit(head)
+        if (not grounded(parts) or canonical_unit(head.split("_")[-1]) in PHYSICAL_UNITS
+                or display in names.values() or canonical_unit(display) != display):
             raise ValueError("INVALID_UNIT")
         names[key] = display
     return names

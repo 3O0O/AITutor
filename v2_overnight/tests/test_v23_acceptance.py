@@ -1350,6 +1350,7 @@ def test_bundle_requires_the_printed_size_in_the_actual_derivation():
     facts = [_tag("Lee", "stock", "K1"), _tag("Lee", "size", "K1"),
              dict(_tag("Lee", "offer", "USD", "price"), per="K1", per_count="F2")]
     for expr, refs, n, result in [("18/2*8=72", "F1 F2 F3", 72, "C"),
+                                  ("18/2*8=72", "F1 C1 F3", 72, "C"),
                                   ("18*8=144", "F1 F3", 144, "CENSORED_EARLY_STOP")]:
         _anchored_attempt(text, facts, target, [(expr, refs, target)], n, kinds={"K1": "bracelet"}, expected=result)
 
@@ -1366,3 +1367,37 @@ def test_same_answer_and_sources_do_not_reverse_a_comparison():
     proof = _anchored_attempt(problem, facts, target, work, 10, kinds={"K1": "coin"},
                               ordered_difference=["F3", "F1"], expected="CENSORED_EARLY_STOP")
     assert "ENTITY" in dict(proof["binding_failures"]).values()
+
+
+def test_comparison_uses_subjects_of_rates_and_preserves_compound_modifiers():
+    problem = ("Jo gets 3 points per Mars bar. Lee gets 2 points per candy. "
+               "Jo eats 4 Mars bars and Lee eats 6 candies. How many more points does Jo have?")
+    facts = [dict(_tag("Jo", "rate", "K1"), per="K2"), dict(_tag("Lee", "rate", "K1"), per="K3"),
+             _tag("Jo", "total", "K2"), _tag("Lee", "total", "K3")]
+    target = _tag("Jo", "difference", "point")
+    work = [("4*3=12", "F3 F1", _tag("Jo", "total", "point")),
+            ("6*2=12", "F4 F2", _tag("Lee", "total", "point"))]
+    kinds = {"K1": "point", "K2": "Mars_bar", "K3": "candy"}
+    for refs, expected in (("E0 E1", "C"), ("E1 E0", "CENSORED_EARLY_STOP")):
+        _anchored_attempt(problem, facts, target, work + [("12-12=0", refs, target)], 0,
+                          kinds=kinds, ordered_difference=["F3", "F4"], expected=expected)
+    raw = dict(kinds=kinds, facts={f"F{i}": f for i, f in enumerate(facts, 1)},
+               target=dict(target, unit="K1", scope="all"))
+    assert parse_and_validate_goal(raw, "p", "f", problem).facts[0].unit == "point/mars_bar"
+
+
+def test_shared_transfer_is_counted_once_per_balance_and_never_twice_in_one():
+    problem = ("Jo has 20 coins, 5 more than Lee. Jo gives Lee 12 coins. "
+               "How many more coins does Lee have now?")
+    target = _tag("Lee", "difference", "coin")
+    facts = [_tag("Jo", "initial", "K1"), dict(_tag("Lee", "initial", "K1"), role="offset"),
+             _tag("Jo", "given", "K1")]
+    work = [("20-5=15", "F1 F2", _tag("Lee", "initial", "coin")),
+            ("15+12=27", "E0 F3", _tag("Lee", "after", "coin")),
+            ("20-12=8", "F1 F3", _tag("Jo", "after", "coin"))]
+    proof = _anchored_attempt(problem, facts, target, work + [("27-8=19", "E1 E2", target)], 19,
+                              kinds={"K1": "coin"}, ordered_difference=["F2", "F1"])
+    assert proof["support"]["contributions"] == {"F1": 2, "F2": 1, "F3": 2}
+    bad = _anchored_attempt(problem, facts, target, work + [("27+12=39", "E1 F3", target)], 39,
+                            kinds={"K1": "coin"}, expected="CENSORED_EARLY_STOP")
+    assert "DUPLICATE_SOURCE" in dict(bad["binding_failures"]).values()

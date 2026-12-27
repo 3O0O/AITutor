@@ -1717,6 +1717,7 @@ def test_inline_each_requires_the_bound_rate(rate, expected, description):
 
 @pytest.mark.parametrize("expression", [
     "var + 5 = 20", "width + 5 = 20", "5 + width = 20", "24 = 2x", "24 = 2 x", "2x + 4 = 24",
+    "(x - 1) * 6 = 50 * 12", "$8(18 - x) / 2 = $4(18 - x)", "120 + 10x + 144 - 8x = 264",
 ])
 def test_unbound_single_equation_is_a_setup_not_a_solved_value(expression):
     slot, = segment_text(f"Consider {expression}.")
@@ -1732,6 +1733,8 @@ def test_setup_requires_a_single_well_formed_unbound_relation():
     assert not analyze("5 packs * $2 each = 5 * 2").evaluated
     for expression in ("24 = 2x = 20", "var / 0 = 5", "5 + = 20", "24 = 2", "x = 4"):
         assert not analyze(expression).setup
+    assert analyze("x+3=x+4").status == "contradicted"
+    assert not analyze("x*x=9").setup
     assert analyze("24 = 2x", {"x": 12}).status == "verified"
     assert analyze("24 = 2x", {"x": 9}).status == "contradicted"
     assert analyze("100% + 15% = 115%").operand_percent == (True, True)
