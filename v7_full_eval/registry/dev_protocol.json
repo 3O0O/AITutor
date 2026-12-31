@@ -1,0 +1,308 @@
+{
+  "locked": {
+    "cold_draws": 16,
+    "masked_transfer_draws": 16,
+    "final_only_draws": 4,
+    "full_dialogue_draws": 4,
+    "student_max_tokens": 3072
+  },
+  "student": {
+    "temperature": 0.6,
+    "top_p": 1.0,
+    "max_tokens": 3072,
+    "thinking": false
+  },
+  "attempts": 3,
+  "student_failure": "quarantine failed dialogue, keep exhausted post as zero with flag",
+  "thinking": {
+    "pass1": 1400,
+    "stop_verify": 2048,
+    "pass2": 640,
+    "router": 768,
+    "gate": null
+  },
+  "cap": 10240,
+  "draft_thinking_budget": null,
+  "matrix": [
+    [
+      320,
+      [
+        "Vanilla_Bo5",
+        "Budget_Matched_Generic",
+        "V6_1_Uniform"
+      ]
+    ],
+    [
+      160,
+      [
+        "Native",
+        "Bridge_Plan3",
+        "Self_Refine",
+        "Fair_B5"
+      ]
+    ],
+    [
+      100,
+      [
+        "Fixed_D1",
+        "Generic_Selector",
+        "Selector_Only",
+        "Collapsed_Boundary"
+      ]
+    ],
+    [
+      40,
+      [
+        "Vanilla_Bo5_Think",
+        "Budget_Matched_Generic_Think",
+        "V6_1_Uniform_Think"
+      ]
+    ]
+  ],
+  "seed": 0,
+  "seed_inputs": [
+    "run_seed",
+    "family",
+    "track",
+    "turn",
+    "role",
+    "slot",
+    "attempt"
+  ],
+  "eye": [
+    {
+      "track": "A",
+      "index": 0,
+      "model": "Eduardo-27b",
+      "method": "Fair_B5"
+    },
+    {
+      "track": "A",
+      "index": 0,
+      "model": "Eduardo-27b",
+      "method": "Fixed_D1"
+    },
+    {
+      "track": "A",
+      "index": 1,
+      "model": "Qwen3.8-27B",
+      "method": "Self_Refine"
+    },
+    {
+      "track": "A",
+      "index": 1,
+      "model": "Qwen3.8-27B",
+      "method": "Bridge_Plan3"
+    },
+    {
+      "track": "A",
+      "index": 2,
+      "model": "Eduardo-27b",
+      "method": "Vanilla_Bo5"
+    },
+    {
+      "track": "A",
+      "index": 2,
+      "model": "Eduardo-27b",
+      "method": "Budget_Matched_Generic"
+    },
+    {
+      "track": "A",
+      "index": 2,
+      "model": "Eduardo-27b",
+      "method": "V6_1_Uniform"
+    },
+    {
+      "track": "A",
+      "index": 2,
+      "model": "Eduardo-27b",
+      "method": "Generic_Selector"
+    },
+    {
+      "track": "A",
+      "index": 2,
+      "model": "Eduardo-27b",
+      "method": "Selector_Only"
+    },
+    {
+      "track": "A",
+      "index": 2,
+      "model": "Eduardo-27b",
+      "method": "Collapsed_Boundary"
+    },
+    {
+      "track": "A",
+      "index": 3,
+      "model": "Qwen3.8-27B",
+      "method": "Native"
+    },
+    {
+      "track": "B",
+      "index": 8,
+      "model": "Eduardo-27b",
+      "method": "Vanilla_Bo5"
+    },
+    {
+      "track": "B",
+      "index": 8,
+      "model": "Eduardo-27b",
+      "method": "Budget_Matched_Generic"
+    },
+    {
+      "track": "B",
+      "index": 8,
+      "model": "Eduardo-27b",
+      "method": "V6_1_Uniform"
+    },
+    {
+      "track": "B",
+      "index": 8,
+      "model": "Eduardo-27b",
+      "method": "Native"
+    },
+    {
+      "track": "B",
+      "index": 8,
+      "model": "Eduardo-27b",
+      "method": "Bridge_Plan3"
+    },
+    {
+      "track": "B",
+      "index": 8,
+      "model": "Eduardo-27b",
+      "method": "Self_Refine"
+    },
+    {
+      "track": "B",
+      "index": 8,
+      "model": "Eduardo-27b",
+      "method": "Fair_B5"
+    },
+    {
+      "track": "B",
+      "index": 8,
+      "model": "Eduardo-27b",
+      "method": "Fixed_D1"
+    },
+    {
+      "track": "B",
+      "index": 8,
+      "model": "Eduardo-27b",
+      "method": "Generic_Selector"
+    },
+    {
+      "track": "B",
+      "index": 8,
+      "model": "Eduardo-27b",
+      "method": "Selector_Only"
+    },
+    {
+      "track": "B",
+      "index": 8,
+      "model": "Eduardo-27b",
+      "method": "Collapsed_Boundary"
+    },
+    {
+      "track": "B",
+      "index": 9,
+      "model": "Qwen3.8-27B",
+      "method": "Vanilla_Bo5"
+    },
+    {
+      "track": "B",
+      "index": 9,
+      "model": "Qwen3.8-27B",
+      "method": "Budget_Matched_Generic"
+    },
+    {
+      "track": "B",
+      "index": 9,
+      "model": "Qwen3.8-27B",
+      "method": "V6_1_Uniform"
+    },
+    {
+      "track": "B",
+      "index": 9,
+      "model": "Qwen3.8-27B",
+      "method": "Vanilla_Bo5_Think"
+    },
+    {
+      "track": "B",
+      "index": 9,
+      "model": "Qwen3.8-27B",
+      "method": "Budget_Matched_Generic_Think"
+    },
+    {
+      "track": "B",
+      "index": 9,
+      "model": "Qwen3.8-27B",
+      "method": "V6_1_Uniform_Think"
+    },
+    {
+      "track": "B",
+      "index": 0,
+      "model": "Qwen3.8-27B",
+      "method": "Vanilla_Bo5"
+    },
+    {
+      "track": "B",
+      "index": 0,
+      "model": "Qwen3.8-27B",
+      "method": "Budget_Matched_Generic"
+    },
+    {
+      "track": "B",
+      "index": 0,
+      "model": "Qwen3.8-27B",
+      "method": "V6_1_Uniform"
+    },
+    {
+      "track": "B",
+      "index": 0,
+      "model": "Qwen3.8-27B",
+      "method": "Fixed_D1"
+    },
+    {
+      "track": "B",
+      "index": 0,
+      "model": "Qwen3.8-27B",
+      "method": "Generic_Selector"
+    },
+    {
+      "track": "B",
+      "index": 0,
+      "model": "Qwen3.8-27B",
+      "method": "Selector_Only"
+    },
+    {
+      "track": "B",
+      "index": 0,
+      "model": "Qwen3.8-27B",
+      "method": "Collapsed_Boundary"
+    },
+    {
+      "track": "B",
+      "index": 7,
+      "model": "Eduardo-27b",
+      "method": "Native"
+    },
+    {
+      "track": "B",
+      "index": 7,
+      "model": "Eduardo-27b",
+      "method": "Bridge_Plan3"
+    },
+    {
+      "track": "B",
+      "index": 7,
+      "model": "Eduardo-27b",
+      "method": "Self_Refine"
+    },
+    {
+      "track": "B",
+      "index": 7,
+      "model": "Eduardo-27b",
+      "method": "Fair_B5"
+    }
+  ]
+}

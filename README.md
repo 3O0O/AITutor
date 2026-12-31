@@ -1,13 +1,17 @@
-# 2026-12-31 最新主线发布：V6.1 无参考三对象命题归属闭环教学控制（主方法 V6.1-Uniform）
+# AI Tutor · V7 全规模评估与 V6.1 三对象教学控制
 
-**[从协作者方法指南开始](COLLABORATOR_METHOD_GUIDE_V6_1.md)**。导师每轮先判断学生缺什么，再决定该补一条常识、确认学生已经得到的结论，还是留出关键一步让学生自己推。主方法运行时选 `--policy Bo5_Native`。历史默认值 `V6_1` 对应机制扩展 V6.1-Full。
+**[从协作者方法指南开始](COLLABORATOR_METHOD_GUIDE_V6_1.md)**。导师每轮先判断学生缺什么，再决定该补一条常识、确认学生已经得到的结论，还是留出关键一步让学生自己推。V7 主方法为 `V6_1_Uniform`。复现 V6.1 开发实验时选 `--policy Bo5_Native`，历史默认值 `V6_1` 对应机制扩展 V6.1-Full。
 
-开发盲评中，Uniform 在 32 个真实课堂切点通过 28 个，Vanilla-Bo5 通过 23 个。两者在 16 道多轮题上的独立里程碑占比同为 52.60%。复核答案提取漏判后，Uniform 的遮蔽迁移准确率高 7.81 个百分点。全量实验已定方案，尚待工程验收。
+开发盲评中，Uniform 在 32 个真实课堂切点通过 28 个，Vanilla-Bo5 通过 23 个。两者在 16 道多轮题上的独立里程碑占比同为 52.60%。复核答案提取漏判后，Uniform 的遮蔽迁移准确率高 7.81 个百分点。这些数字来自开发集。
+
+V7 第一阶段已启动在线生成。Track A 使用 320 个题族，嵌套 160、100 和 40 题子集。Track B 经筛选保留 151 个独立 Eedi 问题及另两组各 16 个场景。项目方会在两位数学审阅者独立核验里程碑表后开放 IW 盲评与结果分析。协作者可先按下表完成四卡环境预检，正式盲评使用项目方分批提供的匿名包。
 
 | 要做的事 | 入口 |
 |---|---|
+| 运行 V7、核对分片和盲评流程 | [V7 全规模评估说明](v7_full_eval/README.md) · [分片注册表](v7_full_eval/registry/v3_shard_registry.json) · [完整提示词](v7_full_eval/rendered_prompts_v7.md) |
+| 使用四卡昇腾 910B 协作 | [V7 协作操作手册](v7_full_eval/COLLABORATOR_910B_RUNBOOK_V7.md) · [预检与盲评脚本](v7_full_eval/collaborator_910b_v7.py) |
 | 看懂三对象边界、五阶段流程与实验读数 | [方法指南](COLLABORATOR_METHOD_GUIDE_V6_1.md) · [交接与待办](HANDOFF_2026_12_31.md) |
-| 跑离线检查、读生成和选择逻辑 | [运行说明](v6_closed_loop/README.md) · [策略源码](v6_closed_loop/policies_v6.py) · [测试](v6_closed_loop/tests/) |
+| 复现 V6.1 开发实验、读生成和选择逻辑 | [运行说明](v6_closed_loop/README.md) · [策略源码](v6_closed_loop/policies_v6.py) · [测试](v6_closed_loop/tests/) |
 | 核对模型收到的消息 | [V6.1 完整提示词](v6_closed_loop/rendered_prompts_v6.md) · [Vanilla-Bo5 对照](v6_closed_loop/rendered_prompts_vanilla_bo5.md) |
 | 查开发复核和盲评结果 | [Step 1](v6_closed_loop/step1_report_v61.md) · [课堂 32](v6_closed_loop/reports/step2_track_b_eedi32_scoreboard.md) · [Eduardo 八题](v6_closed_loop/reports/step2_track_a_edu8_scoreboard.md) · [Qwen 八题](v6_closed_loop/reports/step2_track_a_qwen8_scoreboard.md) |
 | 查与已有工作的区别 | [70 篇文献审计](ccfa-workfiles/literature/pedagogical-closed-loop-audit/novelty_and_collision_audit.md) · [10 篇同行实验设计](ccfa-workfiles/experiments/full-scale-protocol/peer_verbatim_experiment_design.md) |

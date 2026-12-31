@@ -220,6 +220,57 @@ docs/handoff_2026-12-31/01_sample_size_variance_audit_N_vs_K.md
 docs/handoff_2026-12-31/02_staged_blueprint_maximal_reference.md
 docs/handoff_2026-12-31/03_FINAL_LOCKED_PLAN_V3_pyramid_320_160_100_and_acceleration.md
 verify_public.py
+v7_full_eval/COLLABORATOR_910B_RUNBOOK_V7.md
+v7_full_eval/README.md
+v7_full_eval/audit_v7.py
+v7_full_eval/blind_v7.py
+v7_full_eval/boundary_probe_v7.py
+v7_full_eval/campaign_v7.py
+v7_full_eval/collaborator_910b_v7.py
+v7_full_eval/dag_cache_v7.py
+v7_full_eval/engine_v7.py
+v7_full_eval/eye_v7.py
+v7_full_eval/gate3_benchmark.py
+v7_full_eval/grading_v7.py
+v7_full_eval/inspect_eye_v7.py
+v7_full_eval/offline_judge_v7.py
+v7_full_eval/parity_v7.py
+v7_full_eval/peer_v7.py
+v7_full_eval/policies_v7.py
+v7_full_eval/prepare_shards_v7.py
+v7_full_eval/prompts_v7.py
+v7_full_eval/protocol_v7.py
+v7_full_eval/pytest.ini
+v7_full_eval/registry/dev_protocol.json
+v7_full_eval/registry/prompt_index.json
+v7_full_eval/registry/v3_shard_registry.json
+v7_full_eval/render_prompts_v7.py
+v7_full_eval/rendered_prompts_v7.md
+v7_full_eval/replay_grading_v7.py
+v7_full_eval/report_gate3_v7.py
+v7_full_eval/review_v7.py
+v7_full_eval/role_pollution_v7.py
+v7_full_eval/serve_v7.py
+v7_full_eval/serving_receipt_v7.py
+v7_full_eval/smoke_v7.py
+v7_full_eval/sweep_host_v7.py
+v7_full_eval/telemetry_v7.py
+v7_full_eval/tests/test_blind_v7.py
+v7_full_eval/tests/test_campaign_v7.py
+v7_full_eval/tests/test_collaborator_v7.py
+v7_full_eval/tests/test_engine_v7.py
+v7_full_eval/tests/test_gate3_v7.py
+v7_full_eval/tests/test_grading_v7.py
+v7_full_eval/tests/test_live_contract_v7.py
+v7_full_eval/tests/test_offline_judge_v7.py
+v7_full_eval/tests/test_policies_v7.py
+v7_full_eval/tests/test_protocol_v7.py
+v7_full_eval/tests/test_report_v7.py
+v7_full_eval/tests/test_shards_v7.py
+v7_full_eval/verify_recovery_v7.py
+v7_full_eval/verify_sweep_v7.py
+v7_full_eval/wal_v7.py
+v7_full_eval/wave_v7.py
 """.split())
 # Existing non-text artwork cannot be replaced with arbitrary binary payloads.
 ART = {
@@ -315,7 +366,7 @@ def snapshot(tree):
             if kind != "tree" or oid != ARCHIVES[root]:
                 raise ValueError("Changed historical tree")
         elif kind == "tree" and root in {"knowledge_base", "paper", "validation_story3", "v2_overnight",
-                                        "v4_multiturn", "v5_error_intervention", "v6_closed_loop", "ccfa-workfiles", "docs"}:
+                                        "v4_multiturn", "v5_error_intervention", "v6_closed_loop", "ccfa-workfiles", "docs", "v7_full_eval"}:
             for sub, mode, kind, blob in entries(oid, recursive=True):
                 files[root + "/" + sub] = (mode, kind, blob)
         else:
