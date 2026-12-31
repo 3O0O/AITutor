@@ -248,6 +248,8 @@ v7_full_eval/render_prompts_v7.py
 v7_full_eval/rendered_prompts_v7.md
 v7_full_eval/replay_grading_v7.py
 v7_full_eval/report_gate3_v7.py
+v7_full_eval/reports/V7_910B3_PREFLIGHT_RECEIPT_20270101.md
+v7_full_eval/reports/v7_910b3_preflight_summary.json
 v7_full_eval/review_v7.py
 v7_full_eval/role_pollution_v7.py
 v7_full_eval/serve_v7.py

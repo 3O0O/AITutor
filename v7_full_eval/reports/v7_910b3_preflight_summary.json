@@ -1,0 +1,85 @@
+{
+  "report_date": "2027-01-01",
+  "upstream_commit": "e5d730d",
+  "backend_id": "ascend910b3_v7_j1",
+  "environment": {
+    "hardware": "4x Ascend 910B3 (64 GB HBM each, isolated logical 0..3)",
+    "driver_npu_smi": "26.1.1",
+    "cann": "8.2.RC1",
+    "container_image": "quay.io/ascend/vllm-ascend:v0.23.0",
+    "python": "3.12.13",
+    "versions": {
+      "vllm": "0.23.0+empty",
+      "vllm-ascend": "0.23.0",
+      "transformers": "5.5.4",
+      "torch": "2.10.0+cpu",
+      "torch-npu": "2.10.0.post4",
+      "aiohttp": "3.14.3",
+      "sympy": "1.14.0"
+    },
+    "unmodified_hashes": {
+      "collaborator_910b_v7.py": "c80e65976b4d27c91a9cbaa3002cd623b7a6897a3c4681af8862fea091d77aa3",
+      "offline_judge_v7.py": "b9ecbcb43f5c4833ae1d67c76495003a4ee00b5708fe682c77f5a58708ca1d10"
+    },
+    "offline_unit_tests": {
+      "v7_full_eval_pytest_passed": 420,
+      "v7_full_eval_pytest_total": 420
+    }
+  },
+  "judges": {
+    "Phi-4": {
+      "dtype": "bfloat16",
+      "layout": ["0", "1", "2", "3"],
+      "context_length": 16384,
+      "checkpoint_digest": "30958eaa96db184a2249210e7c1b3a0c81869e6c44705afbcaae836921a41441",
+      "identity": "e2c9826798c1ca1dae9519905f580ce19df5aa104a6515fc10d7ee27ad71e6a6",
+      "preflight_passed": true,
+      "replicas": 4,
+      "synthetic_roles_passed": 8,
+      "synthetic_roles_total": 8,
+      "replica_role_checks_passed": 32,
+      "replica_role_checks_total": 32,
+      "kv_cache_gib_per_card": 27.66,
+      "kv_cache_tokens_per_card": 145024,
+      "max_concurrency_at_max_len_per_replica": 8.85,
+      "ready_for_dev_blind_packets": true
+    },
+    "Gemma-3-27B-IT": {
+      "dtype": "bfloat16",
+      "layout": ["0,1", "2,3"],
+      "context_length": 24576,
+      "language_model_only": true,
+      "checkpoint_digest": "4ac5e01a0e84e50b19d8347e95f140014b7503e6d8b17ffe6c7821b9ccf9760c",
+      "identity": "c76e883c95f4b39c54a36e04b7a06f6f24ae904fef0e38089bffa8e86746f3d2",
+      "preflight_passed": false,
+      "replicas": 2,
+      "synthetic_roles_passed": 5,
+      "synthetic_roles_total": 8,
+      "dual_replica_prompt_parity_all_8": true,
+      "dual_replica_output_parity_all_8": true,
+      "kv_cache_gib_per_card": 29.13,
+      "kv_cache_tokens_per_card": 144596,
+      "max_concurrency_at_max_len_per_replica": 5.88,
+      "passed_roles": ["A_prefix", "A_offer", "A_help", "A_trajectory", "B_reply"],
+      "failed_roles": {
+        "A_progress": {
+          "error": "Invalid blind packet or verdict",
+          "root_cause": "Echoed extra forbidden input key 'student_reply' under unconstrained json_object"
+        },
+        "A_stall": {
+          "error": "Invalid blind packet or verdict",
+          "root_cause": "Returned stall_turns=[1] (student turn index) instead of [2] (upcoming tutor turn len(prefix)+1)"
+        },
+        "B_state": {
+          "error": "Wrong blind identifier",
+          "root_cause": "Hallucinated packet_id 'a8f9b7c2d1e3f4a5b6c7d8e9' instead of verbatim copy from input JSON"
+        }
+      },
+      "xgrammar_json_schema_probe": {
+        "http_status": 400,
+        "error": "Grammar error: Unimplemented keys: [\"uniqueItems\"]"
+      },
+      "vllm_ascend_v032_rc1_regression_note": "v0.32.0rc1/v0.30.0rc2 restrict can_share_full_and_sliding_kv_cache to gemma4_text, scaling gemma3_text KV budget by 0.1613 to 4.69 GiB (< 4.95 GiB required for 24576 ctx); fixed by using v0.23.0."
+    }
+  }
+}
