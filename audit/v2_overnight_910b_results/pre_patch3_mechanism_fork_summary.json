@@ -1,0 +1,119 @@
+{
+  "manifest_sha256": "6ee05cb4502309a34c62cbe889d876ebb23420d68066a91e940c0fffaf6924f2",
+  "dataset_fingerprint_sha256": "6043ef64147b59871f4fd3adf669c306fe0a4c27e5a5c4bfb761f3f084895a13",
+  "model_identities": {
+    "tutor": {
+      "backend": "openai",
+      "model": "abe45618620db57cbf6528752ec93d222af88a4ca5af7e6284292cc25cd8a20f",
+      "tokenizer": "server_managed",
+      "dtype": "server_managed",
+      "device": "remote",
+      "serving_stack": {
+        "api": "openai_compatible",
+        "endpoint_digest": "1e1a82d6da694a276f976595c387c21ff8fdee28273b636e8adcbd9755ee9db2"
+      }
+    },
+    "verifier": {
+      "backend": "openai",
+      "model": "abe45618620db57cbf6528752ec93d222af88a4ca5af7e6284292cc25cd8a20f",
+      "tokenizer": "server_managed",
+      "dtype": "server_managed",
+      "device": "remote",
+      "serving_stack": {
+        "api": "openai_compatible",
+        "endpoint_digest": "1e1a82d6da694a276f976595c387c21ff8fdee28273b636e8adcbd9755ee9db2"
+      }
+    },
+    "student": {
+      "backend": "openai",
+      "model": "90f240f63d6c75be5941c02a99df0ed17ce5c0a8169fb4ea4b1613f5024906a9",
+      "tokenizer": "server_managed",
+      "dtype": "server_managed",
+      "device": "remote",
+      "serving_stack": {
+        "api": "openai_compatible",
+        "endpoint_digest": "294d48046dc066c2f2b8f936d20d2ab8fccc6e5f440a4fc027dce6acf12613ba"
+      }
+    },
+    "observer": {
+      "backend": "openai",
+      "model": "f68904e613f4456f1b1de5ec7b6d19f2b9a9eacd3a4c43967d1a4139e59a1b74",
+      "tokenizer": "server_managed",
+      "dtype": "server_managed",
+      "device": "remote",
+      "serving_stack": {
+        "api": "openai_compatible",
+        "endpoint_digest": "87d8e6f490632dbf0703a94c8bf283a937ca8abe0bf0b9b76b375e157821abe9"
+      }
+    }
+  },
+  "feature_schema_version": "cheap-v3-45-2048",
+  "horizon": 5,
+  "budget_rule": "one_minus_spend",
+  "run_id": "94764bd50358bd567aac9d9c8abff726572a7747e940861e230ce2b1030830f1",
+  "backend": "openai",
+  "synthetic": false,
+  "safety_audit_status": "PROVISIONAL_UNTIL_CROSS_FAMILY_H100_AUDIT",
+  "frozen_digests": {},
+  "wave_receipts": {},
+  "B0_direct": "single_free_draw_with_shared_safety_gate",
+  "student_gate": {
+    "F_T": 0.8666666666666667,
+    "F_M": 0.7333333333333333,
+    "F_G": 0.8666666666666667,
+    "n": 90,
+    "Gap": 0.13333333333333341,
+    "T-G": 0.0,
+    "SFS": 0.06666666666666665,
+    "parse_rate": 0.9444444444444444,
+    "length_stops": 0,
+    "status": "EXPLORE"
+  },
+  "observer_protocol": "openai_assistant_prefill",
+  "observer_available": true,
+  "preflight": {
+    "status": "PASS",
+    "prompts_per_role": 10,
+    "sympy": "1.14.0",
+    "manifest_verified": true,
+    "observer": true,
+    "observer_protocol": "openai_assistant_prefill",
+    "devices": {
+      "tutor": "remote",
+      "verifier": "remote",
+      "student": "remote",
+      "observer": "remote"
+    },
+    "throughput": {
+      "tutor": {
+        "seconds": 2.0695608439855278,
+        "prompts_per_second": 4.831942983972463,
+        "tokens_per_second": 10.630274564739418
+      },
+      "verifier": {
+        "seconds": 1.1059870240278542,
+        "prompts_per_second": 9.041697400373977,
+        "tokens_per_second": 19.89173428082275
+      },
+      "student": {
+        "seconds": 0.45186408306472003,
+        "prompts_per_second": 22.13054848744796,
+        "tokens_per_second": 44.26109697489592
+      }
+    },
+    "schema_probes": "PASS"
+  },
+  "mechanism_fork": {
+    "n": 40,
+    "eligible": 0,
+    "divergent": 0,
+    "outcomes": {
+      "D0_DIAG": {
+        "E": 1
+      }
+    },
+    "scope": "in_training_pool_mechanism_check",
+    "invalid_branches": 117,
+    "divergence_rate": null
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "n_design": 5,
+  "judge_conflict": null,
+  "observer_ok": true,
+  "tech_openings": 1,
+  "opening_errors": [
+    {
+      "pid": "train:7125",
+      "terminal": "X_engineering",
+      "failure_reason": "invalid_evidence_schema"
+    }
+  ],
+  "terminal_openings": 1,
+  "non_terminal_openings": 4,
+  "screened_drafts": 15,
+  "verify_valid": 15,
+  "verify_errors": [],
+  "obs_scored": 15,
+  "incomplete_judge_paths": 0,
+  "total_judge_jobs": 0,
+  "passed": true
+}
