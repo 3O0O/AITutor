@@ -1,0 +1,158 @@
+{
+  "base_commit": "1cf9d905d95f1fee776fc8b2cd65fef9b8930eab",
+  "protocol_version": "v2.2",
+  "hardware": "3x Ascend 910B3 (TP=2 Qwen3.8-27B tutor/verifier + TP=1 Llama-3.1-8B-Instruct student, workers=16, max_num_seqs=16)",
+  "sealed_splits_touched": false,
+  "pytest_0npu": {
+    "pristine_1cf9d90": {"passed": 429, "skipped": 1, "failed": 0},
+    "candidate_v222_whitelist": {"passed": 431, "skipped": 1, "failed": 0}
+  },
+  "replay_on_v211_pilot_0npu": {
+    "pilot_trajectories": 1000,
+    "unique_events": 17871,
+    "unique_invalid_evidence_schema": {
+      "total": 83,
+      "v22_immediately_ok": 0,
+      "v22_retryable": 81,
+      "v22_non_retryable": 2,
+      "defect_codes": {
+        "AMBIGUOUS_QUOTE": 72,
+        "QUOTE_NOT_FOUND": 6,
+        "OFFSET_OUT_OF_BOUNDS": 4,
+        "generation_length": 1
+      }
+    },
+    "unique_invalid_student_schema": {
+      "total": 19,
+      "length_truncation_under_512_cap": 18,
+      "other_schema_error": 1
+    },
+    "student_turns_replay": {
+      "total_student_turns": 2711,
+      "attempt_turns": 1596,
+      "pristine_1cf9d90": {
+        "verified": 273,
+        "unknown": 2093,
+        "contradicted": 49,
+        "no_equations": 296,
+        "attempt_valid": 134,
+        "attempt_valid_rate": 0.08395989974937343
+      },
+      "zero_blacklist_whitelist_v221": {
+        "verified": 472,
+        "unknown": 1876,
+        "contradicted": 66,
+        "no_equations": 297,
+        "attempt_valid": 206,
+        "attempt_valid_rate": 0.12907268170426064
+      }
+    }
+  },
+  "live_probe_1_pristine_1cf9d90": {
+    "duration_minutes": 11,
+    "wave0_preflight_exit_code": 1,
+    "wave0_error": "RuntimeError: student numeric-only generation canary failed",
+    "wave1_student_gate": {
+      "n": 90,
+      "json_parse_ok": 89,
+      "finish_reason_stop": 89,
+      "finish_reason_length": 1,
+      "rows_with_algebra_xyz_let": 0,
+      "valid_rows": 6,
+      "parse_rate": 0.06666666666666667,
+      "F_T": 0.1,
+      "F_G": 0.0,
+      "SFS": 0.06666666666666668,
+      "status": "EXPLORE",
+      "conflict_reasons": {
+        "unfinished": 75,
+        "missing_final_integer": 77,
+        "unknown_equation": 75,
+        "final_conflict": 7,
+        "non_attempt_tag": 4,
+        "contradiction": 3
+      },
+      "equation_level_breakdown": {
+        "total_equations": 390,
+        "verified": 169,
+        "unknown": 216,
+        "contradicted": 5,
+        "unknown_categories": {
+          "colon_prose_intro": 60,
+          "lhs_prose_prefix": 53,
+          "which_is_clause": 37,
+          "comma_clause": 27,
+          "rhs_noun_or_phrase": 22,
+          "trailing_contrastive_not_x": 14,
+          "to_get_purpose": 2,
+          "other": 1
+        }
+      },
+      "offline_verifier_comparison_on_same_90_live_rows": {
+        "pristine_1cf9d90_valid": 6,
+        "zero_blacklist_whitelist_v221_valid": 12,
+        "reference_v211_valid": 57
+      }
+    }
+  },
+  "live_probe_2_v222_newline_prompt_and_wave2": {
+    "duration_minutes": 29,
+    "total_live_events_saved": 1936,
+    "wave0_preflight_exit_code": 1,
+    "wave0_diagnostic": {
+      "tag": "CONTINUE",
+      "has_eq": false,
+      "bad_eqs": [],
+      "alg_match": null,
+      "cause": "qualify_stress prompt appended outside dialogue JSON without specifying action_tag=ATTEMPT"
+    },
+    "wave1_student_gate_negative_result": {
+      "n": 90,
+      "json_parse_ok": 60,
+      "length_stops": 11,
+      "valid_rows": 3,
+      "parse_rate": 0.03333333333333333,
+      "conflict_reasons": {
+        "non_attempt_tag": 31,
+        "unfinished": 45,
+        "missing_final_integer": 82,
+        "unknown_equation": 23,
+        "contradiction": 1
+      }
+    },
+    "generation_diagnostics_all_1936_events": {
+      "per_role_task": {
+        "tutor/draft": {"total": 486, "length_stops": 2, "length_rate": 0.004115},
+        "verifier/evidence": {"total": 389, "attempt_0": 381, "attempt_1": 8, "length_stops": 0, "json_ok": 389},
+        "verifier/verify": {"total": 484, "length_stops": 0, "json_ok": 484},
+        "verifier/goal": {"total": 40, "length_stops": 0, "json_ok": 40},
+        "student/student": {"total": 447, "length_stops": 3, "length_rate": 0.006711, "json_ok": 444},
+        "student/gate": {"total": 90, "length_stops": 11, "length_rate": 0.122222, "json_ok": 60}
+      },
+      "verifier_evidence_retry": {
+        "attempt_0_total": 381,
+        "attempt_1_triggered": 8,
+        "retry_success_count": 1,
+        "retry_failure_count": 7,
+        "retry_success_rate": 0.125,
+        "attempt_0_defect_codes": {
+          "OFFSET_OUT_OF_BOUNDS": 6,
+          "AMBIGUOUS_QUOTE": 5,
+          "QUOTE_NOT_FOUND": 2
+        },
+        "attempt_1_failure_codes": {
+          "OFFSET_OUT_OF_BOUNDS": 4,
+          "protected_claim_changed_or_missing": 2,
+          "evidence_erasure": 1
+        }
+      },
+      "multi_turn_student_replies": {
+        "total": 447,
+        "action_tags": {"CONTINUE": 421, "ATTEMPT": 22, "REQUEST_HELP": 1, "null": 3},
+        "attempt_valid_under_v22": 3,
+        "attempt_valid_rate_under_v22": 0.13636363636363635,
+        "attempt_valid_under_v211_ref": 8
+      }
+    }
+  }
+}
