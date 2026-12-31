@@ -36,6 +36,13 @@ MODELS = (Q7, LLAMA, MINI, Q14, Q32, M24)
 HERE = Path(__file__).resolve().parent
 
 
+def zip_batch(first, *others):
+    """Check all materialized batch lengths before pairing, including on Python 3.9."""
+    if any(len(batch) != len(first) for batch in others):
+        raise ValueError("Mismatched batch lengths")
+    return zip(first, *others)
+
+
 def resolve_weights_root(*, required=True):
     """Freeze a single local checkpoint root before binding the run or spawning a child."""
     roots = set()
@@ -661,7 +668,7 @@ def _engine(model, weights_root):
                                          stop_token_ids=sorted(stops), **_guidance(job)))
         if active:
             generated = llm.generate(inputs, sampling_params=params, use_tqdm=False)
-            for i, output, prompt in zip(active, generated, inputs, strict=True):
+            for i, output, prompt in zip_batch(active, generated, inputs):
                 if list(output.prompt_token_ids) != prompt["prompt_token_ids"]:
                     raise RuntimeError("engine changed prompt IDs")
                 completion, = output.outputs
@@ -849,7 +856,7 @@ def run_vllm_batch_isolated(model, jobs, *, mock_backend=False, directory=HERE, 
     if len(result) != len(payload):
         raise RuntimeError("incomplete model batch")
     batch_id = uuid.uuid4().hex
-    for row, request in zip(result, payload, strict=True):
+    for row, request in zip(result, payload):
         if "json_schema" in request:
             row.update(json_schema_hash=digest(request["json_schema"]),
                        guided_backend="mock" if mock_backend else GUIDED_BACKEND)
@@ -960,7 +967,7 @@ class Runner:
             results = run_vllm_batch_isolated(model, batch, mock_backend=self.mock_backend,
                                               session=self._resident, directory=self.root)
             rows = []
-            for j, out in zip(batch, results, strict=True):
+            for j, out in zip_batch(batch, results):
                 row = dict(j.get("meta", {}))
                 eid = j["event_id"]
                 row.update(run_id=self.run_id, attempt_id=self.attempt_id, event_id=eid,

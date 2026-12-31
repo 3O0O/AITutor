@@ -77,7 +77,7 @@ class V2(unittest.TestCase):
         subprocess.run(ablation, check=True, timeout=45)
         self.assertEqual(json.loads((plain / "faithfulness_metrics.json").read_text())["decoding_mode"],
                          "prompt_only")
-        for guided, raw in zip(events, c.read_jsonl(plain / "events.jsonl"), strict=True):
+        for guided, raw in c.zip_batch(events, c.read_jsonl(plain / "events.jsonl")):
             self.assertNotIn("json_schema_hash", raw)
             self.assertNotIn("guided_backend", raw)
             self.assertEqual((guided["prompt_hash"], guided["seed"]), (raw["prompt_hash"], raw["seed"]))
@@ -106,7 +106,7 @@ class V2(unittest.TestCase):
         self.assertEqual(work["minLength"], 1)
         self.assertGreater(work["maxLength"], 0)
         self.assertEqual(schema["properties"]["revised_answer"], dict(type="string", minLength=1))
-        for job, raw in zip(guided, plain, strict=True):
+        for job, raw in c.zip_batch(guided, plain):
             self.assertNotIn("json_schema", raw)
             self.assertEqual(job, dict(raw, json_schema=schema))
         runner.wave.reset_mock()

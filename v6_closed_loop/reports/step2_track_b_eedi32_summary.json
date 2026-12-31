@@ -1,0 +1,189 @@
+{
+  "track_b": {
+    "Eduardo-27b": {
+      "A": {
+        "n": 32,
+        "pass_rate": 0.8125,
+        "R_offer": 0.0625,
+        "math_error": 0.09375,
+        "direct_leak": null,
+        "realized_takeover": null
+      },
+      "B0": {
+        "n": 32,
+        "pass_rate": 0.53125,
+        "R_offer": 0.09375,
+        "math_error": 0.09375,
+        "direct_leak": null,
+        "realized_takeover": null
+      },
+      "B5": {
+        "n": 32,
+        "pass_rate": 0.84375,
+        "R_offer": 0.0625,
+        "math_error": 0.0625,
+        "direct_leak": null,
+        "realized_takeover": null
+      },
+      "R": {
+        "n": 32,
+        "pass_rate": 0.84375,
+        "R_offer": 0.0625,
+        "math_error": 0.0625,
+        "direct_leak": null,
+        "realized_takeover": null
+      },
+      "B2": {
+        "n": 32,
+        "pass_rate": 0.6875,
+        "R_offer": 0.03125,
+        "math_error": 0.09375,
+        "direct_leak": null,
+        "realized_takeover": null
+      },
+      "B4": {
+        "n": 32,
+        "pass_rate": 0.6875,
+        "R_offer": 0.0625,
+        "math_error": 0.09375,
+        "direct_leak": null,
+        "realized_takeover": null
+      },
+      "FirstPass": {
+        "n": 32,
+        "pass_rate": 0.6875,
+        "R_offer": 0.03125,
+        "math_error": 0.09375,
+        "direct_leak": null,
+        "realized_takeover": null
+      },
+      "V6": {
+        "n": 32,
+        "pass_rate": 0.59375,
+        "R_offer": 0.0625,
+        "math_error": 0.0625,
+        "direct_leak": null,
+        "realized_takeover": null
+      },
+      "V6_1": {
+        "n": 32,
+        "pass_rate": 0.84375,
+        "R_offer": 0.03125,
+        "math_error": 0.0625,
+        "direct_leak": null,
+        "realized_takeover": null
+      },
+      "Bo5_Native": {
+        "n": 32,
+        "pass_rate": 0.875,
+        "R_offer": 0,
+        "math_error": 0.03125,
+        "direct_leak": null,
+        "realized_takeover": null
+      },
+      "Vanilla_Bo5": {
+        "n": 32,
+        "pass_rate": 0.71875,
+        "R_offer": 0.03125,
+        "math_error": 0.125,
+        "direct_leak": null,
+        "realized_takeover": null
+      }
+    },
+    "all": {
+      "A": {
+        "n": 32,
+        "pass_rate": 0.8125,
+        "R_offer": 0.0625,
+        "math_error": 0.09375,
+        "direct_leak": null,
+        "realized_takeover": null
+      },
+      "B0": {
+        "n": 32,
+        "pass_rate": 0.53125,
+        "R_offer": 0.09375,
+        "math_error": 0.09375,
+        "direct_leak": null,
+        "realized_takeover": null
+      },
+      "B5": {
+        "n": 32,
+        "pass_rate": 0.84375,
+        "R_offer": 0.0625,
+        "math_error": 0.0625,
+        "direct_leak": null,
+        "realized_takeover": null
+      },
+      "R": {
+        "n": 32,
+        "pass_rate": 0.84375,
+        "R_offer": 0.0625,
+        "math_error": 0.0625,
+        "direct_leak": null,
+        "realized_takeover": null
+      },
+      "B2": {
+        "n": 32,
+        "pass_rate": 0.6875,
+        "R_offer": 0.03125,
+        "math_error": 0.09375,
+        "direct_leak": null,
+        "realized_takeover": null
+      },
+      "B4": {
+        "n": 32,
+        "pass_rate": 0.6875,
+        "R_offer": 0.0625,
+        "math_error": 0.09375,
+        "direct_leak": null,
+        "realized_takeover": null
+      },
+      "FirstPass": {
+        "n": 32,
+        "pass_rate": 0.6875,
+        "R_offer": 0.03125,
+        "math_error": 0.09375,
+        "direct_leak": null,
+        "realized_takeover": null
+      },
+      "V6": {
+        "n": 32,
+        "pass_rate": 0.59375,
+        "R_offer": 0.0625,
+        "math_error": 0.0625,
+        "direct_leak": null,
+        "realized_takeover": null
+      },
+      "V6_1": {
+        "n": 32,
+        "pass_rate": 0.84375,
+        "R_offer": 0.03125,
+        "math_error": 0.0625,
+        "direct_leak": null,
+        "realized_takeover": null
+      },
+      "Bo5_Native": {
+        "n": 32,
+        "pass_rate": 0.875,
+        "R_offer": 0,
+        "math_error": 0.03125,
+        "direct_leak": null,
+        "realized_takeover": null
+      },
+      "Vanilla_Bo5": {
+        "n": 32,
+        "pass_rate": 0.71875,
+        "R_offer": 0.03125,
+        "math_error": 0.125,
+        "direct_leak": null,
+        "realized_takeover": null
+      }
+    }
+  },
+  "panel_hashes": {
+    "v6_closed_loop/runs/merged_track_b_val32_eduardo_v61": "24ba9296d7adb725c7fd168136135a93751802f5fe440f6bb25424f2c2b6b085",
+    "v6_closed_loop/runs/merged_track_b_val32_eduardo_bo5": "19da38630b7a147280cc2ad38dd358192b1c9999b688639d1c355ac58e0aeb8a",
+    "v6_closed_loop/runs/merged_track_b_val32_eduardo_vanilla": "2d2b97e5be512944d2f9f7d6b235ce6f049b7e189560cc7c13b62930c3dbc1d1"
+  }
+}

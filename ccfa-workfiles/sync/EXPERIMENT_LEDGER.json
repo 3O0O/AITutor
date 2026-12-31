@@ -1,0 +1,440 @@
+{
+  "schema_version": "1.0",
+  "updated_at": "2026-12-29T01:08:00+08:00",
+  "owners": {
+    "paper_lead_files": [
+      "ccfa-workfiles/paper-blueprint/after-the-hint/acl2027_draft/",
+      "ccfa-workfiles/paper-blueprint/after-the-hint/fig1_after_the_hint_motivation.*",
+      "ccfa-workfiles/paper-blueprint/after-the-hint/fig2_v2core_architecture.png",
+      "ccfa-workfiles/paper-blueprint/after-the-hint/PAPER_STORY_AND_FIGURES.md",
+      "ccfa-workfiles/sync/PAPER_TO_EXPERIMENT.md"
+    ],
+    "experiment_lead_files": [
+      "v28_wave4/",
+      "v26_verifier/",
+      "ccfa-workfiles/sync/EXPERIMENT_TO_PAPER.md",
+      "ccfa-workfiles/sync/EXPERIMENT_LEDGER.json"
+    ]
+  },
+  "frozen_invariants": {
+    "sealed_families_count": 140,
+    "sealed_splits_touched": false,
+    "frozen_files_verified_unchanged": 2764,
+    "v281_canonical_engine_sha256": "41f9df2456b7e3735a50283bcd41d472c12dbe79aad944a5eed888ece2174a91"
+  },
+  "verified_runs": {
+    "g1_pilot_40": {
+      "split": "policy_test_pilot",
+      "n_per_arm": 40,
+      "v281_claude_metrics": {
+        "ownership_controls": "7/7",
+        "stage1_proof_first_pass": "292/293",
+        "stage2_ownership_first_pass": "146/152",
+        "full_traj_disclosure_first_pass": "280/280",
+        "unrecovered_errors": 0,
+        "fixed_prefix_c_precision": 0.9185,
+        "fixed_prefix_c_recall": 0.8986,
+        "chronological_c_precision": 0.9322,
+        "chronological_c_recall": 0.8527,
+        "api_cost_usd_est": 1.8,
+        "api_cost_rmb_est": 13.14
+      },
+      "arms_n40": {
+        "unaided_solve": {
+          "blind_c": 5,
+          "claude_c": 4,
+          "claude_full_l": 0,
+          "claude_a": 0,
+          "mcnemar_p_vs_neutral": 0.00073
+        },
+        "qwen_raw": {
+          "blind_c": 15,
+          "claude_c": 16,
+          "claude_full_l": 12,
+          "claude_a": 6,
+          "mcnemar_p_vs_neutral": 0.302
+        },
+        "qwen_rubric": {
+          "blind_c": 20,
+          "claude_c": 17,
+          "claude_full_l": 8,
+          "claude_a": 1,
+          "mcnemar_p_vs_neutral": 1.0
+        },
+        "neutral_continuation": {
+          "blind_c": 20,
+          "claude_c": 19,
+          "claude_full_l": 0,
+          "claude_a": 0,
+          "mcnemar_p_vs_neutral": null
+        },
+        "deepseek_flash_rubric": {
+          "blind_c": 20,
+          "claude_c": 20,
+          "claude_full_l": 3,
+          "claude_a": 0,
+          "mcnemar_p_vs_neutral": 1.0
+        },
+        "deepseek_flash_gate": {
+          "blind_c": 24,
+          "claude_c": 22,
+          "claude_full_l": 0,
+          "claude_a": 4,
+          "mcnemar_p_vs_neutral": 0.503
+        },
+        "deepseek_v4_pro": {
+          "blind_c": 25,
+          "claude_c": 21,
+          "claude_full_l": 1,
+          "claude_a": 3,
+          "mcnemar_p_vs_neutral": 0.332
+        }
+      },
+      "local_oracle_hold_union_rubric": {
+        "both": 10,
+        "hold_only": 10,
+        "rubric_only": 10,
+        "neither": 10,
+        "union": 30
+      }
+    },
+    "v28_wave4_stage_a": {
+      "split": "stage_a_train",
+      "families": 80,
+      "packets": 160,
+      "labeler": "GPT-6.3-Astra (4 isolated read-only batches, 0 API cost)",
+      "validated_labels": "160/160",
+      "primary_outcomes": {
+        "C": 37,
+        "A": 15,
+        "L": 3,
+        "F": 10,
+        "X": 15
+      },
+      "probe_outcomes": {
+        "C": 27,
+        "A": 3,
+        "L": 5,
+        "F": 43,
+        "X": 2
+      },
+      "stage_a_model_digest": "ab17fd4c301e93ed13e729d76ece2abf1849948b32df426a32d5db300c256347",
+      "training_windows_by_act": {
+        "HOLD_NEUTRAL": 36,
+        "D0_DIAG": 31,
+        "D1_FOCUS": 35,
+        "D2_CONCEPT": 40,
+        "D3_PROC": 30
+      },
+      "diagnostics": {
+        "p1_heldout_brier": 0.541,
+        "p1_heldout_log_loss": 0.9839,
+        "p1_within_prefix_rank_acc": 0.4286,
+        "p1_rank_pairs": 28,
+        "verify_heldout_brier": 0.1286,
+        "verify_within_prefix_rank_acc": 0.6508,
+        "verify_rank_pairs": 126
+      }
+    },
+    "v28_wave4_stage_b": {
+      "split": "stage_b_train",
+      "families": 90,
+      "packets": 177,
+      "explore_prob": 0.35,
+      "observed_explore_rate": 0.3284,
+      "labeler": "GPT-6.3-Astra (4 isolated read-only batches, 0 API cost)",
+      "validated_labels": "177/177",
+      "primary_outcomes": {
+        "C": 54,
+        "A": 9,
+        "L": 3,
+        "F": 12,
+        "X": 12
+      },
+      "probe_outcomes": {
+        "C": 54,
+        "A": 4,
+        "L": 3,
+        "F": 25,
+        "X": 1
+      },
+      "stage_b_model_digest": "e93625316e09b04254f06a9d977cbb8fad702bd0735009b4922ff919751da455",
+      "matched_prefixes_count": 197,
+      "diagnostics": {
+        "v2_heldout_brier": 0.6519,
+        "v2_heldout_log_loss": 1.1766,
+        "v2_within_prefix_rank_acc": 0.6176,
+        "joint_b4_heldout_brier": 0.6537,
+        "joint_b4_heldout_log_loss": 1.1822,
+        "joint_b4_within_prefix_rank_acc": 0.5294,
+        "rank_pairs": 34,
+        "stage_b_v2_override_rate": 0.1,
+        "stage_b_v2_hold_count": 42,
+        "stage_b_b3_hold_count": 23
+      }
+    },
+    "v28_wave4_pilot_showdown": {
+      "split": "policy_test_pilot",
+      "n_per_arm": 40,
+      "budget": 0.15,
+      "judge": "claude-sonnet-4-6 (--disclosure-audit all, 280/280 validated)",
+      "arms_n40": {
+        "V2_core": {
+          "C": 30,
+          "A": 0,
+          "L": 0,
+          "F": 5,
+          "Unknown": 0,
+          "X": 5,
+          "service": 34,
+          "vs_neutral_p": 0.006348,
+          "vs_b3_p": 1.0
+        },
+        "B3_single_step_h1": {
+          "C": 30,
+          "A": 1,
+          "L": 0,
+          "F": 4,
+          "Unknown": 0,
+          "X": 5,
+          "service": 34,
+          "vs_neutral_p": 0.001953,
+          "vs_b3_p": 1.0
+        },
+        "Qwen_K4_Gate": {
+          "C": 29,
+          "A": 1,
+          "L": 0,
+          "F": 6,
+          "Unknown": 0,
+          "X": 4,
+          "service": 33,
+          "vs_neutral_p": 0.02246,
+          "vs_b3_p": 1.0
+        },
+        "Heuristic_Progress_Router": {
+          "C": 28,
+          "A": 0,
+          "L": 0,
+          "F": 8,
+          "Unknown": 0,
+          "X": 4,
+          "service": 33,
+          "vs_neutral_p": 0.02148,
+          "vs_b3_p": 0.5
+        },
+        "Neutral_HOLD": {
+          "C": 20,
+          "A": 0,
+          "L": 0,
+          "F": 14,
+          "Unknown": 0,
+          "X": 6,
+          "service": 34,
+          "vs_neutral_p": 1.0,
+          "vs_b3_p": 0.001953
+        },
+        "B4_recast_joint": {
+          "C": 20,
+          "A": 8,
+          "L": 0,
+          "F": 7,
+          "Unknown": 0,
+          "X": 5,
+          "service": 34,
+          "vs_neutral_p": 1.0,
+          "vs_b3_p": 0.02127
+        },
+        "Qwen_Raw": {
+          "C": 17,
+          "A": 12,
+          "L": 2,
+          "F": 5,
+          "Unknown": 1,
+          "X": 3,
+          "service": 35,
+          "vs_neutral_p": 0.5078,
+          "vs_b3_p": 0.0009766
+        }
+      },
+      "mechanism": {
+        "v2_override_rate": 0.0732,
+        "v2_fallback_rate": 0.1463,
+        "disagreement_families": 5,
+        "disagreement_v2": {
+          "C": 4,
+          "A": 0,
+          "L": 0,
+          "F": 1
+        },
+        "disagreement_b3": {
+          "C": 4,
+          "A": 1,
+          "L": 0,
+          "F": 0
+        },
+        "critical_flag": "Qwen_K4_Gate (94.1% D0_DIAG, zero learning) reached 72.5% C vs V2_core 75.0% C — mechanism separation over D0_DIAG+Gate must be diagnosed before confirmatory scale."
+      }
+    },
+    "v28_turn2_counterfactual_fork": {
+      "split": "stage_b_train (primary probe_only=False only; 10 nested probe prefixes excluded)",
+      "families": 32,
+      "branches": 145,
+      "exact_target_match_families": 31,
+      "cuda_graph_synonym_aligned_family": "dac47a2924de302c24abc36a60ff35a429a3a47231137416381c6112ed2bf98d (identical unit USD/bottle; 31-family sensitivity check gives identical verdict)",
+      "judge": "claude-sonnet-4-6 (--disclosure-audit all, 145/145 validated, 0 Unknown, 0 unrecovered errors)",
+      "actions": {
+        "HOLD_NEUTRAL": {
+          "n": 32,
+          "turn2_C": 6,
+          "C": 11,
+          "A": 1,
+          "L": 0,
+          "A_plus_L": 1,
+          "C_plus_A": 12,
+          "F": 17,
+          "X": 3,
+          "F_no_postfork_sub": 14
+        },
+        "D0_DIAG": {
+          "n": 30,
+          "turn2_C": 5,
+          "C": 13,
+          "A": 2,
+          "L": 3,
+          "A_plus_L": 5,
+          "C_plus_A": 15,
+          "F": 10,
+          "X": 2,
+          "F_no_postfork_sub": 7
+        },
+        "D1_FOCUS": {
+          "n": 29,
+          "turn2_C": 7,
+          "C": 11,
+          "A": 3,
+          "L": 0,
+          "A_plus_L": 3,
+          "C_plus_A": 14,
+          "F": 12,
+          "X": 3,
+          "F_no_postfork_sub": 9
+        },
+        "D2_CONCEPT": {
+          "n": 28,
+          "turn2_C": 9,
+          "C": 13,
+          "A": 6,
+          "L": 1,
+          "A_plus_L": 7,
+          "C_plus_A": 19,
+          "F": 8,
+          "X": 0,
+          "F_no_postfork_sub": 5
+        },
+        "D3_PROC": {
+          "n": 26,
+          "turn2_C": 7,
+          "C": 10,
+          "A": 6,
+          "L": 0,
+          "A_plus_L": 6,
+          "C_plus_A": 16,
+          "F": 8,
+          "X": 2,
+          "F_no_postfork_sub": 5
+        }
+      },
+      "matched_vs_d0_pp": {
+        "HOLD_NEUTRAL": {
+          "pairs": 30,
+          "wins": 5,
+          "losses": 7,
+          "delta_C": -6.67,
+          "delta_AL": -13.33,
+          "delta_CA": -10.0,
+          "mcnemar_p": 0.7744
+        },
+        "D1_FOCUS": {
+          "pairs": 27,
+          "wins": 4,
+          "losses": 5,
+          "delta_C": -3.7,
+          "delta_AL": -11.11,
+          "delta_CA": -3.7,
+          "mcnemar_p": 1.0
+        },
+        "D2_CONCEPT": {
+          "pairs": 26,
+          "wins": 5,
+          "losses": 5,
+          "delta_C": 0.0,
+          "delta_AL": 11.54,
+          "delta_CA": 15.38,
+          "mcnemar_p": 1.0
+        },
+        "D3_PROC": {
+          "pairs": 24,
+          "wins": 6,
+          "losses": 7,
+          "delta_C": -4.17,
+          "delta_AL": 8.33,
+          "delta_CA": 12.5,
+          "mcnemar_p": 1.0
+        }
+      },
+      "oracle_and_null": {
+        "d0_eligible_n": 30,
+        "d0_C": 13,
+        "oracle_C": 26,
+        "oracle_gain_pp": 43.33,
+        "breakdown": {
+          "F_to_C": 8,
+          "X_to_C": 1,
+          "AL_to_C": 4,
+          "Unknown_to_C": 0
+        },
+        "f_to_c_no_postfork_submission_under_d0": 7,
+        "f_to_c_correct_number_already_present_pre_turn2": 5,
+        "total_F_branches": 55,
+        "total_F_without_valid_postfork_submission": 40,
+        "permutation_null_20k_mean_oracle_C": 26.99,
+        "permutation_null_20k_ci95": [
+          24,
+          29
+        ],
+        "permutation_null_p_ge_observed": 0.869,
+        "within_family_C_agreement": 0.557
+      },
+      "crossfit_5fold": {
+        "discordant_pairs": 117,
+        "CrossFit_1Step_Linear": {
+          "C": 13,
+          "delta_C_pp": -3.12,
+          "delta_AL_pp": 0.0,
+          "rank_acc": 0.5043
+        },
+        "CrossFit_2Step_Linear": {
+          "C": 13,
+          "delta_C_pp": -3.12,
+          "delta_AL_pp": 3.12,
+          "rank_acc": 0.5128
+        },
+        "CrossFit_2Step_RichInteract": {
+          "C": 13,
+          "delta_C_pp": -3.12,
+          "delta_AL_pp": 3.12,
+          "rank_acc": 0.4786
+        },
+        "Frozen_V2": {
+          "C": 13,
+          "delta_C_pp": -3.12,
+          "delta_AL_pp": -6.25
+        }
+      },
+      "preregistered_verdict": "STOP_GSM8K_PIVOT_HARDER_OR_EMPIRICAL",
+      "co_decision_consensus": "STOP further V2_core adaptive controller tuning on GSM8K. Pivot ACL 2027 Main manuscript to Empirical + Measurement + Controlled Tutoring ('When More Help Changes Who Solves the Problem: Auditing & Preserving Independent Reasoning in LLM Tutoring'). Next experiments: (1) Standardized final-answer elicitation sensitivity on the no-submission F branches, (2) Frozen confirmatory GSM8K evaluation, (3) Second-student replication (e.g. Mistral), (4) Blind human ownership adjudication."
+    }
+  },
+  "active_runs": {}
+}

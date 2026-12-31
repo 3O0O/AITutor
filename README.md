@@ -1,3 +1,22 @@
+# 2026-12-31 最新主线发布：V6.1 无参考三对象命题归属闭环教学控制（主方法 V6.1-Uniform）
+
+**[从协作者方法指南开始](COLLABORATOR_METHOD_GUIDE_V6_1.md)**。导师每轮先判断学生缺什么，再决定该补一条常识、确认学生已经得到的结论，还是留出关键一步让学生自己推。主方法运行时选 `--policy Bo5_Native`。历史默认值 `V6_1` 对应机制扩展 V6.1-Full。
+
+开发盲评中，Uniform 在 32 个真实课堂切点通过 28 个，Vanilla-Bo5 通过 23 个。两者在 16 道多轮题上的独立里程碑占比同为 52.60%。复核答案提取漏判后，Uniform 的遮蔽迁移准确率高 7.81 个百分点。全量实验已定方案，尚待工程验收。
+
+| 要做的事 | 入口 |
+|---|---|
+| 看懂三对象边界、五阶段流程与实验读数 | [方法指南](COLLABORATOR_METHOD_GUIDE_V6_1.md) · [交接与待办](HANDOFF_2026_12_31.md) |
+| 跑离线检查、读生成和选择逻辑 | [运行说明](v6_closed_loop/README.md) · [策略源码](v6_closed_loop/policies_v6.py) · [测试](v6_closed_loop/tests/) |
+| 核对模型收到的消息 | [V6.1 完整提示词](v6_closed_loop/rendered_prompts_v6.md) · [Vanilla-Bo5 对照](v6_closed_loop/rendered_prompts_vanilla_bo5.md) |
+| 查开发复核和盲评结果 | [Step 1](v6_closed_loop/step1_report_v61.md) · [课堂 32](v6_closed_loop/reports/step2_track_b_eedi32_scoreboard.md) · [Eduardo 八题](v6_closed_loop/reports/step2_track_a_edu8_scoreboard.md) · [Qwen 八题](v6_closed_loop/reports/step2_track_a_qwen8_scoreboard.md) |
+| 查与已有工作的区别 | [70 篇文献审计](ccfa-workfiles/literature/pedagogical-closed-loop-audit/novelty_and_collision_audit.md) · [10 篇同行实验设计](ccfa-workfiles/experiments/full-scale-protocol/peer_verbatim_experiment_design.md) |
+| 复查正式规模、消融、盲评和双卡加速 | [V3 全量实验定稿](docs/handoff_2026-12-31/03_FINAL_LOCKED_PLAN_V3_pyramid_320_160_100_and_acceleration.md) |
+
+---
+
+以下按原样保留早期工程验收和研究归档。各节的状态与运行条件对应当时版本。
+
 # AI Tutor · Engineering Qualification — Day 0
 
 **Phase 0 · 2026-12-23 · Protocol 1.2 · Public contract 1.1**

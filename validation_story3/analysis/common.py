@@ -172,7 +172,9 @@ def judge_rows(roots, task, diagnostics, strict=False):
 
 def agreement(a, b):
     """Confusion rows = first judge. Macro F1 uses the union of observed classes."""
-    pairs = Counter(zip(a, b, strict=True))
+    if len(a) != len(b):
+        raise ValueError("Judge label counts differ")
+    pairs = Counter(zip(a, b))
     x, y = Counter(a), Counter(b)
     labels = sorted(x.keys() | y.keys())
     n = len(a)

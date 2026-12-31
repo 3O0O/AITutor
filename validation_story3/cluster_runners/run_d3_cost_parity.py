@@ -18,7 +18,7 @@ from pathlib import Path
 
 from common_vllm import (
     LLAMA, MINI, Q7, Q14, JsonlStore, Runner, assert_online_safe, atomic_json,
-    atomic_text, digest, load_companion, require_split, require_qualification_mock,
+    atomic_text, digest, load_companion, require_split, require_qualification_mock, zip_batch,
 )
 
 
@@ -483,7 +483,7 @@ def execute(runner, points, proxy):
             for job in jobs:
                 owners.append(point)
                 requests.append(job)
-        for point, job, event in zip(owners, requests, runner.wave(model, requests), strict=True):
+        for point, job, event in zip_batch(owners, requests, runner.wave(model, requests)):
             if event["event_id"] != job["event_id"] or event["model_id"] != model:
                 raise ValueError(f"Wrong event or model for {job['event_id']}")
             point.events[stage, event["candidate_id"], event["branch_id"]] = event

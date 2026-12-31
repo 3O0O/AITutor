@@ -1214,7 +1214,7 @@ def test_teacher_key_outside_public_tree(bilingual, tmp_path):
             assert "outside the output directory" in failure.stderr
     assert list(folder.iterdir()) == [bilingual.en]
     # A second hard link could expose an old private mapping even after replacement.
-    (folder / "linked-key.json").hardlink_to(bilingual.key)
+    os.link(bilingual.key, folder / "linked-key.json")
     failure = cli("build_teacher_blind_packet", *bilingual.args, fails=True)
     assert "without hard links" in failure.stderr
 

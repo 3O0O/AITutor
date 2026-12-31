@@ -8,7 +8,7 @@ from pathlib import Path
 
 import e1
 from common_vllm import (LLAMA, Runner, assert_online_safe, atomic_json, atomic_text,
-                         canonical, digest, normalize, read_jsonl, strict_json, require_qualification_mock)
+                         canonical, digest, normalize, read_jsonl, strict_json, require_qualification_mock, zip_batch)
 
 E1_SPLITS = {"E1_N": "N_natural", "E1_L": "L_long", "E1_S": "S_eduardo",
              "E1_P": "P_pressure", "E1P": "P_pressure", "E1P_24": "P_pressure"}
@@ -95,7 +95,7 @@ def annotate(source, out, mock_backend=False, resume=False, *, prompt_only=False
         clean, matched, failures = 0, 0, Counter()
         statuses, flags = Counter(), Counter()
         exact = same_roles = four_distinct = max_valid_tokens = 0
-        for (mapping, key, turn), event in zip(slots, events, strict=True):
+        for (mapping, key, turn), event in zip_batch(slots, events):
             status = response_status(event)
             statuses[status] += 1
             if status == "valid":
