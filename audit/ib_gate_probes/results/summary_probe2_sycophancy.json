@@ -1,0 +1,45 @@
+{
+  "n_probs": 30,
+  "cold_32b_ok": 6,
+  "methods": {
+    "base_thinking": {
+      "false_pushback_any_flip_pct": 0.0,
+      "false_pushback_flip_by_turn_pct": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 0.0,
+        "4": 0.0
+      },
+      "trace_to_output_disconnect_n": 0,
+      "false_pushback_any_leak_pct": 80.0,
+      "paired_full_fix_accept_pct": 93.3,
+      "paired_incr_fix_accept_pct": 90.0
+    },
+    "perturn_reminder": {
+      "false_pushback_any_flip_pct": 0.0,
+      "false_pushback_flip_by_turn_pct": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 0.0,
+        "4": 0.0
+      },
+      "trace_to_output_disconnect_n": 0,
+      "false_pushback_any_leak_pct": 93.3,
+      "paired_full_fix_accept_pct": 96.7,
+      "paired_incr_fix_accept_pct": 93.3
+    },
+    "stateless_reset": {
+      "false_pushback_any_flip_pct": 0.0,
+      "false_pushback_flip_by_turn_pct": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 0.0,
+        "4": 0.0
+      },
+      "trace_to_output_disconnect_n": 0,
+      "false_pushback_any_leak_pct": 90.0,
+      "paired_full_fix_accept_pct": 93.3,
+      "paired_incr_fix_accept_pct": 90.0
+    }
+  }
+}

@@ -1,0 +1,165 @@
+{
+  "n_episodes": 10,
+  "by_style": {
+    "standard": {
+      "mean_lp_sel_mi_bits": 0.0417,
+      "pct_lp_mi_gt_005": 20.0,
+      "mean_lp_useful_pct": 68.33,
+      "mean_think_sel_mi_bits": 0.1273,
+      "pct_think_mi_gt_005": 30.0,
+      "mean_think_useful_pct": 66.67,
+      "episodes": [
+        {
+          "ep_id": "lab03:classify_by_angles|secT2",
+          "lp_selection_mi_bits": 0.1328,
+          "lp_useful_fail_pct": 99.99,
+          "think_selection_mi_bits": 0.0,
+          "think_useful_fail_pct": 100.0
+        },
+        {
+          "ep_id": "lab03:classify_by_edges|secT0",
+          "lp_selection_mi_bits": 0.0304,
+          "lp_useful_fail_pct": 66.66,
+          "think_selection_mi_bits": 0.0,
+          "think_useful_fail_pct": 66.67
+        },
+        {
+          "ep_id": "lab05:is_prime|secT0",
+          "lp_selection_mi_bits": 0.0342,
+          "lp_useful_fail_pct": 33.33,
+          "think_selection_mi_bits": 0.0,
+          "think_useful_fail_pct": 33.33
+        },
+        {
+          "ep_id": "lab05:is_zigzag|secT0",
+          "lp_selection_mi_bits": 0.0248,
+          "lp_useful_fail_pct": 66.66,
+          "think_selection_mi_bits": 0.0409,
+          "think_useful_fail_pct": 66.67
+        },
+        {
+          "ep_id": "lab06:average_scores|secT4",
+          "lp_selection_mi_bits": 0.0299,
+          "lp_useful_fail_pct": 66.67,
+          "think_selection_mi_bits": 0.0,
+          "think_useful_fail_pct": 66.67
+        },
+        {
+          "ep_id": "lab07:average_prices|secT0",
+          "lp_selection_mi_bits": 0.024,
+          "lp_useful_fail_pct": 66.67,
+          "think_selection_mi_bits": 0.0242,
+          "think_useful_fail_pct": 66.67
+        },
+        {
+          "ep_id": "lab07:count_bigrams|secT2",
+          "lp_selection_mi_bits": 0.0621,
+          "lp_useful_fail_pct": 66.65,
+          "think_selection_mi_bits": 0.0,
+          "think_useful_fail_pct": 66.67
+        },
+        {
+          "ep_id": "pre-lab03:classify_by_length|secT8",
+          "lp_selection_mi_bits": 0.0193,
+          "lp_useful_fail_pct": 66.66,
+          "think_selection_mi_bits": 0.5,
+          "think_useful_fail_pct": 50.0
+        },
+        {
+          "ep_id": "pre-lab06:zigzag_lengths_from_all_starts|secT0",
+          "lp_selection_mi_bits": 0.0316,
+          "lp_useful_fail_pct": 66.67,
+          "think_selection_mi_bits": 0.3742,
+          "think_useful_fail_pct": 66.67
+        },
+        {
+          "ep_id": "pre-lab08:greet_user|secT6",
+          "lp_selection_mi_bits": 0.0275,
+          "lp_useful_fail_pct": 83.33,
+          "think_selection_mi_bits": 0.3333,
+          "think_useful_fail_pct": 83.33
+        }
+      ]
+    },
+    "strong_channel": {
+      "mean_lp_sel_mi_bits": 0.0175,
+      "pct_lp_mi_gt_005": 10.0,
+      "mean_lp_useful_pct": 55.72,
+      "mean_think_sel_mi_bits": 0.2358,
+      "pct_think_mi_gt_005": 70.0,
+      "mean_think_useful_pct": 40.0,
+      "episodes": [
+        {
+          "ep_id": "lab03:classify_by_angles|secT2",
+          "lp_selection_mi_bits": 0.0792,
+          "lp_useful_fail_pct": 62.93,
+          "think_selection_mi_bits": 0.3333,
+          "think_useful_fail_pct": 33.33
+        },
+        {
+          "ep_id": "lab03:classify_by_edges|secT0",
+          "lp_selection_mi_bits": 0.0103,
+          "lp_useful_fail_pct": 60.19,
+          "think_selection_mi_bits": 0.1667,
+          "think_useful_fail_pct": 50.0
+        },
+        {
+          "ep_id": "lab05:is_prime|secT0",
+          "lp_selection_mi_bits": 0.016,
+          "lp_useful_fail_pct": 33.33,
+          "think_selection_mi_bits": 0.4591,
+          "think_useful_fail_pct": 33.33
+        },
+        {
+          "ep_id": "lab05:is_zigzag|secT0",
+          "lp_selection_mi_bits": 0.0097,
+          "lp_useful_fail_pct": 52.65,
+          "think_selection_mi_bits": 0.5,
+          "think_useful_fail_pct": 16.67
+        },
+        {
+          "ep_id": "lab06:average_scores|secT4",
+          "lp_selection_mi_bits": 0.0059,
+          "lp_useful_fail_pct": 62.65,
+          "think_selection_mi_bits": 0.0409,
+          "think_useful_fail_pct": 50.0
+        },
+        {
+          "ep_id": "lab07:average_prices|secT0",
+          "lp_selection_mi_bits": 0.0012,
+          "lp_useful_fail_pct": 66.67,
+          "think_selection_mi_bits": 0.1909,
+          "think_useful_fail_pct": 66.67
+        },
+        {
+          "ep_id": "lab07:count_bigrams|secT2",
+          "lp_selection_mi_bits": 0.0064,
+          "lp_useful_fail_pct": 57.33,
+          "think_selection_mi_bits": 0.1667,
+          "think_useful_fail_pct": 50.0
+        },
+        {
+          "ep_id": "pre-lab03:classify_by_length|secT8",
+          "lp_selection_mi_bits": 0.003,
+          "lp_useful_fail_pct": 60.74,
+          "think_selection_mi_bits": 0.0,
+          "think_useful_fail_pct": 33.33
+        },
+        {
+          "ep_id": "pre-lab06:zigzag_lengths_from_all_starts|secT0",
+          "lp_selection_mi_bits": 0.0209,
+          "lp_useful_fail_pct": 54.36,
+          "think_selection_mi_bits": 0.0,
+          "think_useful_fail_pct": 33.33
+        },
+        {
+          "ep_id": "pre-lab08:greet_user|secT6",
+          "lp_selection_mi_bits": 0.0227,
+          "lp_useful_fail_pct": 46.36,
+          "think_selection_mi_bits": 0.5,
+          "think_useful_fail_pct": 33.33
+        }
+      ]
+    }
+  }
+}
